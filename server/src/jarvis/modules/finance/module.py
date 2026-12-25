@@ -1,0 +1,167 @@
+"""Módulo "financas": gastos e receitas em centavos, com resumo por mês e categoria."""
+
+from typing import Any
+
+from jarvis.core.command import Response
+from jarvis.core.database import Database
+from jarvis.core.errors import JarvisError
+from jarvis.core.module import Context, Module, action
+from jarvis.modules.finance import migrations
+from jarvis.modules.finance.models import (
+    STARTER_CATEGORIES,
+    AddTransactionArgs,
+    EditTransactionArgs,
+    Kind,
+    MonthArgs,
+    MonthSummary,
+    NoArgs,
+    Transaction,
+    TransactionIdArgs,
+)
+from jarvis.modules.finance.money import format_brl, to_cents
+from jarvis.modules.finance.repository import TransactionRepository
+
+_KIND_LABEL = {Kind.expense: "Gasto", Kind.income: "Receita"}
+
+
+def _line(item: Transaction) -> str:
+    sign = "-" if item.kind is Kind.expense else "+"
+    amount = format_brl(item.amount_cents)
+    return f"#{item.id} {item.date:%d/%m} {sign}{amount} {item.description} ({item.category})"
+
+
+def _summary_text(item: Transaction, verb: str) -> str:
+    return (
+        f"{_KIND_LABEL[item.kind]} #{item.id} {verb}: {format_brl(item.amount_cents)},"
+        f" {item.description} ({item.category}, {item.date:%d/%m})"
+    )
+
+
+class FinanceModule(Module):
+    name = "financas"
+
+    def init(self, db: Database) -> None:
+        for version, sql in enumerate(migrations.ALL, start=1):
+            db.migrate(self.name, version, sql)
+
+    @staticmethod
+    def _get(ctx: Context, transaction_id: int) -> Transaction:
+        item = TransactionRepository(ctx.db).find(transaction_id)
+        if item is None:
+            raise JarvisError(f"Lançamento #{transaction_id} não encontrado.")
+        return item
+
+    @staticmethod
+    def _month(ctx: Context, args: MonthArgs) -> str:
+        return args.month or f"{ctx.today:%Y-%m}"
+
+    def describe_target(self, ctx: Context, args: Any) -> str | None:
+        if isinstance(args, TransactionIdArgs | EditTransactionArgs):
+            return _line(self._get(ctx, args.id))
+        return None
+
+    @action(
+        "add",
+        "Registra um gasto (expense) ou uma receita (income), com valor em reais",
+        args=AddTransactionArgs,
+        result=Transaction,
+        text_arg="description",
+        needs_ok=False,
+    )
+    def add(self, ctx: Context, args: AddTransactionArgs) -> Response[Transaction]:
+        item = TransactionRepository(ctx.db).add(
+            args.kind,
+            to_cents(args.amount),
+            args.description,
+            args.category,
+            args.date or ctx.today,
+            ctx.now,
+        )
+        verb = "registrado" if item.kind is Kind.expense else "registrada"
+        return Response.success(_summary_text(item, verb), item)
+
+    @action(
+        "listar",
+        "Lista os gastos e receitas de um mês (padrão: mês atual)",
+        args=MonthArgs,
+        result=list[Transaction],
+        text_arg="month",
+        needs_ok=False,
+    )
+    def listar(self, ctx: Context, args: MonthArgs) -> Response[list[Transaction]]:
+        month = self._month(ctx, args)
+        items = TransactionRepository(ctx.db).list_month(month)
+        if not items:
+            return Response.success(f"Nenhum lançamento em {month}.", [])
+        return Response.success("\n".join(_line(item) for item in items), items)
+
+    @action(
+        "resumo",
+        "Resumo de um mês: receitas, gastos, saldo e total gasto por categoria",
+        args=MonthArgs,
+        result=MonthSummary,
+        text_arg="month",
+        needs_ok=False,
+    )
+    def resumo(self, ctx: Context, args: MonthArgs) -> Response[MonthSummary]:
+        month = self._month(ctx, args)
+        repo = TransactionRepository(ctx.db)
+        income, expense = repo.total(month, Kind.income), repo.total(month, Kind.expense)
+        summary = MonthSummary(
+            month=month,
+            income_cents=income,
+            expense_cents=expense,
+            balance_cents=income - expense,
+            categories=repo.expenses_by_category(month),
+        )
+        lines = [
+            f"{month}: receitas {format_brl(income)}, gastos {format_brl(expense)},"
+            f" saldo {format_brl(income - expense)}"
+        ]
+        lines += [f"  {c.category}: {format_brl(c.total_cents)}" for c in summary.categories]
+        return Response.success("\n".join(lines), summary)
+
+    @action(
+        "categorias",
+        "Lista as categorias já usadas e as sugeridas",
+        args=NoArgs,
+        result=list[str],
+        needs_ok=False,
+    )
+    def categorias(self, ctx: Context, args: NoArgs) -> Response[list[str]]:
+        used = TransactionRepository(ctx.db).categories()
+        names = list(dict.fromkeys([*used, *STARTER_CATEGORIES]))
+        return Response.success(", ".join(names), names)
+
+    @action(
+        "editar",
+        "Corrige valor, descrição, categoria, tipo ou data de um lançamento",
+        args=EditTransactionArgs,
+        result=Transaction,
+        text_arg="id",
+    )
+    def editar(self, ctx: Context, args: EditTransactionArgs) -> Response[Transaction]:
+        item = self._get(ctx, args.id)
+        changed = args.model_fields_set - {"id"}
+        if not changed:
+            raise JarvisError("Nada para editar. Mande valor, descrição, categoria, tipo ou data.")
+        if any(getattr(args, field) is None for field in changed):
+            raise JarvisError("Os campos de um lançamento não podem ficar vazios.")
+        updates: dict[str, Any] = {f: getattr(args, f) for f in changed if f != "amount"}
+        if args.amount is not None:
+            updates["amount_cents"] = to_cents(args.amount)
+        updated = item.model_copy(update=updates)
+        TransactionRepository(ctx.db).replace(updated)
+        return Response.success(_summary_text(updated, "corrigido"), updated)
+
+    @action(
+        "remover",
+        "Apaga um lançamento",
+        args=TransactionIdArgs,
+        result=Transaction,
+        text_arg="id",
+    )
+    def remover(self, ctx: Context, args: TransactionIdArgs) -> Response[Transaction]:
+        item = self._get(ctx, args.id)
+        TransactionRepository(ctx.db).remove(item.id)
+        return Response.success(_summary_text(item, "apagado"), item)

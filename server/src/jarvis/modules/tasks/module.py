@@ -1,6 +1,7 @@
 """Módulo "tarefas": lista de afazeres guardada no SQLite (equivale a TasksModule do C++)."""
 
 from datetime import date
+from typing import Any
 
 from jarvis.core.command import Response
 from jarvis.core.database import Database
@@ -62,7 +63,19 @@ class TasksModule(Module):
             raise JarvisError(f"Tarefa #{task_id} não encontrada.")
         return task
 
-    @action("add", "Adiciona uma tarefa", args=AddTaskArgs, result=Task, text_arg="title")
+    def describe_target(self, ctx: Context, args: Any) -> str | None:
+        if isinstance(args, TaskIdArgs | EditTaskArgs):
+            return _line(self._get(ctx, args.id), ctx.today)
+        return None
+
+    @action(
+        "add",
+        "Adiciona uma tarefa",
+        args=AddTaskArgs,
+        result=Task,
+        text_arg="title",
+        needs_ok=False,
+    )
     def add(self, ctx: Context, args: AddTaskArgs) -> Response[Task]:
         task = TaskRepository(ctx.db).add(args.title, args.due_date, args.priority, ctx.now)
         return Response.success(_summary(task, "adicionada"), task)
@@ -73,6 +86,7 @@ class TasksModule(Module):
         args=ListTasksArgs,
         result=list[Task],
         text_arg="filter",
+        needs_ok=False,
     )
     def listar(self, ctx: Context, args: ListTasksArgs) -> Response[list[Task]]:
         tasks = TaskRepository(ctx.db).list(args.filter, ctx.today)

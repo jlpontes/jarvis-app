@@ -44,6 +44,8 @@ class ActionInfo:
     result: TypeAdapter[Any]
     result_type: Any  # o tipo em si (ex.: Task, list[Task]), para montar Response[...]
     text_arg: str | None
+    # A IA pode executar sozinha (False) ou só propor e esperar o ok da pessoa (True)?
+    needs_ok: bool
     handler: ActionHandler
 
 
@@ -57,8 +59,13 @@ def action(
     args: type[BaseModel],
     result: Any,
     text_arg: str | None = None,
+    needs_ok: bool = True,
 ) -> Callable[[ActionHandler], ActionHandler]:
-    """Marca um método do módulo como ação. O método recebe (ctx, args) já validados."""
+    """Marca um método do módulo como ação. O método recebe (ctx, args) já validados.
+
+    `needs_ok` vale só para a IA e nasce ligado: quem esquece de pensar no assunto fica com o
+    lado seguro. Desligue apenas em ações que consultam ou criam.
+    """
     if text_arg is not None and text_arg not in args.model_fields:
         raise ValueError(f"text_arg '{text_arg}' não é um campo de {args.__name__}")
 
@@ -70,6 +77,7 @@ def action(
             result=TypeAdapter(result),
             result_type=result,
             text_arg=text_arg,
+            needs_ok=needs_ok,
             handler=fn,
         )
         setattr(fn, _ACTION_ATTR, info)
@@ -85,6 +93,17 @@ class Module:
 
     def init(self, db: Database) -> None:
         """Chamado uma vez na inicialização (migrations). Padrão: nada."""
+
+    def available(self) -> bool:
+        """False esconde o módulo da IA (ex.: falta um programa externo). Padrão: disponível."""
+        return True
+
+    def describe_target(self, ctx: Context, args: Any) -> str | None:
+        """O item que `args` vai mudar, para a pessoa conferir antes de dar o ok.
+
+        Lança JarvisError se o item não existe. None quando a ação não aponta para um item.
+        """
+        return None
 
     def actions(self) -> list[ActionInfo]:
         """As ações declaradas com @action, na ordem em que aparecem na classe."""
