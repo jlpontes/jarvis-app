@@ -89,6 +89,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant State */
+        get: operations["assistant"];
+        put?: never;
+        /** Assistant Ask */
+        post: operations["assistant_ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assistant Decide */
+        post: operations["assistant_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assistant Clear */
+        post: operations["assistant_clear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarefas/add": {
         parameters: {
             query?: never;
@@ -293,10 +345,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mac/abrir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abre um aplicativo no Mac (só os permitidos) */
+        post: operations["mac_abrir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mac/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lista os aplicativos do Mac que podem ser abertos */
+        post: operations["mac_apps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mac/volume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra o volume do Mac, ou muda se receber level (0 a 100) ou muted */
+        post: operations["mac_volume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mac/bateria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra a carga da bateria do Mac */
+        post: operations["mac_bateria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActionDone
+         * @description Algo que o Jarvis executou de verdade nesta resposta (não o que a IA diz ter feito).
+         */
+        ActionDone: {
+            /** Module */
+            module: string;
+            /** Action */
+            action: string;
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
+        };
         /** ActionSchema */
         ActionSchema: {
             /** Name */
@@ -352,12 +486,40 @@ export interface components {
              */
             date?: string | null;
         };
+        /** AskArgs */
+        AskArgs: {
+            /** Mensagem */
+            text: string;
+        };
+        /** AssistantState */
+        AssistantState: {
+            /** Enabled */
+            enabled: boolean;
+            /** Turns */
+            turns: components["schemas"]["Turn"][];
+        };
+        /** Battery */
+        Battery: {
+            /** Percent */
+            percent: number;
+            /** Charging */
+            charging: boolean;
+            /** Plugged In */
+            plugged_in: boolean;
+        };
         /** CategoryTotal */
         CategoryTotal: {
             /** Category */
             category: string;
             /** Total Cents */
             total_cents: number;
+        };
+        /** DecideArgs */
+        DecideArgs: {
+            /** Proposal Id */
+            proposal_id: number;
+            /** Approve */
+            approve: boolean;
         };
         /**
          * EditTaskArgs
@@ -474,11 +636,66 @@ export interface components {
         };
         /** NoArgs */
         NoArgs: Record<string, never>;
+        /** OpenAppArgs */
+        OpenAppArgs: {
+            /** Aplicativo */
+            app: string;
+        };
+        /** OpenedApp */
+        OpenedApp: {
+            /** App */
+            app: string;
+        };
         /**
          * Priority
          * @enum {string}
          */
         Priority: "low" | "medium" | "high";
+        /** Proposal */
+        Proposal: {
+            /** Id */
+            id: number;
+            /** Module */
+            module: string;
+            /** Action */
+            action: string;
+            /** Title */
+            title: string;
+            /** Target */
+            target: string | null;
+            /** Changes */
+            changes: string[];
+            status: components["schemas"]["ProposalStatus"];
+            /** Result */
+            result: string | null;
+        };
+        /**
+         * ProposalStatus
+         * @enum {string}
+         */
+        ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired";
+        /** Response[AssistantState] */
+        Response_AssistantState_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["AssistantState"] | null;
+        };
+        /** Response[Battery] */
+        Response_Battery_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Battery"] | null;
+        };
         /** Response[Me] */
         Response_Me_: {
             /**
@@ -513,6 +730,17 @@ export interface components {
             /** Data */
             data?: null;
         };
+        /** Response[OpenedApp] */
+        Response_OpenedApp_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["OpenedApp"] | null;
+        };
         /** Response[Task] */
         Response_Task_: {
             /**
@@ -534,6 +762,28 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Transaction"] | null;
+        };
+        /** Response[Turn] */
+        Response_Turn_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Turn"] | null;
+        };
+        /** Response[Volume] */
+        Response_Volume_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Volume"] | null;
         };
         /** Response[list[ModuleInfo]] */
         Response_list_ModuleInfo__: {
@@ -638,6 +888,47 @@ export interface components {
         TransactionIdArgs: {
             /** Id */
             id: number;
+        };
+        /**
+         * Turn
+         * @description Uma pergunta e a resposta.
+         */
+        Turn: {
+            /** Id */
+            id: number;
+            /** User Text */
+            user_text: string;
+            /** Reply */
+            reply: string;
+            /** Actions */
+            actions: components["schemas"]["ActionDone"][];
+            /** Proposals */
+            proposals: components["schemas"]["Proposal"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** Volume */
+        Volume: {
+            /** Level */
+            level: number;
+            /** Muted */
+            muted: boolean;
+        };
+        /**
+         * VolumeArgs
+         * @description Sem nada, só mostra o volume atual.
+         */
+        VolumeArgs: {
+            /**
+             * Volume
+             * @description 0 a 100
+             */
+            level?: number | null;
+            /** Mudo */
+            muted?: boolean | null;
         };
     };
     responses: never;
@@ -784,6 +1075,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_ModuleInfo__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_AssistantState_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Turn_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Turn_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoneType_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
@@ -1288,6 +1739,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Transaction_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_abrir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenAppArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_OpenedApp_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_apps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_str__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_volume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Volume_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_bateria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Battery_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

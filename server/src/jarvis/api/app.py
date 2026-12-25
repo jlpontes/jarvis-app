@@ -14,6 +14,10 @@ from pydantic import BaseModel, JsonValue
 from jarvis import __version__
 from jarvis.api.auth import Auth, AuthMethod
 from jarvis.api.errors import ApiError, install_error_handlers
+from jarvis.assistant.llm import ChatModel, OllamaModel
+from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn
+from jarvis.assistant.service import Assistant
+from jarvis.assistant.store import ConversationStore
 from jarvis.core.command import Command, ErrorResponse, Response
 from jarvis.core.config import Environment, Settings, get_settings
 from jarvis.core.database import Database
@@ -130,9 +134,16 @@ def _strip_422(app: FastAPI) -> None:
     app.openapi = openapi
 
 
-def create_app(settings: Settings | None = None, registry: ModuleRegistry | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    registry: ModuleRegistry | None = None,
+    model: ChatModel | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
-    registry = registry or build_registry()
+    registry = registry or build_registry(settings.mac_bin)
+    if model is None and settings.ai_model:
+        model = OllamaModel(settings.ai_url, settings.ai_model)
+    assistant = Assistant(registry, model, settings.owner_name)
 
     if settings.env is Environment.production and (problems := settings.secret_problems()):
         raise RuntimeError("Recusando subir em produção: " + "; ".join(problems) + ".")
@@ -143,6 +154,7 @@ def create_app(settings: Settings | None = None, registry: ModuleRegistry | None
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         with Database.open(settings.db_path) as db:
             registry.init_all(db)  # migrations, uma vez na subida
+            ConversationStore.init(db)
         yield
 
     app = FastAPI(title="Jarvis", version=__version__, lifespan=lifespan)
@@ -197,7 +209,56 @@ def create_app(settings: Settings | None = None, registry: ModuleRegistry | None
     def modules(_: Annotated[AuthMethod, Depends(authenticate)]) -> Response[list[ModuleInfo]]:
         return Response.success("Módulos disponíveis.", _module_info(registry))
 
-    args_models: dict[str, type[BaseModel]] = {}
+    @app.get("/api/assistant", operation_id="assistant", tags=["assistente"], responses=_ERRORS)
+    def assistant_state(
+        ctx: Annotated[Context, Depends(get_context)],
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[AssistantState]:
+        state = AssistantState(enabled=assistant.enabled, turns=assistant.history(ctx))
+        return Response.success("Conversa.", state)
+
+    @app.post(
+        "/api/assistant", operation_id="assistant_ask", tags=["assistente"], responses=_ERRORS
+    )
+    def assistant_ask(
+        args: AskArgs,
+        ctx: Annotated[Context, Depends(get_context)],
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[Turn]:
+        turn = assistant.ask(ctx, args.text)
+        return Response.success(turn.reply, turn)
+
+    @app.post(
+        "/api/assistant/decide",
+        operation_id="assistant_decide",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_decide(
+        args: DecideArgs,
+        ctx: Annotated[Context, Depends(get_context)],
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[Turn]:
+        turn = assistant.decide(ctx, args.proposal_id, args.approve)
+        return Response.success("Aprovado." if args.approve else "Recusado.", turn)
+
+    @app.post(
+        "/api/assistant/clear",
+        operation_id="assistant_clear",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_clear(
+        ctx: Annotated[Context, Depends(get_context)],
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[None]:
+        assistant.clear(ctx)
+        return Response.success("Conversa apagada.", None)
+
+    args_models: dict[str, type[BaseModel]] = {
+        "/api/assistant": AskArgs,
+        "/api/assistant/decide": DecideArgs,
+    }
     for module in registry.list():
         for info in module.actions():
             path = f"/api/{module.name}/{info.name}"

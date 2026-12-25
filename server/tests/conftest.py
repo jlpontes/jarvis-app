@@ -35,6 +35,7 @@ def make_settings(data_dir: Path, **overrides: Any) -> Settings:
         "api_token": TEST_TOKEN,
         "secret_key": TEST_SECRET_KEY,
         "cpp_db_path": data_dir / "nao-existe" / "jarvis.db",
+        "mac_bin": data_dir / "nao-existe" / "jarvis-mac",
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)  # pyright: ignore[reportCallIssue]
@@ -45,6 +46,7 @@ def _no_real_data_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Mesmo que um teste esqueça, a pasta padrão de dados aponta para uma pasta temporária."""
     monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data-padrao"))
     monkeypatch.setenv("JARVIS_CPP_DB_PATH", str(tmp_path / "cpp-padrao" / "jarvis.db"))
+    monkeypatch.setenv("JARVIS_MAC_BIN", str(tmp_path / "nao-existe" / "jarvis-mac"))
 
 
 @pytest.fixture

@@ -47,6 +47,12 @@ def _one(error: ErrorDetails, model: type[BaseModel] | None) -> str:
         return f"{label}: valor inválido. Use um destes: {ctx.get('expected', '')}."
     if kind in {"int_parsing", "int_type", "int_from_float"}:
         return f"{label}: precisa ser um número inteiro."
+    if kind == "greater_than_equal":
+        return f"{label}: o mínimo é {ctx.get('ge')}."
+    if kind == "less_than_equal":
+        return f"{label}: o máximo é {ctx.get('le')}."
+    if kind == "string_pattern_mismatch":
+        return f"{label}: formato inválido."
     if kind in {"string_type", "bool_type", "bool_parsing"}:
         return f"{label}: tipo de valor inválido."
     if kind in {"model_type", "dict_type"}:

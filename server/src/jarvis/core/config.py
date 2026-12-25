@@ -41,7 +41,20 @@ class Settings(BaseSettings):
     # Banco do Jarvis em C++, lido (só leitura) por `jarvis import-cpp-tasks`.
     cpp_db_path: Path = Path.home() / ".jarvis" / "jarvis.db"
 
-    @field_validator("data_dir", "web_dir", "cpp_db_path", "backup_dir")
+    # IA local (Ollama). Sem modelo definido, a conversa fica desligada e o resto funciona igual.
+    ai_model: str = ""
+    ai_url: str = "http://127.0.0.1:11434"
+    # Como o Jarvis chama a pessoa. Fica no .env, não no código.
+    owner_name: str = ""
+
+    # As "mãos" no Mac: o programa jarvis-mac, do projeto em C++.
+    mac_bin: Path = Path.home() / ".jarvis-app" / "bin" / "jarvis-mac"
+
+    # Cookie só por HTTPS. Vazio = ligado em produção. Desligue apenas quando o Jarvis é
+    # aberto em http://localhost, no próprio computador (o Safari recusa o cookie seguro ali).
+    cookie_secure: bool | None = None
+
+    @field_validator("data_dir", "web_dir", "cpp_db_path", "backup_dir", "mac_bin")
     @classmethod
     def expand_home(cls, value: Path | None) -> Path | None:
         """Aceita `~/...` no .env, como no shell."""
@@ -67,6 +80,12 @@ class Settings(BaseSettings):
     @property
     def backups_path(self) -> Path:
         return self.backup_dir or self.data_dir / "backups"
+
+    @property
+    def use_secure_cookie(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.env is Environment.production
 
     def secret_problems(self) -> list[str]:
         """O que impede subir em produção: segredo ausente, de exemplo ou curto demais."""
