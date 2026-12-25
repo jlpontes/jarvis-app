@@ -1,0 +1,98 @@
+import { ChevronRight } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import type { Task } from '@/api/client'
+import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
+import { AskBox } from '@/features/assistant/AskBox'
+import { useAssistant } from '@/features/assistant/useAssistant'
+import { CategoryBars } from '@/features/finance/CategoryBars'
+import { useMonthSummary } from '@/features/finance/useFinance'
+import { TaskRow } from '@/features/tasks/TaskRow'
+import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
+import { formatMonth, groupTasks, todayISO } from '@/lib/dates'
+import { formatCents } from '@/lib/money'
+
+function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return 'Bom dia.'
+  if (hour >= 12 && hour < 18) return 'Boa tarde.'
+  return 'Boa noite.'
+}
+
+export function TodayPage() {
+  const navigate = useNavigate()
+  const assistant = useAssistant()
+  const [now] = useState(() => new Date())
+  const date = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+  return (
+    <section className="flex flex-col gap-8">
+      <header>
+        <h1 className="text-xl font-semibold tracking-tight">{greeting(now.getHours())}</h1>
+        <p className="text-sm text-muted-foreground first-letter:uppercase">{date}</p>
+      </header>
+      {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
+      <DueTasks />
+      <MonthMoney />
+    </section>
+  )
+}
+
+function SectionLink({ to, children }: { to: string; children: string }) {
+  return (
+    <Link
+      to={to}
+      className="mb-2 inline-flex h-8 items-center gap-1 rounded-md text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
+    >
+      {children}
+      <ChevronRight className="size-4" aria-hidden />
+    </Link>
+  )
+}
+
+function DueTasks() {
+  const tasks = useTasks()
+  const toggle = useToggleTask()
+  const navigate = useNavigate()
+  const today = todayISO()
+  const due = useMemo<Task[]>(() => {
+    const groups = groupTasks(tasks.data ?? [], today)
+    return [...groups.overdue, ...groups.today]
+  }, [tasks.data, today])
+
+  return (
+    <div>
+      <SectionLink to="/tarefas">Tarefas de hoje</SectionLink>
+      {tasks.isPending && <LoadingRows rows={2} />}
+      {tasks.isError && <ErrorState message={tasks.error.message} onRetry={() => void tasks.refetch()} />}
+      {tasks.data && due.length === 0 && <EmptyState title="Nada vence hoje.">Dia livre, por enquanto.</EmptyState>}
+      {due.length > 0 && (
+        <ul className="divide-y rounded-[var(--radius)] border bg-card">
+          {due.map((task) => (
+            <TaskRow key={task.id} task={task} today={today} onToggle={toggle} onOpen={() => void navigate('/tarefas')} />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function MonthMoney() {
+  const month = todayISO().slice(0, 7)
+  const summary = useMonthSummary(month)
+  return (
+    <div>
+      <SectionLink to="/financas">{`Dinheiro em ${formatMonth(month).split(' ')[0]}`}</SectionLink>
+      {summary.isPending && <LoadingRows rows={1} />}
+      {summary.isError && <ErrorState message={summary.error.message} onRetry={() => void summary.refetch()} />}
+      {summary.data && (
+        <div className="flex flex-col gap-4 rounded-[var(--radius)] border bg-card p-4">
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="text-sm text-muted-foreground">Gastos até agora</span>
+            <span className="text-lg font-semibold tabular-nums">{formatCents(summary.data.expense_cents)}</span>
+          </p>
+          {summary.data.categories.length > 0 && <CategoryBars categories={summary.data.categories.slice(0, 3)} />}
+        </div>
+      )}
+    </div>
+  )
+}

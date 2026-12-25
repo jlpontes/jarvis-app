@@ -1,12 +1,8 @@
 import { Plus } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { useFocusShortcut } from '@/lib/useFocusShortcut'
 import { useAddTask } from './useTasks'
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-}
 
 /** Caixa de captura. `/` ou ⌘K foca, Enter envia, Esc limpa. */
 export function QuickAdd() {
@@ -14,18 +10,7 @@ export function QuickAdd() {
   const inputRef = useRef<HTMLInputElement>(null)
   const add = useAddTask()
 
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      const cmdK = event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)
-      const slash = event.key === '/' && !isTypingTarget(event.target)
-      if (cmdK || slash) {
-        event.preventDefault()
-        inputRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  useFocusShortcut(inputRef)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

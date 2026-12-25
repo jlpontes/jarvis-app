@@ -101,3 +101,21 @@ export function useRemoveTask() {
     (tasks, task) => tasks.filter((t) => t.id !== task.id),
   )
 }
+
+/** Concluir com "Desfazer", ou reabrir. Usado em Tarefas e em Hoje. */
+export function useToggleTask() {
+  const complete = useCompleteTask()
+  const reopen = useReopenTask()
+  const toast = useToast()
+  return (task: Task) => {
+    if (task.done) {
+      reopen.mutate(task)
+      return
+    }
+    complete.mutate(task)
+    toast({
+      message: `Concluída: ${task.title}`,
+      action: { label: 'Desfazer', onClick: () => reopen.mutate(task) },
+    })
+  }
+}
