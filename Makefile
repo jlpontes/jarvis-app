@@ -6,7 +6,7 @@ PORT ?= 8000
 COMPOSE := docker compose -f deploy/docker-compose.yml
 
 .PHONY: help setup dev test contract lint format types types-check build start clean \
-	deploy stop logs backup restore
+	install uninstall senha install-logs deploy stop logs backup restore
 
 help: ## Mostra esta ajuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -34,7 +34,7 @@ contract: ## Só a suíte de contrato. Outro servidor: make contract URL=http://
 	  JARVIS_CONTRACT_TOKEN="$(TOKEN)" uv run pytest tests/contract
 
 lint: ## ruff, pyright, oxlint, tsc
-	cd server && uv run ruff check . && uv run ruff format --check . && uv run pyright
+	cd server && uv run ruff check . ../deploy ../web/e2e && uv run ruff format --check . ../deploy ../web/e2e && uv run pyright
 	cd web && npm run lint && npm run typecheck
 
 format: ## Formata o código Python
@@ -53,6 +53,18 @@ build: ## Compila o web em web/dist (a pasta que a API serve)
 
 start: build ## Modo produção: API + web numa porta só (http://$(HOST):$(PORT))
 	cd server && JARVIS_ENV=production uv run uvicorn jarvis.api.main:app --host $(HOST) --port $(PORT)
+
+install: ## Instala ou atualiza o Jarvis neste Mac (inicia sozinho, sem Docker)
+	./deploy/mac/install.sh
+
+uninstall: ## Desliga o Jarvis deste Mac (os dados ficam)
+	cd server && uv run python ../deploy/mac/launch_agents.py uninstall
+
+senha: ## Escolhe a senha do Jarvis instalado
+	cd server && uv run python ../deploy/mac/set_password.py && uv run python ../deploy/mac/launch_agents.py restart
+
+install-logs: ## Logs do Jarvis instalado, acompanhando (Ctrl+C sai)
+	tail -n 100 -f ~/Library/Logs/Jarvis/jarvis.log
 
 deploy: ## Produção no Docker: (re)constrói a imagem e sobe (precisa de deploy/.env)
 	@test -f deploy/.env || (echo "Falta deploy/.env: copie deploy/.env.example e troque os segredos." && exit 1)
