@@ -95,10 +95,11 @@ def backup(
         raise JarvisError(f"Banco não encontrado: {db_path}")
     if keep < 1:
         raise JarvisError("É preciso manter pelo menos 1 backup.")
-    backup_dir.mkdir(parents=True, exist_ok=True)
+    backup_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     final = backup_dir / f"{prefix}{_stamp(now)}{SUFFIX}"
     partial = final.with_name(final.name + ".partial")
     partial.unlink(missing_ok=True)
+    partial.touch(mode=0o600)  # dados pessoais: só o dono lê
     try:
         _copy(db_path, partial, standalone=True)
         _check_integrity(partial)

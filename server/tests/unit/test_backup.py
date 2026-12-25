@@ -40,6 +40,7 @@ def test_backup_is_consistent_while_the_db_is_open_in_wal(tmp_path: Path) -> Non
     assert _titles(result.path) == ["a", "b"]
     # Um arquivo só, sem .partial nem -wal/-shm sobrando ao lado.
     assert [p.name for p in (tmp_path / "bk").iterdir()] == [result.path.name]
+    assert result.path.stat().st_mode & 0o077 == 0  # ninguém além do dono lê
 
 
 def test_backup_keeps_only_the_newest(tmp_path: Path) -> None:
