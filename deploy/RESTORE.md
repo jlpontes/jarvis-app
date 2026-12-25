@@ -27,7 +27,7 @@ Depois, abra o app e confira. Para **desfazer** o restore:
 
 ```bash
 cd server
-uv run jarvis restore ~/.jarvis-app/backups/jarvis-AAAA-MM-DD-HHMMSS.db   # com o make dev parado
+uv run jarvis restore ~/.jarvis-app-dev/backups/jarvis-AAAA-MM-DD-HHMMSS.db   # com o make dev parado
 ```
 
 ## Registro de restores testados
@@ -35,4 +35,5 @@ uv run jarvis restore ~/.jarvis-app/backups/jarvis-AAAA-MM-DD-HHMMSS.db   # com 
 | Data | Onde | O que foi feito | Resultado |
 |---|---|---|---|
 | 2026-11-17 | Mac, instalação igual à da imagem (venv não editável, `JARVIS_ENV=production`, pastas temporárias), **sem Docker** | 2 tarefas → `backup.sh` → removi "Pagar luz" → parei a API → `jarvis restore` → subi a API | ✅ "Pagar luz" voltou; `pre-restore-*.db` criado; nenhum `-wal`/`-shm` sobrando |
+| 2026-12-25 | Mac, versão instalada com `make install`, em pastas temporárias | criei uma tarefa → backup → criei outra → restore; depois restaurei o backup diário real nas mesmas pastas | ✅ a segunda tarefa sumiu, `pre-restore-*.db` criado, banco real intacto |
 | _a fazer_ | Mac, Docker (`make restore`) | o João repete o mesmo roteiro depois do primeiro `make deploy` | |

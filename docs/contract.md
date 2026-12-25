@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** M1. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.1.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -17,8 +17,10 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `GET /api/me` | sim | ✅ M1 | `data: {method: "session" \| "token"}` |
 | `GET /api/modules` | sim | ✅ M1 | módulos, ações e o JSON Schema de argumentos e resultado |
 | `POST /api/{modulo}/{acao}` | sim | ✅ M1 | corpo = argumentos; resposta = `Response` |
-| `POST /api/command` | sim | M4 | `{text, dry_run}` → `Command` interpretado + `Response` |
-| `POST /api/assistant` | sim | M5 | assistente |
+| `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, turns}`: se a IA está ligada e a conversa recente |
+| `POST /api/assistant` | sim | ✅ 0.1.0 | `{text}` → `Turn` |
+| `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
+| `POST /api/assistant/clear` | sim | ✅ 0.1.0 | apaga a conversa (não mexe em tarefas nem finanças) |
 
 ## Formato `Response`
 
@@ -97,6 +99,43 @@ Regras:
   (atrasadas e de hoje). "Hoje" é calculado no fuso `JARVIS_TZ`.
 - `editar` muda só os campos enviados. `"due_date": null` apaga o prazo; corpo só com `id` é 400.
 - `feito` numa tarefa concluída e `reabrir` numa pendente são 400.
+
+## Módulo `financas`
+
+`Transaction`: `{id, kind, amount_cents, description, category, date, created_at}`, com `kind` ∈
+`expense | income`. **Entrada em reais, saída em centavos:** `amount` aceita `32.5`, `"32,50"` ou
+`"R$ 1.250,00"`; `amount_cents` é sempre inteiro e positivo.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `add` | `{description, amount, kind? = "expense", category? = "outros", date? = hoje}` | `Transaction` |
+| `listar` | `{month?}` (`AAAA-MM`; vazio = mês atual) | `Transaction[]` |
+| `resumo` | `{month?}` | `{month, income_cents, expense_cents, balance_cents, categories: [{category, total_cents}]}` |
+| `categorias` | `{}` | `string[]` |
+| `editar` | `{id, description?, amount?, kind?, category?, date?}` | `Transaction` |
+| `remover` | `{id}` | `Transaction` (como estava antes de apagar) |
+
+## Módulo `mac`
+
+Precisa do programa `jarvis-mac` (`JARVIS_MAC_BIN`). Sem ele, as ações respondem 400 e a IA não as vê.
+
+| Ação | Corpo | Para quê |
+|---|---|---|
+| `abrir` | `{app}` | abre um aplicativo da lista permitida; fora dela, 400 |
+| `apps` | `{}` | a lista permitida |
+| `volume` | `{level?, muted?}` | sem campos, só mostra |
+| `bateria` | `{}` | carga e se está na tomada |
+
+## Conversa
+
+`Turn`: `{id, user_text, reply, actions, proposals, created_at}`.
+
+- `actions`: o que o servidor **executou** nesta resposta: `{module, action, ok, message}`.
+- `proposals`: o que espera a pessoa: `{id, module, action, title, target, changes, status, result}`,
+  com `status` ∈ `pending | done | rejected | failed | expired`. Vencem em 24 h.
+- Aprovar executa exatamente o que foi mostrado. Responder duas vezes é 400.
+- "Sim" ou "não" sozinho, com uma única proposta aberta na última resposta, vale como tocar no cartão.
+- Sem `JARVIS_AI_MODEL`, `enabled` é `false` e perguntar é 400. IA fora do ar também é 400.
 
 ## Rotas fora de `/api`
 

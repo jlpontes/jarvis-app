@@ -1,6 +1,51 @@
 # Runbook: o Jarvis em produção
 
-Produção hoje (opção A, ver `docs/decisions/0003-hospedagem-mac-tailscale.md`): o Jarvis roda no
+Há dois jeitos de rodar. No Mac, use a **instalação nativa** (abaixo). O **Docker** serve para um
+servidor sempre ligado e não tem as mãos no Mac. Motivos em
+`docs/decisions/0004-ia-local-e-instalacao-nativa.md`.
+
+## No Mac (instalação nativa)
+
+```
+navegador ──▶ 127.0.0.1:8700 (br.jarvis.app) ──▶ Ollama 127.0.0.1:11434
+                     │        └──▶ ~/.jarvis-app/bin/jarvis-mac (abre apps, volume, bateria)
+                     └── ~/.jarvis-app/jarvis.db ◀── br.jarvis.backup (1×/dia) ──▶ ~/Jarvis-backups
+```
+
+| Quero... | Comando |
+|---|---|
+| instalar ou atualizar | `make install` (os dados ficam) |
+| trocar a senha | `make senha` |
+| ler os logs | `make install-logs` |
+| desligar | `make uninstall` (os dados ficam) |
+| usar pelo terminal | `~/.jarvis-app/bin/jarvis tarefas listar` |
+| backup agora | `~/.jarvis-app/bin/jarvis backup` |
+| trocar o modelo de IA | mude `JARVIS_AI_MODEL` em `~/.jarvis-app/production.env` e rode `make install` |
+
+**Restaurar um backup** (com o Jarvis desligado):
+
+```bash
+make uninstall
+~/.jarvis-app/bin/jarvis restore ~/Jarvis-backups/jarvis-AAAA-MM-DD-HHMMSS.db
+make install
+```
+
+O banco anterior fica guardado como `pre-restore-*.db` na pasta de backups.
+
+**Problemas comuns**
+
+- **"Não consegui falar com a IA local":** `brew services start ollama`.
+- **"O modelo não está instalado":** `ollama pull <modelo>`.
+- **A primeira resposta demora:** o modelo sai da memória 15 minutos depois do último uso.
+- **Ele não abre aplicativos:** compile o `jarvis-mac` no projeto em C++
+  (`cmake --preset release && cmake --build --preset release`) e rode `make install`.
+
+**No celular:** instale o Tailscale no Mac e no celular, rode `tailscale serve --bg 8700` e mude
+`JARVIS_COOKIE_SECURE` para `true` em `production.env`. Ainda não testado na instalação nativa.
+
+# No Docker
+
+Opção A original (ver `docs/decisions/0003-hospedagem-mac-tailscale.md`): o Jarvis roda no
 Docker do Mac, publicado só em `127.0.0.1:8000`. O `tailscale serve` leva até o celular, por HTTPS,
 somente dentro da sua rede Tailscale.
 
@@ -60,13 +105,13 @@ Depois de reiniciar o Mac, o Docker Desktop abre no login e os containers voltam
 - **Backups:** `~/Jarvis-backups` (mude em `JARVIS_BACKUP_HOST_DIR`). Um backup por dia, os 14 mais
   recentes. Também ficam ali os `pre-restore-*.db`, gravados antes de cada restore e nunca
   apagados sozinhos.
-- **Desenvolvimento** (`make dev`, `make start`) continua usando `~/.jarvis-app`, separado da produção.
+- **Desenvolvimento** (`make dev`, `make start`) usa a pasta `JARVIS_DATA_DIR` do `.env` (`~/.jarvis-app-dev`), separada da produção.
 
 ## Levar as tarefas do desenvolvimento para a produção (opcional, uma vez)
 
 ```bash
-cd server && uv run jarvis backup           # grava em ~/.jarvis-app/backups/
-cp ~/.jarvis-app/backups/jarvis-*.db ~/Jarvis-backups/   # copie o mais recente
+cd server && uv run jarvis backup           # grava em ~/.jarvis-app-dev/backups/
+cp ~/.jarvis-app-dev/backups/jarvis-*.db ~/Jarvis-backups/   # copie o mais recente
 cd .. && make restore FILE=jarvis-AAAA-MM-DD-HHMMSS.db
 ```
 
