@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
-from jarvis.assistant.guards import doubt_about, plain_answer
+from jarvis.assistant.dates import date_notes
+from jarvis.assistant.guards import doubt_about, false_claim, mistake_in, plain_answer
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
 from jarvis.assistant.models import ActionDone, ProposalStatus, Turn
 from jarvis.assistant.prompt import system_prompt
@@ -30,6 +31,12 @@ MAX_ACTIONS = 15  # ações numa pergunta
 MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
 MAX_TOOL_TEXT = 6000
 
+NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+_CORRECTION = (
+    "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. "
+    "Chame a ferramenta agora ou, se não for o caso, responda sem dizer que fez.]"
+)
+
 _PROPOSAL_NOTE = {
     ProposalStatus.pending: "Ainda não foi feito: o cartão está na tela esperando o ok da pessoa.",
     ProposalStatus.done: "A pessoa aprovou e foi feito.",
@@ -49,6 +56,8 @@ class _Work:
     trace: list[Message] = field(default_factory=list[Message])
     actions: list[ActionDone] = field(default_factory=list[ActionDone])
     proposed: int = 0
+    changed: bool = False  # alguma ação que muda algo deu certo
+    corrected: bool = False
     seen: set[str] = field(default_factory=set[str])
 
 
@@ -91,7 +100,7 @@ class Assistant:
         messages: list[Message] = [
             {"role": "system", "content": system_prompt(ctx.now, ctx.tz, self._owner)},
             *self._replay(store, previous),
-            {"role": "user", "content": text},
+            {"role": "user", "content": _with_dates(text, ctx)},
         ]
         try:
             reply = self._loop(ctx, store, self._model, messages, work)
@@ -122,7 +131,16 @@ class Assistant:
         for _ in range(MAX_ROUNDS):
             answer = model.chat([*messages, *_without_marks(work.trace)], tools)
             if not answer.tool_calls:
-                return answer.text or self._fallback(work)
+                claim = false_claim(answer.text, changed=work.changed, proposed=work.proposed > 0)
+                if claim is None:
+                    return answer.text or self._fallback(work)
+                if work.corrected:
+                    log.warning("A IA insistiu em dizer %s sem chamar ferramenta.", claim)
+                    return NOTHING_DONE
+                work.corrected = True
+                work.trace.append({"role": "assistant", "content": answer.text})
+                work.trace.append({"role": "user", "content": _CORRECTION.format(claim=claim)})
+                continue
             work.trace.append(
                 {
                     "role": "assistant",
@@ -135,7 +153,7 @@ class Assistant:
             )
             for call in answer.tool_calls:
                 work.trace.append(self._run(ctx, store, call, work))
-        return self._fallback(work)
+        return NOTHING_DONE if work.corrected and not work.changed else self._fallback(work)
 
     @staticmethod
     def _fallback(work: _Work) -> str:
@@ -167,6 +185,11 @@ class Assistant:
             message = friendly_validation_message(exc.errors(), info.args)
             return {**result, "content": f"Erro: {message}"}
 
+        if mistake := mistake_in(args, ctx.today):
+            notes = date_notes(work.user_texts[0], ctx.today)
+            hint = f" Datas citadas: {notes}." if notes else ""
+            return {**result, "content": f"Erro: {mistake}.{hint}"}
+
         cmd = Command(
             module=module_name,
             action=info.name,
@@ -194,6 +217,7 @@ class Assistant:
                 module=module_name, action=info.name, ok=response.ok, message=response.message
             )
         )
+        work.changed = work.changed or (response.ok and not info.reads)
         text = response.message if response.ok else f"Erro: {response.message}"
         return {**result, "content": text[:MAX_TOOL_TEXT]}
 
@@ -249,6 +273,12 @@ class Assistant:
         turn = store.turn(turn_id)
         assert turn is not None
         return turn
+
+
+def _with_dates(text: str, ctx: Context) -> str:
+    """Só a IA vê a nota; a conversa guarda o que a pessoa escreveu."""
+    notes = date_notes(text, ctx.today)
+    return f"{text}\n\n[Datas desta mensagem, já calculadas: {notes}]" if notes else text
 
 
 def _without_marks(messages: list[Message]) -> list[Message]:

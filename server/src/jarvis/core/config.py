@@ -1,5 +1,6 @@
 """Configuração lida das variáveis de ambiente (prefixo JARVIS_) e do arquivo .env."""
 
+import os
 from enum import StrEnum
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -8,6 +9,8 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+# O Jarvis instalado no Mac lê outro arquivo: ~/.jarvis-app/production.env.
+ENV_FILE = Path(os.environ.get("JARVIS_ENV_FILE") or REPO_ROOT / ".env")
 
 # Valores de exemplo do .env.example: servem só em desenvolvimento.
 EXAMPLE_SECRETS = frozenset({"troque-esta-senha", "troque-este-token", "troque-esta-chave"})
@@ -22,7 +25,7 @@ class Environment(StrEnum):
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="JARVIS_",
-        env_file=REPO_ROOT / ".env",
+        env_file=ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )

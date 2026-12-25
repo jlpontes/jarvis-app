@@ -33,7 +33,7 @@ def _due_label(due: date, today: date) -> str:
     if days == 1:
         return "amanhã"
     label = f"{_WEEKDAYS[due.weekday()]} {due:%d/%m}"
-    return label if days < 7 else f"{due:%d/%m}" if due.year == today.year else f"{due:%d/%m/%Y}"
+    return label if days <= 7 else f"{due:%d/%m}" if due.year == today.year else f"{due:%d/%m/%Y}"
 
 
 def _line(task: Task, today: date) -> str:
@@ -45,8 +45,10 @@ def _line(task: Task, today: date) -> str:
     return " · ".join(parts)
 
 
-def _summary(task: Task, verb: str) -> str:
-    return f"Tarefa #{task.id} {verb}: {task.title}"
+def _summary(task: Task, verb: str, today: date | None = None) -> str:
+    """Com `today`, mostra também o prazo, para a pessoa conferir se foi entendida."""
+    due = f" ({_due_label(task.due_date, today)})" if today and task.due_date else ""
+    return f"Tarefa #{task.id} {verb}: {task.title}{due}"
 
 
 class TasksModule(Module):
@@ -78,7 +80,7 @@ class TasksModule(Module):
     )
     def add(self, ctx: Context, args: AddTaskArgs) -> Response[Task]:
         task = TaskRepository(ctx.db).add(args.title, args.due_date, args.priority, ctx.now)
-        return Response.success(_summary(task, "adicionada"), task)
+        return Response.success(_summary(task, "adicionada", ctx.today), task)
 
     @action(
         "listar",
@@ -87,6 +89,7 @@ class TasksModule(Module):
         result=list[Task],
         text_arg="filter",
         needs_ok=False,
+        reads=True,
     )
     def listar(self, ctx: Context, args: ListTasksArgs) -> Response[list[Task]]:
         tasks = TaskRepository(ctx.db).list(args.filter, ctx.today)
@@ -139,7 +142,7 @@ class TasksModule(Module):
             set_due_date="due_date" in changed,
         )
         updated = self._get(ctx, task.id)
-        return Response.success(_summary(updated, "editada"), updated)
+        return Response.success(_summary(updated, "editada", ctx.today), updated)
 
     @action("remover", "Apaga uma tarefa", args=TaskIdArgs, result=Task, text_arg="id")
     def remover(self, ctx: Context, args: TaskIdArgs) -> Response[Task]:

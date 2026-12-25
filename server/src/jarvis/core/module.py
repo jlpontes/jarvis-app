@@ -46,6 +46,8 @@ class ActionInfo:
     text_arg: str | None
     # A IA pode executar sozinha (False) ou só propor e esperar o ok da pessoa (True)?
     needs_ok: bool
+    # Só consulta, sem mudar nada? Serve para conferir a IA quando ela diz que fez algo.
+    reads: bool
     handler: ActionHandler
 
 
@@ -60,6 +62,7 @@ def action(
     result: Any,
     text_arg: str | None = None,
     needs_ok: bool = True,
+    reads: bool = False,
 ) -> Callable[[ActionHandler], ActionHandler]:
     """Marca um método do módulo como ação. O método recebe (ctx, args) já validados.
 
@@ -78,6 +81,7 @@ def action(
             result_type=result,
             text_arg=text_arg,
             needs_ok=needs_ok,
+            reads=reads,
             handler=fn,
         )
         setattr(fn, _ACTION_ATTR, info)

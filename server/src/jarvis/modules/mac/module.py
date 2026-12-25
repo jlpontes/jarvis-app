@@ -80,6 +80,7 @@ class MacModule(Module):
         args=NoArgs,
         result=list[str],
         needs_ok=False,
+        reads=True,
     )
     def apps(self, ctx: Context, args: NoArgs) -> Response[list[str]]:
         return self._call("apps", args, list[str])
@@ -101,6 +102,7 @@ class MacModule(Module):
         args=NoArgs,
         result=Battery,
         needs_ok=False,
+        reads=True,
     )
     def bateria(self, ctx: Context, args: NoArgs) -> Response[Battery]:
         return self._call("bateria", args, Battery)

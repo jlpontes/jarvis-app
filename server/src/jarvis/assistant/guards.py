@@ -3,6 +3,7 @@
 import re
 import unicodedata
 from collections.abc import Iterable
+from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -35,6 +36,40 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str]) -> str | None:
         said = {amount for text in user_texts for amount in amounts_in(text)}
         if args.amount not in said:
             return "o valor não aparece na mensagem"
+    return None
+
+
+def mistake_in(args: BaseModel, today: date) -> str | None:
+    """Erro certo, que a IA deve corrigir antes de executar. "Quinta gastei 60" é a que passou."""
+    if isinstance(args, AddTransactionArgs) and args.date and args.date > today:
+        return (
+            f"{args.date.isoformat()} ainda não chegou. Se o dinheiro já foi gasto ou recebido, "
+            "chame de novo com a data passada; se ainda vai acontecer, crie uma tarefa"
+        )
+    return None
+
+
+_SAYS_DONE = re.compile(
+    r"\b(anotei|registrei|adicionei|criei|lancei|marquei|conclu[ií]|editei|mudei|alterei|atualizei"
+    r"|apaguei|removi|exclu[ií]|abri|agendei)\b"
+    # "Registrado." no começo da frase é promessa; "a tarefa concluída ontem" é só consulta.
+    r"|(?:^|[.!?]\s+)(feito|anotad[oa]|registrad[oa]|adicionad[oa]|criad[oa]|lançad[oa]"
+    r"|marcad[oa]|conclu[ií]d[oa]|editad[oa]|alterad[oa]|apagad[oa]|removid[oa]|agendad[oa])\b",
+    re.IGNORECASE,
+)
+_SAYS_WAITING = re.compile(
+    r"\b(aguard\w+|esper\w+|preciso d\w+)\b[^.!?]*\b(ok|aprova\w+|confirma\w+)\b", re.IGNORECASE
+)
+
+
+def false_claim(reply: str, *, changed: bool, proposed: bool) -> str | None:
+    """O que a resposta diz ter feito sem ter feito, ou None. Pergunta não é afirmação."""
+    if proposed:
+        return None
+    if _SAYS_WAITING.search(reply):
+        return "que espera o ok"
+    if not changed and _SAYS_DONE.search(reply):
+        return "que fez a mudança"
     return None
 
 

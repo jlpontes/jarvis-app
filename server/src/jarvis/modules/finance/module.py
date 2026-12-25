@@ -87,6 +87,7 @@ class FinanceModule(Module):
         result=list[Transaction],
         text_arg="month",
         needs_ok=False,
+        reads=True,
     )
     def listar(self, ctx: Context, args: MonthArgs) -> Response[list[Transaction]]:
         month = self._month(ctx, args)
@@ -102,6 +103,7 @@ class FinanceModule(Module):
         result=MonthSummary,
         text_arg="month",
         needs_ok=False,
+        reads=True,
     )
     def resumo(self, ctx: Context, args: MonthArgs) -> Response[MonthSummary]:
         month = self._month(ctx, args)
@@ -127,6 +129,7 @@ class FinanceModule(Module):
         args=NoArgs,
         result=list[str],
         needs_ok=False,
+        reads=True,
     )
     def categorias(self, ctx: Context, args: NoArgs) -> Response[list[str]]:
         used = TransactionRepository(ctx.db).categories()

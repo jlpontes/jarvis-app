@@ -1,19 +1,24 @@
 """O assistente com uma IA falsa: respostas combinadas, nenhuma chamada de verdade."""
 
+import json
+import threading
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from socketserver import TCPServer
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.api.app import create_app
-from jarvis.assistant.guards import amounts_in, plain_answer
-from jarvis.assistant.llm import Message, ModelReply, Tool, ToolCall
+from jarvis.assistant.dates import date_notes
+from jarvis.assistant.guards import amounts_in, false_claim, plain_answer
+from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool, ToolCall
 from jarvis.assistant.models import ProposalStatus
 from jarvis.assistant.prompt import system_prompt
-from jarvis.assistant.service import Assistant
+from jarvis.assistant.service import NOTHING_DONE, Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import tool_map, tool_schema
 from jarvis.core.config import Settings
@@ -143,6 +148,19 @@ def test_amount_that_nobody_said_becomes_a_proposal(
     assert len(dispatch("financas", "listar").data or []) == 1
 
 
+def test_money_is_never_recorded_in_the_future(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    def spend(day: str) -> ModelReply:
+        return use(("financas_add", {"description": "Gasolina", "amount": 60, "date": day}))
+
+    jarvis = assistant(registry, spend("2026-11-19"), spend("2026-11-12"), say("Registrado."))
+    turn = jarvis.ask(ctx, "quinta gastei 60 com gasolina")
+    assert len(turn.actions) == 1
+    listed = dispatch("financas", "listar").data
+    assert listed is not None and [m.date.isoformat() for m in listed] == ["2026-11-12"]
+
+
 def test_repeated_calls_run_once(
     ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
 ) -> None:
@@ -183,6 +201,85 @@ def test_failure_after_an_action_still_tells_what_was_done(
     jarvis = assistant(registry, use(("tarefas_add", {"title": "x"})), JarvisError("Caiu."))
     turn = jarvis.ask(ctx, "anota x")
     assert len(turn.actions) == 1 and "Caiu." in turn.reply
+
+
+@pytest.mark.parametrize(
+    ("reply", "changed", "proposed", "false"),
+    [
+        ("Marquei como feito. Aguardo seu ok no cartão.", False, False, True),
+        ("Anotei para sexta.", False, False, True),
+        ("Anotei para sexta.", True, False, False),
+        ("Estou esperando o seu ok.", True, False, True),
+        ("Estou esperando o seu ok.", False, True, False),
+        ("Registrado o gasto de 60 com gasolina.", False, False, True),
+        ("A tarefa concluída ontem foi a da luz.", False, False, False),
+        ("Você tem 2 tarefas para hoje.", False, False, False),
+        ("Quanto foi o almoço?", False, False, False),
+    ],
+)
+def test_false_claim(reply: str, changed: bool, proposed: bool, false: bool) -> None:
+    assert (false_claim(reply, changed=changed, proposed=proposed) is not None) is false
+
+
+def test_a_false_claim_gets_one_chance_to_be_fixed(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Ligar para o dentista")
+    fixed = assistant(
+        registry,
+        use(("tarefas_listar", {})),
+        say("Marquei como feito."),
+        use(("tarefas_feito", {"id": 1})),
+        say("Estou esperando o seu ok."),
+    ).ask(ctx, "já liguei pro dentista")
+    assert len(fixed.proposals) == 1 and fixed.reply == "Estou esperando o seu ok."
+
+    stubborn = assistant(registry, say("Anotei!"), say("Já anotei!")).ask(ctx, "anota aí")
+    assert stubborn.reply == NOTHING_DONE and stubborn.actions == []
+
+
+def _ollama(statuses: list[int]) -> tuple[TCPServer, list[Any]]:
+    """Um Ollama de mentira que responde com os status dados, na ordem."""
+    seen: list[Any] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            seen.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
+            body = json.dumps({"message": {"content": "oi"}}).encode()
+            self.send_response(statuses[len(seen) - 1])
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+    server = TCPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, seen
+
+
+@pytest.mark.parametrize(
+    ("statuses", "works", "calls"),
+    [([500, 200], True, 2), ([500, 500], False, 2), ([404], False, 1)],
+)
+def test_unreadable_model_output_is_retried_once(
+    statuses: list[int], works: bool, calls: int
+) -> None:
+    server, seen = _ollama(statuses)
+    model = OllamaModel(f"http://127.0.0.1:{server.server_address[1]}", "m", timeout=5)
+    try:
+        if works:
+            assert model.chat([], []).text == "oi"
+        else:
+            with pytest.raises(JarvisError):
+                model.chat([], [])
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert len(seen) == calls
+    if calls == 2:
+        assert seen[1]["options"]["temperature"] > seen[0]["options"]["temperature"]
 
 
 def test_model_remembers_and_knows_what_happened_to_proposals(
@@ -261,12 +358,44 @@ def test_amounts_in_text() -> None:
     assert {int(a * 100) for a in amounts_in(text)} == {123456, 300000, 2000000, 1500}
 
 
+@pytest.mark.parametrize(
+    ("text", "notes"),
+    [
+        # Hoje é sexta-feira, 25/12/2026.
+        ("sexta", "sexta = 2027-01-01 (a passada foi 2026-12-18)"),
+        ("na Segunda-feira", "segunda-feira = 2026-12-28 (a passada foi 2026-12-21)"),
+        ("depois de amanhã", "depois de amanhã = 2026-12-27"),
+        ("hoje e amanhã", "hoje = 2026-12-25; amanhã = 2026-12-26"),
+        ("anteontem", "anteontem = 2026-12-23"),
+        ("até 10/01", "10/01 = 2027-01-10 (a passada foi 2026-01-10)"),
+        ("em 3/2/2027", "3/2/2027 = 2027-02-03"),
+        ("dia 31", "dia 31 = 2026-12-31 (a passada foi 2026-10-31)"),  # novembro não tem 31
+        ("dia 25", "dia 25 = 2026-12-25 (a passada foi 2026-11-25)"),
+        ("31/02 e 45/99", ""),
+        ("gastei 32,50 em 1/2 kg de sextante", "1/2 = 2027-02-01 (a passada foi 2026-02-01)"),
+        ("nada aqui", ""),
+    ],
+)
+def test_date_notes(text: str, notes: str) -> None:
+    assert date_notes(text, date(2026, 12, 25)) == notes
+
+
+def test_dates_go_to_the_model_but_not_to_the_history(
+    ctx: Context, registry: ModuleRegistry
+) -> None:
+    model = FakeModel(say("ok"))
+    turn = Assistant(registry, model).ask(ctx, "me lembra amanhã")
+    assert "amanhã = 2026-11-18" in model.requests[0][-1]["content"]
+    assert turn.user_text == "me lembra amanhã"
+
+
 def test_prompt_uses_the_local_day() -> None:
     from zoneinfo import ZoneInfo
 
     late = datetime(2026, 11, 18, 1, 0, tzinfo=UTC)  # ainda dia 17 em São Paulo
     prompt = system_prompt(late, ZoneInfo("America/Sao_Paulo"), "Ana")
-    assert "terça-feira (hoje): 2026-11-17" in prompt and "de Ana" in prompt
+    assert "- hoje (terça-feira): 2026-11-17" in prompt and "de Ana" in prompt
+    assert "- terça-feira: 2026-11-24" in prompt  # "terça", dita numa terça, é a próxima
 
 
 def test_tools_are_simple_and_skip_unavailable_modules(registry: ModuleRegistry) -> None:
