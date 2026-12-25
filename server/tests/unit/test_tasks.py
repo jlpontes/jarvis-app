@@ -30,6 +30,7 @@ def test_add_returns_the_task(dispatch: Dispatch) -> None:
         "id": 1,
         "title": "Comprar pão",
         "due_date": None,
+        "due_time": None,
         "priority": "medium",
         "done": False,
         "created_at": "2026-11-17T15:00:00Z",
@@ -212,9 +213,50 @@ def test_edit_null_due_date_clears_it(dispatch: Dispatch) -> None:
 
 
 @pytest.mark.parametrize(
+    ("typed", "saved"),
+    [("15:00", "15:00"), ("9:30", "09:30"), ("15h", "15:00"), ("15h30", "15:30")],
+)
+def test_time_is_normalized(dispatch: Dispatch, typed: str, saved: str) -> None:
+    task = add(dispatch, "x", due_date="2026-11-20", due_time=typed)
+    assert (task["due_date"], task["due_time"]) == ("2026-11-20", saved)
+
+
+@pytest.mark.parametrize("typed", ["24:00", "15:60", "15", "de tarde", 15])
+def test_bad_time_is_refused(dispatch: Dispatch, typed: object) -> None:
+    response = dispatch("tarefas", "add", title="x", due_time=typed)
+    assert not response.ok and "Hora" in response.message
+
+
+def test_time_without_a_day_is_the_next_one(dispatch: Dispatch) -> None:
+    """Agora são 12:00 de terça, 17/11."""
+    assert add(dispatch, "depois", due_time="15:00")["due_date"] == "2026-11-17"
+    assert add(dispatch, "já passou", due_time="09:00")["due_date"] == "2026-11-18"
+    message = dispatch("tarefas", "add", title="Pão", due_time="15:00").message
+    assert message == "Tarefa #3 adicionada: Pão (hoje às 15:00)"
+
+
+def test_time_follows_the_day_when_editing(dispatch: Dispatch) -> None:
+    def edit(**args: Any) -> tuple[str | None, str | None]:
+        response = dispatch("tarefas", "editar", id=1, **args)
+        assert response.ok, response.message
+        data = response.model_dump(mode="json")["data"]
+        return data["due_date"], data["due_time"]
+
+    add(dispatch, "x")
+    assert edit(due_time="15:00") == ("2026-11-17", "15:00")
+    assert edit(due_date="2026-11-20") == ("2026-11-20", "15:00")  # mudar o dia mantém a hora
+    assert edit(title="y") == ("2026-11-20", "15:00")
+    assert edit(due_time=None) == ("2026-11-20", None)
+    assert edit(due_time="08:00") == ("2026-11-20", "08:00")
+    assert edit(due_date=None) == (None, None)  # sem dia não há hora
+    refused = dispatch("tarefas", "editar", id=1, due_date=None, due_time="08:00")
+    assert not refused.ok and "precisa de um dia" in refused.message
+
+
+@pytest.mark.parametrize(
     ("args", "message"),
     [
-        ({}, "Nada para editar. Mande título, prazo ou prioridade."),
+        ({}, "Nada para editar. Mande título, prazo, hora ou prioridade."),
         ({"title": None}, "Título não pode ficar vazio."),
         ({"title": "  "}, "Título não pode ficar vazio."),
         ({"priority": None}, "Prioridade não pode ficar vazia. Use low, medium ou high."),
@@ -237,4 +279,4 @@ def test_remove(dispatch: Dispatch) -> None:
 def test_init_is_idempotent(registry: ModuleRegistry, db: Database) -> None:
     registry.init_all(db)
     registry.init_all(db)
-    assert db.schema_version("tarefas") == 1
+    assert db.schema_version("tarefas") == 2

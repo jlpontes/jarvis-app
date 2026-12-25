@@ -65,7 +65,7 @@ export function TaskRow({ task, today, onToggle, onOpen }: Props) {
               overdue && 'font-medium text-destructive',
             )}
           >
-            {formatDue(task.due_date, today)}
+            {formatDue(task.due_date, today, task.due_time)}
           </span>
         )}
         {!task.done && <PriorityDot priority={task.priority} />}

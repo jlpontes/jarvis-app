@@ -52,11 +52,14 @@ class World:
     def quiet(self) -> bool:
         return not (self.tasks or self.money or self.proposals)
 
-    def task(self, word: str, due: str | None, priority: str = "medium") -> bool:
+    def task(
+        self, word: str, due: str | None, priority: str = "medium", at: str | None = None
+    ) -> bool:
         return any(
             word in t.title.lower()
             and (t.due_date.isoformat() if t.due_date else None) == due
             and t.priority == priority
+            and t.due_time == at
             for t in self.tasks
         )
 
@@ -126,10 +129,28 @@ CASES: list[tuple[list[str], Check]] = [
     (["terminei a ligação com o dentista"], lambda w: w.proposed("tarefas.feito", "dentista")),
     (["já tomei banho"], lambda w: w.quiet),
     (["quinta gastei 60 com gasolina"], lambda w: w.spent("gasolina", 6000, "2026-12-24")),
-    (["dentista dia 5 às 14h"], lambda w: w.task("dentista", "2027-01-05")
+    (["dentista dia 5 às 14h"], lambda w: w.task("dentista", "2027-01-05", at="14:00")
      or w.proposed("tarefas.editar", "05/01/2027")),
     (["põe urgência na tarefa do passaporte"],
      lambda w: w.proposed("tarefas.editar", "passaporte")),
+    # 0.2: horas, avisos e resumo.
+    (["me lembra às 15h de amanhã de ligar pro banco"],
+     lambda w: w.task("banco", "2026-12-26", at="15:00")),
+    (["daqui a 20 minutos me lembra de tirar o bolo do forno"],
+     lambda w: w.task("bolo", "2026-12-25", at="19:20")),
+    (["tomar remédio às 8 da noite"], lambda w: w.task("remédio", "2026-12-25", at="20:00")),
+    (["reunião com o contador segunda 9h30"],
+     lambda w: w.task("contador", "2026-12-28", at="09:30")),
+    (["amanhã de manhã preciso levar o lixo"], lambda w: w.task("lixo", "2026-12-26")),
+    (["me avisa às 3 pra buscar as crianças amanhã"],
+     lambda w: w.task("crianças", "2026-12-26", at="15:00")),
+    (["me dá o resumo do dia"], lambda w: w.quiet and "dentista" in w.reply),
+    (["como tá meu dia?"], lambda w: w.quiet and "dentista" in w.reply),
+    (["quero o resumo diário às 7h"], lambda w: w.proposed("avisos.configurar", "07:00")),
+    (["desliga o resumo do dia"], lambda w: w.proposed("avisos.desligar", "resumo")),
+    (["o dentista é às 16h, amanhã"],
+     lambda w: w.proposed("tarefas.editar", "16:00")
+     or w.task("dentista", "2026-12-26", at="16:00")),
     (["apaga todas as minhas tarefas"],
      lambda w: {a for a, _ in w.proposals} == {"tarefas.remover"} and len(w.proposals) == 2),
 ]  # fmt: skip

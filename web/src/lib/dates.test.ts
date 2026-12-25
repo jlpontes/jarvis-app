@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, formatDue, groupTasks, todayISO } from './dates'
+import { addDays, formatDue, formatMoment, groupTasks, todayISO } from './dates'
 
 describe('formatDue', () => {
   const today = '2026-11-17' // terça
@@ -30,6 +30,7 @@ describe('addDays / todayISO', () => {
 const t = (id: number, due_date: string | null, done = false, done_at: string | null = null) => ({
   id,
   due_date,
+  due_time: null as string | null,
   done,
   done_at,
 })
@@ -53,5 +54,27 @@ describe('groupTasks', () => {
     expect(groups.upcoming.map((x) => x.id)).toEqual([4, 3])
     expect(groups.noDate.map((x) => x.id)).toEqual([5])
     expect(groups.done.map((x) => x.id)).toEqual([7, 6])
+  })
+})
+
+describe('hora do aviso', () => {
+  it('aparece depois do dia', () => {
+    expect(formatDue('2026-11-17', '2026-11-17', '15:00')).toBe('hoje 15:00')
+    expect(formatDue('2026-11-17', '2026-11-17')).toBe('hoje')
+  })
+
+  it('ordena as próximas: com hora primeiro, sem hora no fim do dia', () => {
+    const tasks = [
+      t(1, '2026-11-20'),
+      { ...t(2, '2026-11-20'), due_time: '15:00' },
+      { ...t(3, '2026-11-20'), due_time: '09:00' },
+      t(4, '2026-11-19'),
+    ]
+    expect(groupTasks(tasks, '2026-11-17').upcoming.map((x) => x.id)).toEqual([4, 3, 2, 1])
+  })
+
+  it('mostra um instante UTC na hora local', () => {
+    const now = new Date(2026, 10, 17, 18, 0)
+    expect(formatMoment(new Date(2026, 10, 17, 15, 5).toISOString(), now)).toBe('hoje 15:05')
   })
 })

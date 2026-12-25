@@ -28,7 +28,12 @@ class Context:
     @property
     def today(self) -> date:
         """A data de hoje no fuso da pessoa (JARVIS_TZ), não em UTC."""
-        return self.now.astimezone(self.tz).date()
+        return self.local_now.date()
+
+    @property
+    def local_now(self) -> datetime:
+        """O relógio da pessoa (JARVIS_TZ)."""
+        return self.now.astimezone(self.tz)
 
 
 type ActionHandler = Callable[[Any, Context, Any], Response[Any]]
@@ -48,6 +53,7 @@ class ActionInfo:
     needs_ok: bool
     # Só consulta, sem mudar nada? Serve para conferir a IA quando ela diz que fez algo.
     reads: bool
+    for_ai: bool  # False: só telas e terminal usam; a IA nem vê
     handler: ActionHandler
 
 
@@ -63,6 +69,7 @@ def action(
     text_arg: str | None = None,
     needs_ok: bool = True,
     reads: bool = False,
+    for_ai: bool = True,
 ) -> Callable[[ActionHandler], ActionHandler]:
     """Marca um método do módulo como ação. O método recebe (ctx, args) já validados.
 
@@ -82,6 +89,7 @@ def action(
             text_arg=text_arg,
             needs_ok=needs_ok,
             reads=reads,
+            for_ai=for_ai,
             handler=fn,
         )
         setattr(fn, _ACTION_ATTR, info)

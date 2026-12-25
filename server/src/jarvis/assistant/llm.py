@@ -90,6 +90,19 @@ class OllamaModel:
                 "Tente: brew services start ollama"
             ) from exc
 
+    def _post_until_readable(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Às vezes o modelo escreve uma chamada torta e o Ollama não a entende.
+
+        Com a mesma temperatura ele tende a repetir o erro: cada nova tentativa varia mais.
+        """
+        for temperature in (0.1, 0.6, 1.0):
+            body["options"] = {**body["options"], "temperature": temperature}
+            try:
+                return self._post(body)
+            except _BadOutput:
+                continue
+        raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.")
+
     def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
         body: dict[str, Any] = {
             "model": self._model,
@@ -99,18 +112,9 @@ class OllamaModel:
             "think": False,  # pensar em voz alta deixa a resposta lenta e não ajudou aqui
             "keep_alive": "15m",  # depois disso libera a memória do Mac
             # num_predict: às vezes o modelo entra em repetição; sem limite, só para no timeout.
-            "options": {"temperature": 0.1, "num_ctx": 16384, "num_predict": 800},
+            "options": {"num_ctx": 16384, "num_predict": 800},
         }
-        try:
-            payload = self._post(body)
-        except _BadOutput:
-            # O modelo escreveu uma chamada torta e o Ollama não a entendeu. Com a mesma
-            # temperatura ele tende a repetir o erro, por isso a segunda tentativa varia mais.
-            body["options"] = {**body["options"], "temperature": 0.6}
-            try:
-                payload = self._post(body)
-            except _BadOutput as exc:
-                raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.") from exc
+        payload = self._post_until_readable(body)
         message: dict[str, Any] = payload.get("message") or {}
         return ModelReply(
             text=str(message.get("content") or "").strip(),

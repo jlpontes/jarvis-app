@@ -75,6 +75,13 @@ class TransactionRepository:
         )
         return int(row[0]) if row is not None else 0
 
+    def spent_on(self, day: date) -> int:
+        row = self._db.query_one(
+            "SELECT COALESCE(SUM(amount_cents), 0) FROM transactions WHERE date = ? AND kind = ?",
+            (day.isoformat(), Kind.expense),
+        )
+        return int(row[0]) if row is not None else 0
+
     def expenses_by_category(self, month: str) -> list[CategoryTotal]:
         rows = self._db.query(
             "SELECT category, SUM(amount_cents) AS total FROM transactions"

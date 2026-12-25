@@ -27,7 +27,7 @@ const PRIORITIES: { value: Priority; label: string }[] = [
   { value: 'high', label: 'Alta' },
 ]
 
-export type TaskChanges = { title?: string; due_date?: string | null; priority?: Priority }
+export type TaskChanges = { title?: string; due_date?: string | null; due_time?: string | null; priority?: Priority }
 
 type Props = {
   task: Task | null
@@ -49,7 +49,7 @@ export function TaskSheet({ task, onClose, onSave, onRemove }: Props) {
       >
         <SheetHeader className="px-5 pt-5">
           <SheetTitle className="text-base font-semibold">Editar tarefa</SheetTitle>
-          <SheetDescription className="sr-only">Título, prazo e prioridade.</SheetDescription>
+          <SheetDescription className="sr-only">Título, prazo, hora e prioridade.</SheetDescription>
         </SheetHeader>
         {task && <TaskForm key={task.id} task={task} onSave={onSave} onRemove={onRemove} />}
       </SheetContent>
@@ -60,6 +60,7 @@ export function TaskSheet({ task, onClose, onSave, onRemove }: Props) {
 function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: Task }) {
   const [title, setTitle] = useState(task.title)
   const [due, setDue] = useState(task.due_date ?? '')
+  const [time, setTime] = useState(task.due_time ?? '')
   const [priority, setPriority] = useState<Priority>(task.priority)
   const today = todayISO()
 
@@ -68,6 +69,9 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
     const changes: TaskChanges = {}
     if (title.trim() !== task.title) changes.title = title.trim()
     if ((due || null) !== task.due_date) changes.due_date = due || null
+    // Sem dia não há hora: apagar o prazo apaga as duas.
+    const dueTime = due && time ? time : null
+    if (dueTime !== task.due_time) changes.due_time = dueTime
     if (priority !== task.priority) changes.priority = priority
     onSave(task, changes)
   }
@@ -93,14 +97,29 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="task-due">Prazo</Label>
-        <Input
-          id="task-due"
-          type="date"
-          value={due}
-          onChange={(e) => setDue(e.target.value)}
-          className="h-11 tabular-nums"
-        />
+        <div className="grid grid-cols-[1fr_8rem] gap-3">
+          <div className="flex min-w-0 flex-col gap-2">
+            <Label htmlFor="task-due">Prazo</Label>
+            <Input
+              id="task-due"
+              type="date"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+              className="h-11 tabular-nums"
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-2">
+            <Label htmlFor="task-time">Hora do aviso</Label>
+            <Input
+              id="task-time"
+              type="time"
+              value={due ? time : ''}
+              disabled={!due}
+              onChange={(e) => setTime(e.target.value)}
+              className="h-11 tabular-nums"
+            />
+          </div>
+        </div>
         <div className="flex flex-wrap gap-2">
           {shortcuts.map((s) => (
             <Button

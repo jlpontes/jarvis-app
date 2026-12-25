@@ -6,16 +6,18 @@ from datetime import UTC, date, datetime
 from jarvis.core.database import Database
 from jarvis.modules.tasks.models import Priority, Task, TaskFilter
 
-_COLUMNS = "id, title, due_date, priority, done, created_at, done_at"
+_COLUMNS = "id, title, due_date, due_time, priority, done, created_at, done_at"
 
 # Ordem da lista: pendentes antes de concluídas; atrasadas primeiro; prioridade alta → baixa;
-# prazo mais próximo primeiro (sem prazo por último); depois a ordem de criação.
+# prazo mais próximo primeiro (sem prazo por último); hora; depois a ordem de criação.
 _ORDER = """
 ORDER BY done,
          CASE WHEN done = 0 AND due_date < ? THEN 0 ELSE 1 END,
          CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END,
          due_date IS NULL,
          due_date,
+         due_time IS NULL,
+         due_time,
          id
 """
 
@@ -35,6 +37,7 @@ def _from_row(row: sqlite3.Row) -> Task:
         id=row["id"],
         title=row["title"],
         due_date=date.fromisoformat(row["due_date"]) if row["due_date"] else None,
+        due_time=row["due_time"],
         priority=Priority(row["priority"]),
         done=bool(row["done"]),
         created_at=created_at,
@@ -46,11 +49,25 @@ class TaskRepository:
     def __init__(self, db: Database) -> None:
         self._db = db
 
-    def add(self, title: str, due_date: date | None, priority: Priority, now: datetime) -> Task:
+    def add(
+        self,
+        title: str,
+        due_date: date | None,
+        priority: Priority,
+        now: datetime,
+        due_time: str | None = None,
+    ) -> Task:
         with self._db.transaction():
             cursor = self._db.execute(
-                "INSERT INTO tasks (title, due_date, priority, created_at) VALUES (?, ?, ?, ?)",
-                (title, due_date.isoformat() if due_date else None, priority, to_db_timestamp(now)),
+                "INSERT INTO tasks (title, due_date, due_time, priority, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (
+                    title,
+                    due_date.isoformat() if due_date else None,
+                    due_time,
+                    priority,
+                    to_db_timestamp(now),
+                ),
             )
         task = self.find(int(cursor.lastrowid or 0))
         assert task is not None
@@ -75,6 +92,15 @@ class TaskRepository:
             )
         return [_from_row(row) for row in rows]
 
+    def with_time(self, first: date, last: date) -> list[Task]:
+        """Pendentes com hora marcada, com prazo entre os dois dias (inclusive)."""
+        rows = self._db.query(
+            f"SELECT {_COLUMNS} FROM tasks WHERE done = 0 AND due_time IS NOT NULL"
+            " AND due_date BETWEEN ? AND ? ORDER BY due_date, due_time, id",
+            (first.isoformat(), last.isoformat()),
+        )
+        return [_from_row(row) for row in rows]
+
     def set_done(self, task_id: int, done_at: datetime | None) -> None:
         """done_at preenchido = concluir; None = reabrir."""
         with self._db.transaction():
@@ -94,18 +120,19 @@ class TaskRepository:
         title: str | None = None,
         due_date: date | None = None,
         priority: Priority | None = None,
-        set_due_date: bool = False,
+        due_time: str | None = None,
+        set_due: bool = False,
     ) -> None:
-        """Atualiza só o que foi passado. `set_due_date=True` grava due_date mesmo se for None."""
+        """Atualiza só o que foi passado. `set_due=True` grava prazo e hora mesmo se forem None."""
         with self._db.transaction():
             if title is not None:
                 self._db.execute("UPDATE tasks SET title = ? WHERE id = ?", (title, task_id))
             if priority is not None:
                 self._db.execute("UPDATE tasks SET priority = ? WHERE id = ?", (priority, task_id))
-            if set_due_date:
+            if set_due:
                 self._db.execute(
-                    "UPDATE tasks SET due_date = ? WHERE id = ?",
-                    (due_date.isoformat() if due_date else None, task_id),
+                    "UPDATE tasks SET due_date = ?, due_time = ? WHERE id = ?",
+                    (due_date.isoformat() if due_date else None, due_time, task_id),
                 )
 
     def remove(self, task_id: int) -> bool:

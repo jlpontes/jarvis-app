@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pydantic import ValidationError
 
 from jarvis.assistant.dates import date_notes
-from jarvis.assistant.guards import doubt_about, false_claim, mistake_in, plain_answer
+from jarvis.assistant.guards import doubt_about, false_claim, mistake_in, plain_answer, unrelated
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
 from jarvis.assistant.models import ActionDone, ProposalStatus, Turn
 from jarvis.assistant.prompt import system_prompt
@@ -185,8 +185,8 @@ class Assistant:
             message = friendly_validation_message(exc.errors(), info.args)
             return {**result, "content": f"Erro: {message}"}
 
-        if mistake := mistake_in(args, ctx.today):
-            notes = date_notes(work.user_texts[0], ctx.today)
+        if mistake := mistake_in(args, ctx.local_now):
+            notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
 
@@ -195,13 +195,18 @@ class Assistant:
             action=info.name,
             args=args.model_dump(mode="json", exclude_unset=True),
         )
-        doubt = None if info.needs_ok else doubt_about(args, work.user_texts)
+        doubt = None if info.needs_ok else doubt_about(args, work.user_texts, ctx.local_now)
         if info.needs_ok or doubt:
             module = self._registry.get(module_name)
             try:
                 target = module.describe_target(ctx, args) if module else None
             except JarvisError as exc:
                 return {**result, "content": f"Erro: {exc.message}"}
+            if info.name == "feito" and target and unrelated(target, work.user_texts):
+                return {
+                    **result,
+                    "content": "Erro: a pessoa não falou dessa tarefa. Não mexa nela; só responda.",
+                }
             proposal_id = store.propose(
                 work.turn_id, cmd, info.description, target, describe_changes(args), ctx.now
             )
@@ -277,8 +282,8 @@ class Assistant:
 
 def _with_dates(text: str, ctx: Context) -> str:
     """Só a IA vê a nota; a conversa guarda o que a pessoa escreveu."""
-    notes = date_notes(text, ctx.today)
-    return f"{text}\n\n[Datas desta mensagem, já calculadas: {notes}]" if notes else text
+    notes = date_notes(text, ctx.local_now)
+    return f"{text}\n\n[Datas e horas desta mensagem, já calculadas: {notes}]" if notes else text
 
 
 def _without_marks(messages: list[Message]) -> list[Message]:

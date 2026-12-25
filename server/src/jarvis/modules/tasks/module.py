@@ -1,6 +1,6 @@
 """Módulo "tarefas": lista de afazeres guardada no SQLite (equivale a TasksModule do C++)."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from jarvis.core.command import Response
@@ -36,10 +36,18 @@ def _due_label(due: date, today: date) -> str:
     return label if days <= 7 else f"{due:%d/%m}" if due.year == today.year else f"{due:%d/%m/%Y}"
 
 
+def _when(task: Task, today: date) -> str:
+    """ "hoje", ou "hoje às 15:00" quando há hora marcada. Vazio sem prazo."""
+    if task.due_date is None:
+        return ""
+    label = _due_label(task.due_date, today)
+    return f"{label} às {task.due_time}" if task.due_time else label
+
+
 def _line(task: Task, today: date) -> str:
     parts = [f"#{task.id} {'[x]' if task.done else '[ ]'} {task.title}"]
     if task.due_date and not task.done:
-        parts.append(_due_label(task.due_date, today))
+        parts.append(_when(task, today))
     if task.priority is not Priority.medium:
         parts.append(_PRIORITY_LABEL[task.priority])
     return " · ".join(parts)
@@ -47,7 +55,7 @@ def _line(task: Task, today: date) -> str:
 
 def _summary(task: Task, verb: str, today: date | None = None) -> str:
     """Com `today`, mostra também o prazo, para a pessoa conferir se foi entendida."""
-    due = f" ({_due_label(task.due_date, today)})" if today and task.due_date else ""
+    due = f" ({_when(task, today)})" if today and task.due_date else ""
     return f"Tarefa #{task.id} {verb}: {task.title}{due}"
 
 
@@ -65,6 +73,12 @@ class TasksModule(Module):
             raise JarvisError(f"Tarefa #{task_id} não encontrada.")
         return task
 
+    @staticmethod
+    def _day_for(ctx: Context, due_time: str) -> date:
+        """Hora sem dia: hoje, ou amanhã se a hora já passou."""
+        later = due_time > f"{ctx.local_now:%H:%M}"
+        return ctx.today if later else ctx.today + timedelta(days=1)
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, TaskIdArgs | EditTaskArgs):
             return _line(self._get(ctx, args.id), ctx.today)
@@ -72,14 +86,17 @@ class TasksModule(Module):
 
     @action(
         "add",
-        "Adiciona uma tarefa",
+        "Adiciona uma tarefa ou lembrete. Com due_time, o Jarvis avisa na hora",
         args=AddTaskArgs,
         result=Task,
         text_arg="title",
         needs_ok=False,
     )
     def add(self, ctx: Context, args: AddTaskArgs) -> Response[Task]:
-        task = TaskRepository(ctx.db).add(args.title, args.due_date, args.priority, ctx.now)
+        day = args.due_date
+        if args.due_time and day is None:
+            day = self._day_for(ctx, args.due_time)
+        task = TaskRepository(ctx.db).add(args.title, day, args.priority, ctx.now, args.due_time)
         return Response.success(_summary(task, "adicionada", ctx.today), task)
 
     @action(
@@ -120,7 +137,7 @@ class TasksModule(Module):
 
     @action(
         "editar",
-        "Muda título, prazo ou prioridade de uma tarefa",
+        "Muda título, prazo, hora ou prioridade de uma tarefa",
         args=EditTaskArgs,
         result=Task,
         text_arg="id",
@@ -129,17 +146,24 @@ class TasksModule(Module):
         task = self._get(ctx, args.id)
         changed = args.model_fields_set - {"id"}
         if not changed:
-            raise JarvisError("Nada para editar. Mande título, prazo ou prioridade.")
+            raise JarvisError("Nada para editar. Mande título, prazo, hora ou prioridade.")
         if "title" in changed and args.title is None:
             raise JarvisError("Título não pode ficar vazio.")
         if "priority" in changed and args.priority is None:
             raise JarvisError("Prioridade não pode ficar vazia. Use low, medium ou high.")
+        day = args.due_date if "due_date" in changed else task.due_date
+        at = args.due_time if "due_time" in changed else task.due_time
+        if day is None and "due_time" in changed and at:
+            if "due_date" in changed:
+                raise JarvisError("Uma hora precisa de um dia. Mande também o prazo.")
+            day = self._day_for(ctx, at)
         TaskRepository(ctx.db).update(
             task.id,
             title=args.title,
             priority=args.priority,
-            due_date=args.due_date,
-            set_due_date="due_date" in changed,
+            due_date=day,
+            due_time=at if day else None,
+            set_due=bool(changed & {"due_date", "due_time"}),
         )
         updated = self._get(ctx, task.id)
         return Response.success(_summary(updated, "editada", ctx.today), updated)

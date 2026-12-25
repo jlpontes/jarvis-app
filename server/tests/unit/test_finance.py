@@ -162,4 +162,8 @@ def test_risky_actions_need_ok() -> None:
         "financas.listar",
         "financas.resumo",
         "financas.categorias",
+        "avisos.resumo",
+        "avisos.configuracao",
+        "avisos.listar",
+        "avisos.testar",
     }

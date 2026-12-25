@@ -150,7 +150,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Adiciona uma tarefa */
+        /** Adiciona uma tarefa ou lembrete. Com due_time, o Jarvis avisa na hora */
         post: operations["tarefas_add"];
         delete?: never;
         options?: never;
@@ -218,7 +218,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Muda título, prazo ou prioridade de uma tarefa */
+        /** Muda título, prazo, hora ou prioridade de uma tarefa */
         post: operations["tarefas_editar"];
         delete?: never;
         options?: never;
@@ -345,6 +345,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/avisos/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resumo do dia: tarefas de hoje, atrasadas, gastos de ontem e do mês */
+        post: operations["avisos_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avisos/configuracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra a que horas o resumo do dia chega */
+        post: operations["avisos_configuracao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avisos/configurar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Liga o resumo diário, ou muda a hora em que ele chega (HH:MM) */
+        post: operations["avisos_configurar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avisos/desligar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desliga o resumo diário */
+        post: operations["avisos_desligar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avisos/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lista os últimos avisos */
+        post: operations["avisos_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/avisos/testar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra um aviso de teste na tela */
+        post: operations["avisos_testar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mac/abrir": {
         parameters: {
             query?: never;
@@ -455,6 +557,11 @@ export interface components {
             /** Prazo */
             due_date?: string | null;
             /**
+             * Hora
+             * @description HH:MM. O Jarvis avisa nessa hora
+             */
+            due_time?: string | null;
+            /**
              * Prioridade
              * @default medium
              */
@@ -514,6 +621,24 @@ export interface components {
             /** Total Cents */
             total_cents: number;
         };
+        /** DaySummary */
+        DaySummary: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Overdue */
+            overdue: components["schemas"]["Task"][];
+            /** Today */
+            today: components["schemas"]["Task"][];
+            /** Spent Yesterday Cents */
+            spent_yesterday_cents: number;
+            /** Month Expense Cents */
+            month_expense_cents: number;
+            /** Month Balance Cents */
+            month_balance_cents: number;
+        };
         /** DecideArgs */
         DecideArgs: {
             /** Proposal Id */
@@ -523,7 +648,7 @@ export interface components {
         };
         /**
          * EditTaskArgs
-         * @description Só os campos enviados mudam. `due_date: null` apaga o prazo.
+         * @description Só os campos enviados mudam. `due_date: null` apaga o prazo e a hora.
          */
         EditTaskArgs: {
             /** Id */
@@ -532,6 +657,11 @@ export interface components {
             title?: string | null;
             /** Prazo */
             due_date?: string | null;
+            /**
+             * Hora
+             * @description HH:MM. O Jarvis avisa nessa hora
+             */
+            due_time?: string | null;
             /** Prioridade */
             priority?: components["schemas"]["Priority"] | null;
         };
@@ -636,6 +766,27 @@ export interface components {
         };
         /** NoArgs */
         NoArgs: Record<string, never>;
+        /** Notice */
+        Notice: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Sent At */
+            sent_at: string | null;
+        };
+        /** NoticeSettings */
+        NoticeSettings: {
+            /** Summary Time */
+            summary_time: string | null;
+        };
         /** OpenAppArgs */
         OpenAppArgs: {
             /** Aplicativo */
@@ -696,6 +847,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Battery"] | null;
         };
+        /** Response[DaySummary] */
+        Response_DaySummary_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["DaySummary"] | null;
+        };
         /** Response[Me] */
         Response_Me_: {
             /**
@@ -729,6 +891,17 @@ export interface components {
             message: string;
             /** Data */
             data?: null;
+        };
+        /** Response[NoticeSettings] */
+        Response_NoticeSettings_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["NoticeSettings"] | null;
         };
         /** Response[OpenedApp] */
         Response_OpenedApp_: {
@@ -797,6 +970,18 @@ export interface components {
             /** Data */
             data?: components["schemas"]["ModuleInfo"][] | null;
         };
+        /** Response[list[Notice]] */
+        Response_list_Notice__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Notice"][] | null;
+        };
         /** Response[list[Task]] */
         Response_list_Task__: {
             /**
@@ -833,6 +1018,11 @@ export interface components {
             /** Data */
             data?: string[] | null;
         };
+        /** SettingsArgs */
+        SettingsArgs: {
+            /** Hora do resumo */
+            summary_time: string;
+        };
         /** Task */
         Task: {
             /** Id */
@@ -841,6 +1031,8 @@ export interface components {
             title: string;
             /** Due Date */
             due_date: string | null;
+            /** Due Time */
+            due_time: string | null;
             priority: components["schemas"]["Priority"];
             /** Done */
             done: boolean;
@@ -1739,6 +1931,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Transaction_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    avisos_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_DaySummary_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    avisos_configuracao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoticeSettings_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    avisos_configurar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoticeSettings_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    avisos_desligar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoticeSettings_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    avisos_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Notice__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    avisos_testar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoneType_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

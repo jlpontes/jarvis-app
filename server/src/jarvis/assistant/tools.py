@@ -31,6 +31,7 @@ def tool_map(registry: ModuleRegistry) -> ToolMap:
         for module in registry.list()
         if module.available()
         for info in module.actions()
+        if info.for_ai
     }
 
 
