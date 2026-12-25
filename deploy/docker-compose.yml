@@ -1,0 +1,44 @@
+# Jarvis em produção. Use pelo Makefile da raiz: make deploy / make stop / make logs / make backup.
+# Configuração em deploy/.env (copie de deploy/.env.example). O .env nunca vai para o Git.
+name: jarvis
+
+services:
+  jarvis:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: jarvis-app:latest
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    # Só 127.0.0.1: quem publica para o celular é o `tailscale serve`, rodando neste mesmo computador.
+    # Ninguém da rede local (Wi-Fi) acessa a porta direto.
+    ports:
+      - "127.0.0.1:${JARVIS_PORT:-8000}:8000"
+    volumes:
+      - jarvis-data:/data
+      - ${JARVIS_BACKUP_HOST_DIR:-~/Jarvis-backups}:/backups
+
+  # Backup diário: a cada hora confere se já existe o backup de hoje e, se não, grava um.
+  # Assim funciona mesmo se o computador dormiu na hora "certa". Mantém os 14 mais recentes.
+  backup:
+    image: jarvis-app:latest
+    restart: unless-stopped
+    init: true
+    command: ["/app/backup.sh", "--loop"]
+    environment:
+      JARVIS_TZ: ${JARVIS_TZ:-America/Sao_Paulo}
+      JARVIS_BACKUP_KEEP: ${JARVIS_BACKUP_KEEP:-14}
+    healthcheck:
+      disable: true
+    depends_on:
+      jarvis:
+        condition: service_healthy
+    volumes:
+      - jarvis-data:/data
+      - ${JARVIS_BACKUP_HOST_DIR:-~/Jarvis-backups}:/backups
+
+volumes:
+  # O banco fica num volume do Docker (travas de arquivo confiáveis para o SQLite).
+  # Os backups ficam numa pasta normal do computador, visível no Finder e no Time Machine.
+  jarvis-data:

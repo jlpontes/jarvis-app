@@ -1,0 +1,16 @@
+# A imagem só recebe o que o deploy/Dockerfile copia. Tudo o mais (inclusive .env) fica de fora.
+*
+!server/pyproject.toml
+!server/uv.lock
+!server/src
+!web
+!deploy/backup.sh
+
+**/__pycache__
+**/.DS_Store
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+web/tools/openapi/node_modules
+web/tools/openapi/openapi.json

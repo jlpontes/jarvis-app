@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     data_dir: Path = Path.home() / ".jarvis-app"
     tz: str = "America/Sao_Paulo"
     web_dir: Path = REPO_ROOT / "web" / "dist"
+    # Pasta dos backups. Vazio = <data_dir>/backups. No Docker aponta para uma pasta do Mac.
+    backup_dir: Path | None = None
 
     password: SecretStr | None = None
     api_token: SecretStr | None = None
@@ -39,11 +41,11 @@ class Settings(BaseSettings):
     # Banco do Jarvis em C++, lido (só leitura) por `jarvis import-cpp-tasks`.
     cpp_db_path: Path = Path.home() / ".jarvis" / "jarvis.db"
 
-    @field_validator("data_dir", "web_dir", "cpp_db_path")
+    @field_validator("data_dir", "web_dir", "cpp_db_path", "backup_dir")
     @classmethod
-    def expand_home(cls, value: Path) -> Path:
+    def expand_home(cls, value: Path | None) -> Path | None:
         """Aceita `~/...` no .env, como no shell."""
-        return value.expanduser()
+        return value.expanduser() if value is not None else None
 
     @field_validator("tz")
     @classmethod
@@ -61,6 +63,10 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "jarvis.db"
+
+    @property
+    def backups_path(self) -> Path:
+        return self.backup_dir or self.data_dir / "backups"
 
     def secret_problems(self) -> list[str]:
         """O que impede subir em produção: segredo ausente, de exemplo ou curto demais."""

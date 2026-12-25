@@ -1,0 +1,84 @@
+# Runbook: o Jarvis em produção
+
+Produção hoje (opção A, ver `docs/decisions/0003-hospedagem-mac-tailscale.md`): o Jarvis roda no
+Docker do Mac, publicado só em `127.0.0.1:8000`. O `tailscale serve` leva até o celular, por HTTPS,
+somente dentro da sua rede Tailscale.
+
+```
+celular ──Tailscale (HTTPS *.ts.net)──▶ Mac: tailscale serve ──▶ 127.0.0.1:8000 ──▶ container jarvis
+                                                                                    │ volume jarvis-data (/data)
+                                                     container backup (1×/dia) ─────┘ ~/Jarvis-backups (/backups)
+```
+
+## Instalação (uma vez só)
+
+1. **Docker Desktop** (docker.com, grátis para uso pessoal). Em *Settings → General*, ligue
+   **"Start Docker Desktop when you sign in to your computer"**.
+2. **Tailscale** no Mac (tailscale.com/download ou App Store) e no celular. Entre com a mesma conta
+   nos dois.
+   - Se o comando `tailscale` não existir no terminal: no app da barra de menus, *Settings →
+     Install CLI* (ou use `/Applications/Tailscale.app/Contents/MacOS/Tailscale`).
+3. No painel do Tailscale (login.tailscale.com/admin/dns), ative **MagicDNS** e **HTTPS Certificates**.
+4. **Mac sem dormir na tomada.** Em *Ajustes do Sistema → Bateria → Opções*, ligue "Evitar
+   repouso automático no adaptador de energia quando a tela estiver desligada". Num Mac de mesa,
+   a opção fica em *Economia de Energia*. A tela pode apagar; o Mac não pode dormir.
+5. **Segredos de produção:**
+   ```bash
+   cp deploy/.env.example deploy/.env
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))"   # rode 3 vezes
+   ```
+   Cole um valor diferente em `JARVIS_PASSWORD`, `JARVIS_API_TOKEN` e `JARVIS_SECRET_KEY`.
+   Guarde a senha num gerenciador de senhas. O `deploy/.env` nunca vai para o Git.
+6. **Subir e publicar:**
+   ```bash
+   make deploy                 # constrói a imagem e sobe (jarvis + backup)
+   tailscale serve --bg 8000   # HTTPS na rede Tailscale; continua valendo depois de reiniciar
+   tailscale serve status      # mostra o endereço: https://<nome-do-mac>.<sua-tailnet>.ts.net
+   ```
+7. No celular (com o Tailscale ligado), abra esse endereço, faça login e instale o app
+   (veja "Instalar no celular" no README).
+
+## Dia a dia
+
+| Quero... | Comando |
+|---|---|
+| ver se está no ar | `docker compose -f deploy/docker-compose.yml ps` (deve dizer `healthy`) |
+| ler os logs | `make logs` (`Ctrl+C` sai) |
+| parar | `make stop` |
+| subir de novo | `make deploy` |
+| atualizar depois de um `git pull` | `make deploy` (reconstrói a imagem; os dados ficam no volume) |
+| backup agora | `make backup` |
+| restaurar | `make restore FILE=jarvis-AAAA-MM-DD-HHMMSS.db` (ver `deploy/RESTORE.md`) |
+| tirar do Tailscale | `tailscale serve --https=443 off` |
+
+Depois de reiniciar o Mac, o Docker Desktop abre no login e os containers voltam sozinhos
+(`restart: unless-stopped`). Um `make stop` manual fica valendo até o próximo `make deploy`.
+
+## Onde ficam as coisas
+
+- **Banco:** volume Docker `jarvis_jarvis-data` (dentro da VM do Docker, não no Finder).
+- **Backups:** `~/Jarvis-backups` (mude em `JARVIS_BACKUP_HOST_DIR`). Um backup por dia, os 14 mais
+  recentes. Também ficam ali os `pre-restore-*.db`, gravados antes de cada restore e nunca
+  apagados sozinhos.
+- **Desenvolvimento** (`make dev`, `make start`) continua usando `~/.jarvis-app`, separado da produção.
+
+## Levar as tarefas do desenvolvimento para a produção (opcional, uma vez)
+
+```bash
+cd server && uv run jarvis backup           # grava em ~/.jarvis-app/backups/
+cp ~/.jarvis-app/backups/jarvis-*.db ~/Jarvis-backups/   # copie o mais recente
+cd .. && make restore FILE=jarvis-AAAA-MM-DD-HHMMSS.db
+```
+
+## Problemas comuns
+
+- **O celular não abre o endereço:** o Tailscale do celular está ligado? O Mac está acordado?
+  Confira `tailscale serve status` e `make logs`.
+- **`make deploy` diz que falta `deploy/.env`:** veja o passo 5.
+- **O container reinicia sem parar e o log diz "Recusando subir em produção":** algum segredo em
+  `deploy/.env` está vazio, ainda tem o valor de exemplo ou tem menos de 16 caracteres.
+- **O login diz "Muitas tentativas":** espere o tempo indicado. Atrás do proxy, todas as tentativas
+  parecem vir do mesmo endereço, então o limite vale para todos os aparelhos juntos.
+- **Mudar para um servidor 24 h (opção B):** na máquina nova, instale Docker e Tailscale, clone o
+  repositório, crie `deploy/.env`, copie o backup mais recente para a pasta de backups e rode
+  `make deploy`, depois `make restore FILE=...` e `tailscale serve --bg 8000`.

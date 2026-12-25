@@ -3,8 +3,10 @@
 SHELL := /bin/bash
 HOST ?= 127.0.0.1
 PORT ?= 8000
+COMPOSE := docker compose -f deploy/docker-compose.yml
 
-.PHONY: help setup dev test contract lint format types types-check build start clean
+.PHONY: help setup dev test contract lint format types types-check build start clean \
+	deploy stop logs backup restore
 
 help: ## Mostra esta ajuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -51,6 +53,26 @@ build: ## Compila o web em web/dist (a pasta que a API serve)
 
 start: build ## Modo produção: API + web numa porta só (http://$(HOST):$(PORT))
 	cd server && JARVIS_ENV=production uv run uvicorn jarvis.api.main:app --host $(HOST) --port $(PORT)
+
+deploy: ## Produção no Docker: (re)constrói a imagem e sobe (precisa de deploy/.env)
+	@test -f deploy/.env || (echo "Falta deploy/.env: copie deploy/.env.example e troque os segredos." && exit 1)
+	$(COMPOSE) up -d --build
+	@$(COMPOSE) ps
+
+stop: ## Para o Jarvis do Docker (os dados ficam no volume)
+	$(COMPOSE) stop
+
+logs: ## Últimos logs do Docker, acompanhando (Ctrl+C sai)
+	$(COMPOSE) logs --tail=100 -f
+
+backup: ## Grava um backup agora (Docker), além do diário automático
+	$(COMPOSE) exec jarvis /app/backup.sh
+
+restore: ## Restaura um backup (Docker): make restore FILE=jarvis-AAAA-MM-DD-HHMMSS.db
+	@test -n "$(FILE)" || (echo "Uso: make restore FILE=jarvis-AAAA-MM-DD-HHMMSS.db (veja a pasta de backups)" && exit 1)
+	$(COMPOSE) stop jarvis backup
+	$(COMPOSE) run --rm --no-deps jarvis jarvis restore "/backups/$(notdir $(FILE))"
+	$(COMPOSE) start jarvis backup
 
 clean: ## Remove builds e caches
 	rm -rf web/dist web/node_modules/.tmp server/.pytest_cache server/.ruff_cache
