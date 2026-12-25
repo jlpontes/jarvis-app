@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from jarvis.core.command import ErrorResponse
-from jarvis.core.errors import friendly_validation_message
+from jarvis.core.errors import JarvisError, friendly_validation_message
 
 _STATUS_MESSAGES = {
     401: "Faça login para continuar.",
@@ -41,6 +41,10 @@ def install_error_handlers(app: FastAPI, args_models: dict[str, type[BaseModel]]
     @app.exception_handler(ApiError)
     async def api_error(_: Request, exc: ApiError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
         return error_json(exc.status_code, exc.message, exc.headers)
+
+    @app.exception_handler(JarvisError)
+    async def rule_error(_: Request, exc: JarvisError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]
+        return error_json(400, exc.message)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:  # pyright: ignore[reportUnusedFunction]

@@ -60,3 +60,26 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+
+  docker:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f deploy/Dockerfile -t jarvis-app:ci .
+      - name: Sobe o container e confere o /api/health
+        # Segredos sorteados a cada execução: nada fixo no arquivo (o container some no fim do job).
+        run: |
+          docker run -d --name jarvis -p 127.0.0.1:8000:8000 \
+            -e JARVIS_PASSWORD="$(openssl rand -hex 16)" \
+            -e JARVIS_API_TOKEN="$(openssl rand -hex 16)" \
+            -e JARVIS_SECRET_KEY="$(openssl rand -hex 16)" \
+            jarvis-app:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health; then
+              docker exec jarvis jarvis backup && exit 0
+            fi
+            sleep 1
+          done
+          docker logs jarvis
+          exit 1

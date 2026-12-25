@@ -1,0 +1,118 @@
+"""Fala com o modelo de IA. Só a biblioteca padrão: o Ollama é uma API HTTP simples."""
+
+import json
+import logging
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Any, Protocol, cast
+
+from jarvis.core.errors import JarvisError
+
+log = logging.getLogger(__name__)
+
+type Message = dict[str, Any]
+type Tool = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class ModelReply:
+    text: str
+    tool_calls: list[ToolCall] = field(default_factory=list[ToolCall])
+
+
+class ChatModel(Protocol):
+    """O que o assistente precisa de uma IA. Nos testes, uma versão falsa cumpre este contrato."""
+
+    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply: ...
+
+
+def _parse_calls(raw: object) -> list[ToolCall]:
+    calls: list[ToolCall] = []
+    for item in cast(list[Any], raw) if isinstance(raw, list) else []:
+        function = item.get("function") if isinstance(item, dict) else None  # pyright: ignore
+        if not isinstance(function, dict):
+            continue
+        function = cast(dict[str, Any], function)
+        arguments = function.get("arguments")
+        if isinstance(arguments, str):  # alguns modelos mandam o JSON como texto
+            try:
+                arguments = json.loads(arguments)
+            except ValueError:
+                arguments = {}
+        name = str(function.get("name", ""))
+        calls.append(
+            ToolCall(name, cast(dict[str, Any], arguments) if isinstance(arguments, dict) else {})
+        )
+    return calls
+
+
+class _BadOutput(Exception):
+    """O Ollama recebeu do modelo algo que não conseguiu ler."""
+
+
+class OllamaModel:
+    def __init__(self, url: str, model: str, timeout: float = 90) -> None:
+        self._url = url.rstrip("/") + "/api/chat"
+        self._model = model
+        self._timeout = timeout
+
+    def _post(self, body: dict[str, Any]) -> dict[str, Any]:
+        request = urllib.request.Request(
+            self._url,
+            data=json.dumps(body).encode(),
+            headers={"content-type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+                return cast(dict[str, Any], json.load(response))
+        except urllib.error.HTTPError as exc:
+            log.warning("Ollama respondeu %s: %s", exc.code, exc.read()[:500])
+            if exc.code == 404:
+                raise JarvisError(
+                    f"O modelo {self._model} não está instalado. Rode: ollama pull {self._model}"
+                ) from exc
+            if exc.code == 500:
+                raise _BadOutput from exc
+            raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.") from exc
+        except TimeoutError as exc:
+            raise JarvisError("A IA local demorou demais para responder. Tente de novo.") from exc
+        except (OSError, ValueError) as exc:
+            log.warning("Ollama inacessível: %r", exc)
+            raise JarvisError(
+                "Não consegui falar com a IA local. O Ollama está ligado? "
+                "Tente: brew services start ollama"
+            ) from exc
+
+    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
+        body: dict[str, Any] = {
+            "model": self._model,
+            "messages": messages,
+            "tools": tools,
+            "stream": False,
+            "think": False,  # pensar em voz alta deixa a resposta lenta e não ajudou aqui
+            "keep_alive": "15m",  # depois disso libera a memória do Mac
+            # num_predict: às vezes o modelo entra em repetição; sem limite, só para no timeout.
+            "options": {"temperature": 0.1, "num_ctx": 16384, "num_predict": 800},
+        }
+        try:
+            payload = self._post(body)
+        except _BadOutput:
+            # O modelo escreveu uma chamada torta e o Ollama não a entendeu. Com a mesma
+            # temperatura ele tende a repetir o erro, por isso a segunda tentativa varia mais.
+            body["options"] = {**body["options"], "temperature": 0.6}
+            try:
+                payload = self._post(body)
+            except _BadOutput as exc:
+                raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.") from exc
+        message: dict[str, Any] = payload.get("message") or {}
+        return ModelReply(
+            text=str(message.get("content") or "").strip(),
+            tool_calls=_parse_calls(message.get("tool_calls")),
+        )

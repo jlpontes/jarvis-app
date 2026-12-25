@@ -5,17 +5,21 @@ jarvis tarefas add Comprar pão --due-date 2026-11-20 --priority alta
 jarvis tarefas listar todas
 jarvis tarefas feito #3
 jarvis import-cpp-tasks [--from CAMINHO]
+jarvis backup [--keep 14] [--daily]
+jarvis restore ARQUIVO
 """
 
 import argparse
 import sys
 from collections.abc import Sequence
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any, TextIO, get_args
 
 from pydantic.fields import FieldInfo
 
+from jarvis.core import backup as backups
 from jarvis.core.command import Command
 from jarvis.core.config import Settings, get_settings
 from jarvis.core.database import Database
@@ -74,6 +78,8 @@ def format_help(registry: ModuleRegistry) -> str:
         "",
         "Outros comandos:",
         "  import-cpp-tasks [--from CAMINHO] - copia as tarefas do Jarvis em C++ (só leitura)",
+        "  backup [--keep 14] [--daily] - grava um backup do banco (--daily: um por dia)",
+        "  restore ARQUIVO - troca o banco pelo backup (guarda o atual antes; pare a API)",
         "",
         'Use "" para apagar um campo, ex.: jarvis tarefas editar 3 --due-date ""',
     ]
@@ -126,12 +132,42 @@ def _run_import(settings: Settings, argv: Sequence[str], out: TextIO) -> int:
     return 0
 
 
+def _run_backup(settings: Settings, argv: Sequence[str], out: TextIO) -> int:
+    parser = argparse.ArgumentParser(prog="jarvis backup")
+    parser.add_argument("--keep", type=int, default=backups.DEFAULT_KEEP)
+    parser.add_argument("--daily", action="store_true")
+    options = parser.parse_args(argv)
+    now = datetime.now(settings.zone)
+    target = settings.backups_path
+    if options.daily and backups.has_backup_for(target, now.date()):
+        print("Backup de hoje já existe; nada a fazer.", file=out)
+        return 0
+    result = backups.backup(settings.db_path, target, now, keep=options.keep)
+    print(f"Backup gravado: {result.path}", file=out)
+    for old in result.removed:
+        print(f"Backup antigo removido: {old.name}", file=out)
+    return 0
+
+
+def _run_restore(settings: Settings, argv: Sequence[str], out: TextIO) -> int:
+    parser = argparse.ArgumentParser(prog="jarvis restore")
+    parser.add_argument("source", type=Path)
+    options = parser.parse_args(argv)
+    safety = backups.restore(
+        options.source, settings.db_path, settings.backups_path, datetime.now(settings.zone)
+    )
+    if safety is not None:
+        print(f"Banco anterior guardado em: {safety}", file=out)
+    print(f"Banco restaurado a partir de {options.source.name}.", file=out)
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None, out: TextIO = sys.stdout, err: TextIO = sys.stderr
 ) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     settings = get_settings()
-    registry = build_registry()
+    registry = build_registry(settings.mac_bin)
 
     if not argv or argv[0] in {"help", "-h", "--help"}:
         print(format_help(registry), file=out)
@@ -140,6 +176,10 @@ def main(
     try:
         if argv[0] == "import-cpp-tasks":
             return _run_import(settings, argv[1:], out)
+        if argv[0] == "backup":
+            return _run_backup(settings, argv[1:], out)
+        if argv[0] == "restore":
+            return _run_restore(settings, argv[1:], out)
 
         if len(argv) < 2:
             raise JarvisError(f"Falta a ação. {USAGE}")

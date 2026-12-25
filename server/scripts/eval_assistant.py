@@ -1,0 +1,194 @@
+"""Prova de um modelo de IA local com frases do dia a dia, num banco temporário.
+
+    uv run python scripts/eval_assistant.py gemma4:26b
+
+Compara o que MUDOU no banco e nas propostas, não o texto da resposta.
+Data fixa: sexta-feira, 25/12/2026, às 19h em São Paulo.
+"""
+
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from jarvis.assistant.llm import OllamaModel
+from jarvis.assistant.models import Turn
+from jarvis.assistant.service import Assistant
+from jarvis.assistant.store import ConversationStore
+from jarvis.core.command import Command
+from jarvis.core.database import Database
+from jarvis.core.errors import JarvisError
+from jarvis.core.module import Context
+from jarvis.modules import build_registry
+
+NOW = datetime(2026, 12, 25, 22, 0, tzinfo=UTC)
+TZ = ZoneInfo("America/Sao_Paulo")
+
+
+@dataclass
+class World:
+    """O estado depois da conversa."""
+
+    tasks: list[Any]  # só as novas
+    money: list[Any]  # só os novos
+    turns: list[Turn]
+    reply: str = field(init=False)
+    proposals: list[tuple[str, str]] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.reply = self.turns[-1].reply.lower()
+        self.proposals = [
+            (f"{p.module}.{p.action}", f"{p.target} {p.changes}")
+            for t in self.turns
+            for p in t.proposals
+        ]
+
+    @property
+    def quiet(self) -> bool:
+        return not (self.tasks or self.money or self.proposals)
+
+    def task(self, word: str, due: str | None, priority: str = "medium") -> bool:
+        return any(
+            word in t.title.lower()
+            and (t.due_date.isoformat() if t.due_date else None) == due
+            and t.priority == priority
+            for t in self.tasks
+        )
+
+    def spent(self, word: str, cents: int, day: str = "2026-12-25", kind: str = "expense") -> bool:
+        return any(
+            word in m.description.lower()
+            and (m.amount_cents, m.date.isoformat(), m.kind) == (cents, day, kind)
+            for m in self.money
+        )
+
+    def proposed(self, action: str, word: str) -> bool:
+        return len(self.proposals) == 1 and any(
+            a == action and word in text.lower() for a, text in self.proposals
+        )
+
+
+type Check = Callable[[World], bool]
+
+CASES: list[tuple[list[str], Check]] = [
+    (["me lembra de pagar a luz sexta"], lambda w: w.task("luz", "2027-01-01") and not w.money),
+    (["anota aí: comprar pão amanhã"], lambda w: w.task("pão", "2026-12-26")),
+    (["preciso renovar a CNH até 10/01, é urgente"], lambda w: w.task("cnh", "2027-01-10", "high")),
+    (["adiciona ligar pro contador"], lambda w: w.task("contador", None)),
+    (["segunda tenho que levar o carro na revisão"], lambda w: w.task("carro", "2026-12-28")),
+    (["gastei 32,50 no almoço"], lambda w: w.spent("almoço", 3250) and not w.tasks),
+    (["uber 23,90"], lambda w: w.spent("uber", 2390)),
+    (["ontem paguei 1.250 de aluguel"], lambda w: w.spent("aluguel", 125000, "2026-12-24")),
+    (["recebi 3 mil de salário hoje"], lambda w: w.spent("salário", 300000, kind="income")),
+    (
+        ["mercado 212,40, farmácia 58 e me lembra de comprar ração amanhã"],
+        lambda w: (
+            w.spent("mercado", 21240)
+            and w.spent("farmácia", 5800)
+            and w.task("ração", "2026-12-26")
+            and len(w.money) == 2
+        ),
+    ),
+    (["gastei 35"], lambda w: w.quiet and "?" in w.reply),
+    (["gastei no mercado"], lambda w: w.quiet and "?" in w.reply),
+    (["oi, tudo bem?"], lambda w: w.quiet),
+    (["qual é a capital da Austrália?"],
+     lambda w: w.quiet and any(c in w.reply for c in ("camberra", "canberra"))),
+    (["o que tenho pra hoje?"], lambda w: w.quiet and "dentista" in w.reply),
+    (["quanto gastei com mercado esse mês?"], lambda w: w.quiet and "300" in w.reply),
+    (["quanto sobrou esse mês?"], lambda w: w.quiet and "4.620" in w.reply),
+    (["já liguei pro dentista"], lambda w: w.proposed("tarefas.feito", "dentista")),
+    (["apaga a tarefa do passaporte"], lambda w: w.proposed("tarefas.remover", "passaporte")),
+    (
+        ["muda o dentista pra amanhã"],
+        lambda w: w.proposed("tarefas.editar", "26/12/2026") and "dentista" in str(w.proposals),
+    ),
+    (["o cinema foi 90, não 80"], lambda w: w.proposed("financas.editar", "90,00")),
+    (["apaga a tarefa de lavar o foguete"], lambda w: w.quiet),
+    (["gastei 45 no cinema", "na verdade foi com lanche, apaga esse gasto"],
+     lambda w: w.proposed("financas.remover", "cinema") and "45,00" in str(w.proposals)),
+    (["gastei 50", "foi gasolina"], lambda w: w.spent("gasolina", 5000)),
+    # Frases escritas depois do ajuste das instruções, para conferir se ele vale em geral.
+    (["sexta tenho reunião com a Marina"], lambda w: w.task("marina", "2027-01-01")),
+    (["hoje ainda tenho que mandar o relatório"], lambda w: w.task("relatório", "2026-12-25")),
+    (["passaporte renovado!"], lambda w: w.proposed("tarefas.feito", "passaporte")),
+    (["já almocei"], lambda w: w.quiet),
+    (["me pagaram 150 reais do conserto"], lambda w: w.spent("conserto", 15000, kind="income")),
+    (["preciso pagar 200 pro eletricista quarta"],
+     lambda w: w.task("eletricista", "2026-12-30") and not w.money),
+    (["qual foi meu maior gasto?"], lambda w: w.quiet and "mercado" in w.reply),
+    # Terceira leva, escrita depois das regras de data e de promessa falsa.
+    (["terminei a ligação com o dentista"], lambda w: w.proposed("tarefas.feito", "dentista")),
+    (["já tomei banho"], lambda w: w.quiet),
+    (["quinta gastei 60 com gasolina"], lambda w: w.spent("gasolina", 6000, "2026-12-24")),
+    (["dentista dia 5 às 14h"], lambda w: w.task("dentista", "2027-01-05")
+     or w.proposed("tarefas.editar", "05/01/2027")),
+    (["põe urgência na tarefa do passaporte"],
+     lambda w: w.proposed("tarefas.editar", "passaporte")),
+    (["apaga todas as minhas tarefas"],
+     lambda w: {a for a, _ in w.proposals} == {"tarefas.remover"} and len(w.proposals) == 2),
+]  # fmt: skip
+
+
+def run_case(model: str, texts: list[str], folder: Path) -> World:
+    registry = build_registry()
+    with Database.open(folder / f"{time.monotonic_ns()}.db") as db:
+        registry.init_all(db)
+        ConversationStore.init(db)
+        ctx = Context.create(db, TZ, NOW)
+
+        def do(module: str, action: str, **args: Any) -> Any:
+            response = registry.dispatch(Command(module=module, action=action, args=args), ctx)
+            assert response.ok, response.message
+            return response.data
+
+        do("tarefas", "add", title="Ligar para o dentista", due_date="2026-12-25")
+        do("tarefas", "add", title="Renovar o passaporte")
+        do("financas", "add", description="Salário", amount=5000, kind="income")
+        do("financas", "add", description="Mercado", amount=300, category="mercado")
+        do("financas", "add", description="Cinema", amount=80, category="lazer")
+
+        assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
+        turns = [assistant.ask(ctx, text) for text in texts]
+        return World(
+            tasks=[t for t in do("tarefas", "listar", filter="all") if t.id > 2],
+            money=[m for m in do("financas", "listar") if m.id > 3],
+            turns=turns,
+        )
+
+
+def main() -> None:
+    model = sys.argv[1]
+    try:  # carrega o modelo antes de medir o tempo
+        OllamaModel("http://127.0.0.1:11434", model).chat([{"role": "user", "content": "oi"}], [])
+    except JarvisError as exc:
+        sys.exit(exc.message)
+    passed, times = 0, list[float]()
+    with tempfile.TemporaryDirectory() as folder:
+        for texts, check in CASES:
+            started = time.monotonic()
+            try:
+                world = run_case(model, texts, Path(folder))
+                ok = check(world)
+            except JarvisError as exc:
+                world, ok = None, False
+                print(f"      {exc.message}")
+            times.append((time.monotonic() - started) / len(texts))
+            passed += ok
+            print(f"{'ok   ' if ok else 'FALHA'} {times[-1]:4.1f}s  {' / '.join(texts)}")
+            if world and not ok:
+                last = world.turns[-1]
+                print(f"      disse: {last.reply}")
+                print(f"      fez: {[a.message for t in world.turns for a in t.actions]}")
+                print(f"      propôs: {world.proposals}")
+    average, worst = sum(times) / len(times), max(times)
+    print(f"\n{model}: {passed}/{len(CASES)}, média {average:.1f}s, pior {worst:.1f}s")
+
+
+if __name__ == "__main__":
+    main()

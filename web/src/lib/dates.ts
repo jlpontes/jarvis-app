@@ -63,3 +63,20 @@ export function groupTasks<T extends Groupable>(tasks: readonly T[], today: stri
   groups.done.sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''))
   return groups
 }
+
+const MONTHS = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+]
+
+/** Meses como `YYYY-MM`. */
+export function addMonths(month: string, count: number): string {
+  const [year, m] = month.split('-').map(Number)
+  const date = new Date(year, m - 1 + count, 1)
+  return toISODate(date).slice(0, 7)
+}
+
+export function formatMonth(month: string): string {
+  const [year, m] = month.split('-').map(Number)
+  return `${MONTHS[m - 1]} de ${year}`
+}

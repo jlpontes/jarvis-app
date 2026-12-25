@@ -1,4 +1,4 @@
-import { CheckSquare, LogOut, Sun, Wallet, type LucideIcon } from 'lucide-react'
+import { CheckSquare, LogOut, MessageCircle, Sun, Wallet, type LucideIcon } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/Logo'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 
 const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/hoje', label: 'Hoje', icon: Sun },
+  { to: '/conversa', label: 'Conversa', icon: MessageCircle },
   { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
   { to: '/financas', label: 'Finanças', icon: Wallet },
 ]
@@ -91,7 +92,7 @@ function AppShell() {
       {/* Celular: navegação inferior */}
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
       >
         {NAV.map(({ to, label, icon: Icon }) => (
           <NavLink

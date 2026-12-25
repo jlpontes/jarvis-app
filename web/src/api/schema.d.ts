@@ -89,6 +89,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Assistant State */
+        get: operations["assistant"];
+        put?: never;
+        /** Assistant Ask */
+        post: operations["assistant_ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assistant Decide */
+        post: operations["assistant_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assistant Clear */
+        post: operations["assistant_clear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarefas/add": {
         parameters: {
             query?: never;
@@ -191,10 +243,194 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/financas/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra um gasto (expense) ou uma receita (income), com valor em reais */
+        post: operations["financas_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/financas/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lista os gastos e receitas de um mês (padrão: mês atual) */
+        post: operations["financas_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/financas/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resumo de um mês: receitas, gastos, saldo e total gasto por categoria */
+        post: operations["financas_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/financas/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lista as categorias já usadas e as sugeridas */
+        post: operations["financas_categorias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/financas/editar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corrige valor, descrição, categoria, tipo ou data de um lançamento */
+        post: operations["financas_editar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/financas/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um lançamento */
+        post: operations["financas_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mac/abrir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abre um aplicativo no Mac (só os permitidos) */
+        post: operations["mac_abrir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mac/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lista os aplicativos do Mac que podem ser abertos */
+        post: operations["mac_apps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mac/volume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra o volume do Mac, ou muda se receber level (0 a 100) ou muted */
+        post: operations["mac_volume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mac/bateria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra a carga da bateria do Mac */
+        post: operations["mac_bateria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActionDone
+         * @description Algo que o Jarvis executou de verdade nesta resposta (não o que a IA diz ter feito).
+         */
+        ActionDone: {
+            /** Module */
+            module: string;
+            /** Action */
+            action: string;
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string;
+        };
         /** ActionSchema */
         ActionSchema: {
             /** Name */
@@ -224,6 +460,67 @@ export interface components {
              */
             priority: components["schemas"]["Priority"];
         };
+        /** AddTransactionArgs */
+        AddTransactionArgs: {
+            /** Descrição */
+            description: string;
+            /**
+             * Valor
+             * @description Valor em reais, ex.: 32.50
+             */
+            amount: number | string;
+            /**
+             * Tipo
+             * @description expense=gasto
+             * @default expense
+             */
+            kind: components["schemas"]["Kind"];
+            /**
+             * Categoria
+             * @default outros
+             */
+            category: string;
+            /**
+             * Data
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+        };
+        /** AskArgs */
+        AskArgs: {
+            /** Mensagem */
+            text: string;
+        };
+        /** AssistantState */
+        AssistantState: {
+            /** Enabled */
+            enabled: boolean;
+            /** Turns */
+            turns: components["schemas"]["Turn"][];
+        };
+        /** Battery */
+        Battery: {
+            /** Percent */
+            percent: number;
+            /** Charging */
+            charging: boolean;
+            /** Plugged In */
+            plugged_in: boolean;
+        };
+        /** CategoryTotal */
+        CategoryTotal: {
+            /** Category */
+            category: string;
+            /** Total Cents */
+            total_cents: number;
+        };
+        /** DecideArgs */
+        DecideArgs: {
+            /** Proposal Id */
+            proposal_id: number;
+            /** Approve */
+            approve: boolean;
+        };
         /**
          * EditTaskArgs
          * @description Só os campos enviados mudam. `due_date: null` apaga o prazo.
@@ -237,6 +534,24 @@ export interface components {
             due_date?: string | null;
             /** Prioridade */
             priority?: components["schemas"]["Priority"] | null;
+        };
+        /**
+         * EditTransactionArgs
+         * @description Só os campos enviados mudam.
+         */
+        EditTransactionArgs: {
+            /** Id */
+            id: number;
+            /** Descrição */
+            description?: string | null;
+            /** Valor */
+            amount?: (number | string) | null;
+            /** Tipo */
+            kind?: components["schemas"]["Kind"] | null;
+            /** Categoria */
+            category?: string | null;
+            /** Data */
+            date?: string | null;
         };
         /**
          * ErrorResponse
@@ -265,6 +580,11 @@ export interface components {
             version: string;
         };
         JsonValue: unknown;
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "expense" | "income";
         /** ListTasksArgs */
         ListTasksArgs: {
             /**
@@ -293,11 +613,89 @@ export interface components {
             /** Actions */
             actions: components["schemas"]["ActionSchema"][];
         };
+        /** MonthArgs */
+        MonthArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+        };
+        /** MonthSummary */
+        MonthSummary: {
+            /** Month */
+            month: string;
+            /** Income Cents */
+            income_cents: number;
+            /** Expense Cents */
+            expense_cents: number;
+            /** Balance Cents */
+            balance_cents: number;
+            /** Categories */
+            categories: components["schemas"]["CategoryTotal"][];
+        };
+        /** NoArgs */
+        NoArgs: Record<string, never>;
+        /** OpenAppArgs */
+        OpenAppArgs: {
+            /** Aplicativo */
+            app: string;
+        };
+        /** OpenedApp */
+        OpenedApp: {
+            /** App */
+            app: string;
+        };
         /**
          * Priority
          * @enum {string}
          */
         Priority: "low" | "medium" | "high";
+        /** Proposal */
+        Proposal: {
+            /** Id */
+            id: number;
+            /** Module */
+            module: string;
+            /** Action */
+            action: string;
+            /** Title */
+            title: string;
+            /** Target */
+            target: string | null;
+            /** Changes */
+            changes: string[];
+            status: components["schemas"]["ProposalStatus"];
+            /** Result */
+            result: string | null;
+        };
+        /**
+         * ProposalStatus
+         * @enum {string}
+         */
+        ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired";
+        /** Response[AssistantState] */
+        Response_AssistantState_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["AssistantState"] | null;
+        };
+        /** Response[Battery] */
+        Response_Battery_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Battery"] | null;
+        };
         /** Response[Me] */
         Response_Me_: {
             /**
@@ -308,6 +706,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Me"] | null;
+        };
+        /** Response[MonthSummary] */
+        Response_MonthSummary_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["MonthSummary"] | null;
         };
         /** Response[NoneType] */
         Response_NoneType_: {
@@ -321,6 +730,17 @@ export interface components {
             /** Data */
             data?: null;
         };
+        /** Response[OpenedApp] */
+        Response_OpenedApp_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["OpenedApp"] | null;
+        };
         /** Response[Task] */
         Response_Task_: {
             /**
@@ -331,6 +751,39 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Task"] | null;
+        };
+        /** Response[Transaction] */
+        Response_Transaction_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Transaction"] | null;
+        };
+        /** Response[Turn] */
+        Response_Turn_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Turn"] | null;
+        };
+        /** Response[Volume] */
+        Response_Volume_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Volume"] | null;
         };
         /** Response[list[ModuleInfo]] */
         Response_list_ModuleInfo__: {
@@ -355,6 +808,30 @@ export interface components {
             message: string;
             /** Data */
             data?: components["schemas"]["Task"][] | null;
+        };
+        /** Response[list[Transaction]] */
+        Response_list_Transaction__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Transaction"][] | null;
+        };
+        /** Response[list[str]] */
+        Response_list_str__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: string[] | null;
         };
         /** Task */
         Task: {
@@ -384,6 +861,74 @@ export interface components {
         TaskIdArgs: {
             /** Id */
             id: number;
+        };
+        /** Transaction */
+        Transaction: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["Kind"];
+            /** Amount Cents */
+            amount_cents: number;
+            /** Description */
+            description: string;
+            /** Category */
+            category: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** TransactionIdArgs */
+        TransactionIdArgs: {
+            /** Id */
+            id: number;
+        };
+        /**
+         * Turn
+         * @description Uma pergunta e a resposta.
+         */
+        Turn: {
+            /** Id */
+            id: number;
+            /** User Text */
+            user_text: string;
+            /** Reply */
+            reply: string;
+            /** Actions */
+            actions: components["schemas"]["ActionDone"][];
+            /** Proposals */
+            proposals: components["schemas"]["Proposal"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** Volume */
+        Volume: {
+            /** Level */
+            level: number;
+            /** Muted */
+            muted: boolean;
+        };
+        /**
+         * VolumeArgs
+         * @description Sem nada, só mostra o volume atual.
+         */
+        VolumeArgs: {
+            /**
+             * Volume
+             * @description 0 a 100
+             */
+            level?: number | null;
+            /** Mudo */
+            muted?: boolean | null;
         };
     };
     responses: never;
@@ -530,6 +1075,166 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_ModuleInfo__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_AssistantState_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Turn_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Turn_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoneType_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
@@ -782,6 +1487,426 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Task_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    financas_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddTransactionArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Transaction_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    financas_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonthArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Transaction__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    financas_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonthArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_MonthSummary_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    financas_categorias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_str__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    financas_editar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditTransactionArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Transaction_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    financas_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionIdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Transaction_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_abrir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenAppArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_OpenedApp_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_apps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_str__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_volume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Volume_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mac_bateria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Battery_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

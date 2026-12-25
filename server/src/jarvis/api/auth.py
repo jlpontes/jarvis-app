@@ -17,7 +17,7 @@ from fastapi import Request
 from fastapi import Response as HttpResponse
 
 from jarvis.api.errors import ApiError
-from jarvis.core.config import Environment, Settings
+from jarvis.core.config import Settings
 
 COOKIE_NAME = "jarvis_session"
 SESSION_SECONDS = 30 * 24 * 3600  # 30 dias
@@ -96,7 +96,7 @@ class Auth:
         secret_key = settings.secret_key.get_secret_value() if settings.secret_key else ""
         # Sem chave (só em dev mal configurado): nenhuma sessão é válida.
         self._signer = SessionSigner(secret_key) if secret_key else None
-        self._secure = settings.env is Environment.production
+        self._secure = settings.use_secure_cookie
         self._clock = clock
         self.limiter = LoginLimiter()
 

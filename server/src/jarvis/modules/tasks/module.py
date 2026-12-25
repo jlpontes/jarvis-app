@@ -1,6 +1,7 @@
 """Módulo "tarefas": lista de afazeres guardada no SQLite (equivale a TasksModule do C++)."""
 
 from datetime import date
+from typing import Any
 
 from jarvis.core.command import Response
 from jarvis.core.database import Database
@@ -32,7 +33,7 @@ def _due_label(due: date, today: date) -> str:
     if days == 1:
         return "amanhã"
     label = f"{_WEEKDAYS[due.weekday()]} {due:%d/%m}"
-    return label if days < 7 else f"{due:%d/%m}" if due.year == today.year else f"{due:%d/%m/%Y}"
+    return label if days <= 7 else f"{due:%d/%m}" if due.year == today.year else f"{due:%d/%m/%Y}"
 
 
 def _line(task: Task, today: date) -> str:
@@ -44,8 +45,10 @@ def _line(task: Task, today: date) -> str:
     return " · ".join(parts)
 
 
-def _summary(task: Task, verb: str) -> str:
-    return f"Tarefa #{task.id} {verb}: {task.title}"
+def _summary(task: Task, verb: str, today: date | None = None) -> str:
+    """Com `today`, mostra também o prazo, para a pessoa conferir se foi entendida."""
+    due = f" ({_due_label(task.due_date, today)})" if today and task.due_date else ""
+    return f"Tarefa #{task.id} {verb}: {task.title}{due}"
 
 
 class TasksModule(Module):
@@ -62,10 +65,22 @@ class TasksModule(Module):
             raise JarvisError(f"Tarefa #{task_id} não encontrada.")
         return task
 
-    @action("add", "Adiciona uma tarefa", args=AddTaskArgs, result=Task, text_arg="title")
+    def describe_target(self, ctx: Context, args: Any) -> str | None:
+        if isinstance(args, TaskIdArgs | EditTaskArgs):
+            return _line(self._get(ctx, args.id), ctx.today)
+        return None
+
+    @action(
+        "add",
+        "Adiciona uma tarefa",
+        args=AddTaskArgs,
+        result=Task,
+        text_arg="title",
+        needs_ok=False,
+    )
     def add(self, ctx: Context, args: AddTaskArgs) -> Response[Task]:
         task = TaskRepository(ctx.db).add(args.title, args.due_date, args.priority, ctx.now)
-        return Response.success(_summary(task, "adicionada"), task)
+        return Response.success(_summary(task, "adicionada", ctx.today), task)
 
     @action(
         "listar",
@@ -73,6 +88,8 @@ class TasksModule(Module):
         args=ListTasksArgs,
         result=list[Task],
         text_arg="filter",
+        needs_ok=False,
+        reads=True,
     )
     def listar(self, ctx: Context, args: ListTasksArgs) -> Response[list[Task]]:
         tasks = TaskRepository(ctx.db).list(args.filter, ctx.today)
@@ -125,7 +142,7 @@ class TasksModule(Module):
             set_due_date="due_date" in changed,
         )
         updated = self._get(ctx, task.id)
-        return Response.success(_summary(updated, "editada"), updated)
+        return Response.success(_summary(updated, "editada", ctx.today), updated)
 
     @action("remover", "Apaga uma tarefa", args=TaskIdArgs, result=Task, text_arg="id")
     def remover(self, ctx: Context, args: TaskIdArgs) -> Response[Task]:

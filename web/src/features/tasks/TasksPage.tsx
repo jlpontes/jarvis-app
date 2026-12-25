@@ -9,17 +9,15 @@ import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
 import { TaskSheet, type TaskChanges } from './TaskSheet'
 import {
-  useCompleteTask,
   useEditTask,
   useRemoveTask,
-  useReopenTask,
   useTasks,
+  useToggleTask,
 } from './useTasks'
 
 export function TasksPage() {
   const tasks = useTasks()
-  const complete = useCompleteTask()
-  const reopen = useReopenTask()
+  const toggle = useToggleTask()
   const edit = useEditTask()
   const remove = useRemoveTask()
   const toast = useToast()
@@ -29,18 +27,6 @@ export function TasksPage() {
   const today = todayISO()
   const groups = useMemo(() => groupTasks(tasks.data ?? [], today), [tasks.data, today])
   const editing = tasks.data?.find((t) => t.id === editingId) ?? null
-
-  const toggle = (task: Task) => {
-    if (task.done) {
-      reopen.mutate(task)
-      return
-    }
-    complete.mutate(task)
-    toast({
-      message: `Concluída: ${task.title}`,
-      action: { label: 'Desfazer', onClick: () => reopen.mutate(task) },
-    })
-  }
 
   const save = (task: Task, changes: TaskChanges) => {
     setEditingId(null)

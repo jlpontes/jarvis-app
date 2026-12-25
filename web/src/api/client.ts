@@ -4,6 +4,12 @@ type Schemas = components['schemas']
 export type Health = Schemas['Health']
 export type Task = Schemas['Task']
 export type Priority = Schemas['Priority']
+export type Transaction = Schemas['Transaction']
+export type TransactionKind = Schemas['Kind']
+export type MonthSummary = Schemas['MonthSummary']
+export type Turn = Schemas['Turn']
+export type Proposal = Schemas['Proposal']
+export type AssistantState = Schemas['AssistantState']
 
 /** Erro de chamada à API, com uma mensagem pronta para mostrar à pessoa. */
 export class ApiError extends Error {
@@ -97,6 +103,24 @@ export async function call<P extends ActionPath>(
   const { body } = await request(path, { method: 'POST', body: JSON.stringify(args) }, fetchImpl)
   const response = body as ActionResponse<P>
   return { message: response.message, data: response.data as ActionData<P> }
+}
+
+// --- Assistente ---
+
+export async function getAssistant(fetchImpl: Fetch = fetch): Promise<AssistantState> {
+  const { body } = await request('/api/assistant', { method: 'GET' }, fetchImpl)
+  return (body as { data: AssistantState }).data
+}
+
+/** Pergunta ao Jarvis. Pode levar alguns segundos: a IA roda no próprio computador. */
+export async function ask(text: string, fetchImpl: Fetch = fetch): Promise<Turn> {
+  const args: Schemas['AskArgs'] = { text }
+  const { body } = await request('/api/assistant', { method: 'POST', body: JSON.stringify(args) }, fetchImpl)
+  return (body as { data: Turn }).data
+}
+
+export async function clearAssistant(fetchImpl: Fetch = fetch): Promise<void> {
+  await request('/api/assistant/clear', { method: 'POST' }, fetchImpl)
 }
 
 // --- Sessão ---

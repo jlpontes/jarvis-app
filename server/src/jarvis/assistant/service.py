@@ -1,0 +1,286 @@
+"""O laço do assistente: IA pede uma ação → regras conferem → registry executa → IA responde."""
+
+import json
+import logging
+from dataclasses import dataclass, field
+
+from pydantic import ValidationError
+
+from jarvis.assistant.dates import date_notes
+from jarvis.assistant.guards import doubt_about, false_claim, mistake_in, plain_answer
+from jarvis.assistant.llm import ChatModel, Message, ToolCall
+from jarvis.assistant.models import ActionDone, ProposalStatus, Turn
+from jarvis.assistant.prompt import system_prompt
+from jarvis.assistant.store import ConversationStore
+from jarvis.assistant.tools import (
+    ToolMap,
+    clean_arguments,
+    describe_changes,
+    tool_map,
+    tool_schema,
+)
+from jarvis.core.command import Command
+from jarvis.core.errors import JarvisError, friendly_validation_message
+from jarvis.core.module import Context
+from jarvis.core.registry import ModuleRegistry
+
+log = logging.getLogger(__name__)
+
+MAX_ROUNDS = 6  # idas e voltas com a IA numa pergunta
+MAX_ACTIONS = 15  # ações numa pergunta
+MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
+MAX_TOOL_TEXT = 6000
+
+NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+_CORRECTION = (
+    "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. "
+    "Chame a ferramenta agora ou, se não for o caso, responda sem dizer que fez.]"
+)
+
+_PROPOSAL_NOTE = {
+    ProposalStatus.pending: "Ainda não foi feito: o cartão está na tela esperando o ok da pessoa.",
+    ProposalStatus.done: "A pessoa aprovou e foi feito.",
+    ProposalStatus.rejected: "A pessoa recusou. Nada mudou.",
+    ProposalStatus.failed: "A pessoa aprovou, mas deu erro.",
+    ProposalStatus.expired: "O pedido venceu sem resposta. Nada mudou.",
+}
+
+
+@dataclass
+class _Work:
+    """O que vai acontecendo numa pergunta."""
+
+    turn_id: int
+    user_texts: list[str]
+    tools: ToolMap
+    trace: list[Message] = field(default_factory=list[Message])
+    actions: list[ActionDone] = field(default_factory=list[ActionDone])
+    proposed: int = 0
+    changed: bool = False  # alguma ação que muda algo deu certo
+    corrected: bool = False
+    seen: set[str] = field(default_factory=set[str])
+
+
+class Assistant:
+    def __init__(self, registry: ModuleRegistry, model: ChatModel | None, owner: str = "") -> None:
+        self._registry = registry
+        self._model = model
+        self._owner = owner
+
+    @property
+    def enabled(self) -> bool:
+        return self._model is not None
+
+    def history(self, ctx: Context, limit: int = 40) -> list[Turn]:
+        store = ConversationStore(ctx.db)
+        store.expire(ctx.now)
+        return store.recent(limit)
+
+    def clear(self, ctx: Context) -> None:
+        ConversationStore(ctx.db).clear()
+
+    # --- Perguntar ---
+
+    def ask(self, ctx: Context, text: str) -> Turn:
+        if self._model is None:
+            raise JarvisError("A conversa está desligada: defina JARVIS_AI_MODEL no .env.")
+        store = ConversationStore(ctx.db)
+        store.expire(ctx.now)
+        previous = store.recent(MEMORY_TURNS)
+
+        answered = self._answer_pending(ctx, store, previous, text)
+        if answered is not None:
+            return answered
+
+        work = _Work(
+            turn_id=store.start_turn(text, ctx.now),
+            user_texts=[text, *(turn.user_text for turn in previous[-2:])],
+            tools=tool_map(self._registry),
+        )
+        messages: list[Message] = [
+            {"role": "system", "content": system_prompt(ctx.now, ctx.tz, self._owner)},
+            *self._replay(store, previous),
+            {"role": "user", "content": _with_dates(text, ctx)},
+        ]
+        try:
+            reply = self._loop(ctx, store, self._model, messages, work)
+        except JarvisError as exc:
+            if not work.actions and not work.proposed:
+                store.drop_turn(work.turn_id)
+                raise
+            # Algo já foi feito: a pessoa precisa saber, mesmo sem a frase final da IA.
+            reply = f"Fiz o que está abaixo, mas parei no meio. {exc.message}"
+        except BaseException:
+            store.drop_turn(work.turn_id)
+            raise
+        store.finish_turn(work.turn_id, reply, work.actions, work.trace)
+        turn = store.turn(work.turn_id)
+        if turn is None:  # a conversa foi apagada enquanto a IA pensava
+            raise JarvisError("A conversa foi apagada antes da resposta.")
+        return turn
+
+    def _loop(
+        self,
+        ctx: Context,
+        store: ConversationStore,
+        model: ChatModel,
+        messages: list[Message],
+        work: _Work,
+    ) -> str:
+        tools = [tool_schema(name, info) for name, (_, info) in work.tools.items()]
+        for _ in range(MAX_ROUNDS):
+            answer = model.chat([*messages, *_without_marks(work.trace)], tools)
+            if not answer.tool_calls:
+                claim = false_claim(answer.text, changed=work.changed, proposed=work.proposed > 0)
+                if claim is None:
+                    return answer.text or self._fallback(work)
+                if work.corrected:
+                    log.warning("A IA insistiu em dizer %s sem chamar ferramenta.", claim)
+                    return NOTHING_DONE
+                work.corrected = True
+                work.trace.append({"role": "assistant", "content": answer.text})
+                work.trace.append({"role": "user", "content": _CORRECTION.format(claim=claim)})
+                continue
+            work.trace.append(
+                {
+                    "role": "assistant",
+                    "content": answer.text,
+                    "tool_calls": [
+                        {"function": {"name": c.name, "arguments": c.arguments}}
+                        for c in answer.tool_calls
+                    ],
+                }
+            )
+            for call in answer.tool_calls:
+                work.trace.append(self._run(ctx, store, call, work))
+        return NOTHING_DONE if work.corrected and not work.changed else self._fallback(work)
+
+    @staticmethod
+    def _fallback(work: _Work) -> str:
+        if work.proposed:
+            return "Preciso do seu ok para continuar."
+        if work.actions:
+            return "Pronto."
+        return "Não consegui entender. Pode dizer de outro jeito?"
+
+    def _run(self, ctx: Context, store: ConversationStore, call: ToolCall, work: _Work) -> Message:
+        """Executa, propõe ou recusa uma chamada. O texto devolvido é o que a IA lê."""
+        result: Message = {"role": "tool", "tool_name": call.name}
+        found = work.tools.get(call.name)
+        if found is None:
+            return {**result, "content": f"Erro: a ferramenta {call.name} não existe."}
+        module_name, info = found
+
+        arguments = clean_arguments(call.arguments)
+        key = call.name + json.dumps(arguments, sort_keys=True, default=str)
+        if key in work.seen:
+            return {**result, "content": "Repetida: isso já foi tratado nesta resposta."}
+        if len(work.seen) >= MAX_ACTIONS:
+            return {**result, "content": "Erro: ações demais numa resposta só. Pare aqui."}
+        work.seen.add(key)
+
+        try:
+            args = info.args.model_validate(arguments)
+        except ValidationError as exc:
+            message = friendly_validation_message(exc.errors(), info.args)
+            return {**result, "content": f"Erro: {message}"}
+
+        if mistake := mistake_in(args, ctx.today):
+            notes = date_notes(work.user_texts[0], ctx.today)
+            hint = f" Datas citadas: {notes}." if notes else ""
+            return {**result, "content": f"Erro: {mistake}.{hint}"}
+
+        cmd = Command(
+            module=module_name,
+            action=info.name,
+            args=args.model_dump(mode="json", exclude_unset=True),
+        )
+        doubt = None if info.needs_ok else doubt_about(args, work.user_texts)
+        if info.needs_ok or doubt:
+            module = self._registry.get(module_name)
+            try:
+                target = module.describe_target(ctx, args) if module else None
+            except JarvisError as exc:
+                return {**result, "content": f"Erro: {exc.message}"}
+            proposal_id = store.propose(
+                work.turn_id, cmd, info.description, target, describe_changes(args), ctx.now
+            )
+            work.proposed += 1
+            note = _PROPOSAL_NOTE[ProposalStatus.pending]
+            if doubt:
+                note += f" Motivo: {doubt}."
+            return {**result, "content": note, "proposal_id": proposal_id}
+
+        response = self._registry.dispatch(cmd, ctx)
+        work.actions.append(
+            ActionDone(
+                module=module_name, action=info.name, ok=response.ok, message=response.message
+            )
+        )
+        work.changed = work.changed or (response.ok and not info.reads)
+        text = response.message if response.ok else f"Erro: {response.message}"
+        return {**result, "content": text[:MAX_TOOL_TEXT]}
+
+    def _replay(self, store: ConversationStore, turns: list[Turn]) -> list[Message]:
+        """Reconta as perguntas anteriores, com o destino que cada proposta teve depois."""
+        messages: list[Message] = []
+        for turn in turns:
+            status = {p.id: p.status for p in turn.proposals}
+            messages.append({"role": "user", "content": turn.user_text})
+            for message in store.trace(turn.id):
+                proposal_id = message.get("proposal_id")
+                if proposal_id in status:
+                    message = {**message, "content": _PROPOSAL_NOTE[status[proposal_id]]}
+                messages.append(message)
+            messages.append({"role": "assistant", "content": turn.reply})
+        return _without_marks(messages)
+
+    # --- Aprovar ou recusar ---
+
+    def _answer_pending(
+        self, ctx: Context, store: ConversationStore, previous: list[Turn], text: str
+    ) -> Turn | None:
+        """Um "sim" ou "não" puro logo depois de UMA proposta vale como tocar no cartão."""
+        approve = plain_answer(text)
+        if approve is None or not previous:
+            return None
+        pending = [p for p in previous[-1].proposals if p.status is ProposalStatus.pending]
+        if len(pending) != 1:
+            return None
+        turn_id = store.start_turn(text, ctx.now)
+        self.decide(ctx, pending[0].id, approve)
+        decided = store.proposal(pending[0].id)
+        result = decided[0].result if decided else None
+        store.finish_turn(turn_id, result or "Certo, deixei como estava.", [], [])
+        turn = store.turn(turn_id)
+        assert turn is not None
+        return turn
+
+    def decide(self, ctx: Context, proposal_id: int, approve: bool) -> Turn:
+        store = ConversationStore(ctx.db)
+        store.expire(ctx.now)
+        found = store.proposal(proposal_id)
+        if found is None:
+            raise JarvisError("Esse pedido não existe mais.")
+        _, turn_id, cmd = found
+        first = ProposalStatus.done if approve else ProposalStatus.rejected
+        if not store.claim(proposal_id, first, ctx.now):
+            raise JarvisError("Esse pedido já foi respondido ou venceu.")
+        if approve:
+            response = self._registry.dispatch(cmd, ctx)
+            status = ProposalStatus.done if response.ok else ProposalStatus.failed
+            store.set_result(proposal_id, status, response.message)
+        turn = store.turn(turn_id)
+        assert turn is not None
+        return turn
+
+
+def _with_dates(text: str, ctx: Context) -> str:
+    """Só a IA vê a nota; a conversa guarda o que a pessoa escreveu."""
+    notes = date_notes(text, ctx.today)
+    return f"{text}\n\n[Datas desta mensagem, já calculadas: {notes}]" if notes else text
+
+
+def _without_marks(messages: list[Message]) -> list[Message]:
+    """`proposal_id` é anotação nossa; a IA não precisa dela."""
+    return [{k: v for k, v in message.items() if k != "proposal_id"} for message in messages]

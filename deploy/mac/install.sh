@@ -1,0 +1,85 @@
+#!/bin/bash
+# Instala (ou atualiza) o Jarvis neste Mac, sem Docker: ele inicia junto com a sessão.
+#
+# Por que copiar para ~/.jarvis-app em vez de rodar daqui? O macOS não deixa programas iniciados
+# pelo sistema lerem a pasta Documentos, e assim mexer no código não derruba o Jarvis em uso.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+home="$HOME/.jarvis-app"
+app="$home/app"
+env_file="$home/production.env"
+logs="$HOME/Library/Logs/Jarvis"
+port="${JARVIS_PORT:-8700}"
+mac_bin="${JARVIS_MAC_BUILD:-$repo/../Jarvis/build/release/apps/mac/jarvis-mac}"
+
+umask 077
+mkdir -p "$home/bin" "$app" "$logs"
+
+echo "1/5 Compilando o app web"
+(cd "$repo/web" && npm run build >/dev/null)
+
+echo "2/5 Instalando o servidor"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+(
+  cd "$repo/server"
+  uv export --quiet --frozen --no-dev --no-emit-project -o "$work/requirements.txt"
+  uv build --quiet --wheel -o "$work"
+  uv venv --quiet --python "$(cat .python-version)" "$work/check" # falha aqui se faltar o Python
+)
+uv venv --quiet --clear --python "$(cat "$repo/server/.python-version")" "$app/venv"
+uv pip install --quiet --python "$app/venv/bin/python" -r "$work/requirements.txt" "$work"/*.whl
+rm -rf "$app/web"
+cp -R "$repo/web/dist" "$app/web"
+
+if [ -x "$mac_bin" ]; then
+  install -m 700 "$mac_bin" "$home/bin/jarvis-mac"
+else
+  echo "    Aviso: jarvis-mac não encontrado; o Jarvis fica sem as mãos no Mac (veja o runbook)."
+fi
+
+echo "3/5 Conferindo a configuração"
+if [ ! -f "$env_file" ]; then
+  random() { "$app/venv/bin/python" -c "import secrets; print(secrets.token_urlsafe(32))"; }
+  {
+    echo "# Configuração do Jarvis instalado neste Mac. Tem segredos: não compartilhe."
+    echo "JARVIS_ENV=production"
+    echo "JARVIS_DATA_DIR=$home"
+    echo "JARVIS_WEB_DIR=$app/web"
+    echo "JARVIS_BACKUP_DIR=$HOME/Jarvis-backups"
+    echo "# O app abre em http://localhost, sem sair do Mac. Com HTTPS (Tailscale), mude para true."
+    echo "JARVIS_COOKIE_SECURE=false"
+    echo "JARVIS_AI_MODEL=${JARVIS_AI_MODEL:-}"
+    echo "JARVIS_OWNER_NAME=${JARVIS_OWNER_NAME:-}"
+    echo "JARVIS_PASSWORD='$(random)'"
+    echo "JARVIS_API_TOKEN='$(random)'"
+    echo "JARVIS_SECRET_KEY='$(random)'"
+  } >"$env_file"
+  echo "    Criei $env_file com uma senha sorteada. Escolha a sua com: make senha"
+fi
+
+# O comando `jarvis` da versão instalada (backup, restore, tarefas...).
+cat >"$home/bin/jarvis" <<EOF
+#!/bin/sh
+export JARVIS_ENV_FILE="$env_file"
+exec "$app/venv/bin/jarvis" "\$@"
+EOF
+chmod 700 "$home/bin/jarvis"
+
+echo "4/5 Ligando o início automático"
+"$app/venv/bin/python" "$repo/deploy/mac/launch_agents.py" install "$port"
+
+echo "5/5 Esperando o Jarvis responder"
+for _ in $(seq 1 40); do
+  if curl -fsS -m 2 "http://127.0.0.1:$port/api/health" 2>/dev/null; then
+    echo
+    "$home/bin/jarvis" backup --daily # na primeira vez, o serviço de backup sobe antes do banco
+    echo "Pronto: http://localhost:$port"
+    exit 0
+  fi
+  sleep 0.5
+done
+echo "O Jarvis não respondeu. Últimas linhas do log:" >&2
+tail -20 "$logs/jarvis.log" >&2
+exit 1

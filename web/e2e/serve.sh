@@ -4,7 +4,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 data_dir="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-e2e.XXXXXX")"
-trap 'rm -rf "$data_dir"' EXIT
+fake_pid=""
+trap 'rm -rf "$data_dir"; [ -z "$fake_pid" ] || kill "$fake_pid" 2>/dev/null || true' EXIT
 
 cd "$here/.."
 npm run build >/dev/null
@@ -15,4 +16,10 @@ export JARVIS_DATA_DIR="$data_dir"
 export JARVIS_PASSWORD="senha-do-teste-e2e"
 export JARVIS_API_TOKEN="token-do-teste-e2e-123"
 export JARVIS_SECRET_KEY="chave-do-teste-e2e-123"
+export JARVIS_MAC_BIN="$data_dir/sem-maos"
+export FAKE_OLLAMA_PORT="$((${E2E_PORT:-8765} + 1))"
+export JARVIS_AI_MODEL="ia-de-mentira"
+export JARVIS_AI_URL="http://127.0.0.1:$FAKE_OLLAMA_PORT"
+uv run python "$here/fake_ollama.py" &
+fake_pid=$!
 uv run uvicorn jarvis.api.main:app --host 127.0.0.1 --port "${E2E_PORT:-8765}"

@@ -1,0 +1,80 @@
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ask, call, clearAssistant, getAssistant, type AssistantState, type Turn } from '@/api/client'
+import { useToast } from '@/components/Toast'
+
+export const assistantKey = ['assistente'] as const
+const askKey = ['assistente', 'perguntar'] as const
+
+export function useAssistant() {
+  return useQuery({ queryKey: assistantKey, queryFn: () => getAssistant() })
+}
+
+/** Coloca o turno novo no fim, ou troca o que mudou (cartão aprovado). */
+export function upsertTurn(state: AssistantState | undefined, turn: Turn): AssistantState {
+  const turns = state?.turns ?? []
+  const known = turns.some((t) => t.id === turn.id)
+  return {
+    enabled: state?.enabled ?? true,
+    turns: known ? turns.map((t) => (t.id === turn.id ? turn : t)) : [...turns, turn],
+  }
+}
+
+/** O Jarvis pode ter mexido em qualquer coisa: busca os dados das telas de novo. */
+function useAfterTurn() {
+  const queryClient = useQueryClient()
+  return (turn: Turn) => {
+    queryClient.setQueryData<AssistantState>(assistantKey, (state) => upsertTurn(state, turn))
+    void queryClient.invalidateQueries({ queryKey: ['tarefas'] })
+    void queryClient.invalidateQueries({ queryKey: ['financas'] })
+  }
+}
+
+export function useAsk() {
+  const afterTurn = useAfterTurn()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationKey: askKey,
+    mutationFn: (text: string) => ask(text),
+    scope: { id: 'assistente' }, // uma pergunta por vez, na ordem
+    onSuccess: (turn) => {
+      afterTurn(turn)
+      // Um "sim" digitado resolve um cartão de um turno anterior.
+      void queryClient.invalidateQueries({ queryKey: assistantKey })
+    },
+    onError: (error) => toast({ message: error.message, tone: 'error', durationMs: 8000 }),
+  })
+}
+
+/** Perguntas ainda sem resposta, mesmo que tenham saído de outra tela. */
+export function usePendingQuestions(): string[] {
+  return useMutationState({
+    filters: { mutationKey: askKey, status: 'pending' },
+    select: (mutation) => String(mutation.state.variables),
+  })
+}
+
+export function useDecide() {
+  const afterTurn = useAfterTurn()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: async (args: { proposal_id: number; approve: boolean }) =>
+      (await call('/api/assistant/decide', args)).data,
+    onSuccess: afterTurn,
+    onError: (error) => {
+      toast({ message: error.message, tone: 'error' })
+      void queryClient.invalidateQueries({ queryKey: assistantKey })
+    },
+  })
+}
+
+export function useClearConversation() {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: () => clearAssistant(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: assistantKey }),
+    onError: (error) => toast({ message: error.message, tone: 'error' }),
+  })
+}

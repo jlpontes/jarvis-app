@@ -194,7 +194,7 @@ def test_done_and_reopen(dispatch: Dispatch) -> None:
 def test_edit_changes_only_what_was_sent(dispatch: Dispatch) -> None:
     add(dispatch, "Original", due_date="2026-11-20", priority="high")
     response = dispatch("tarefas", "editar", id=1, title="Novo título")
-    assert response.ok and response.message == "Tarefa #1 editada: Novo título"
+    assert response.ok and response.message == "Tarefa #1 editada: Novo título (sex 20/11)"
     data = response.model_dump(mode="json")["data"]
     assert data["due_date"] == "2026-11-20" and data["priority"] == "high"
 

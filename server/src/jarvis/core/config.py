@@ -1,5 +1,6 @@
 """Configuração lida das variáveis de ambiente (prefixo JARVIS_) e do arquivo .env."""
 
+import os
 from enum import StrEnum
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -8,6 +9,8 @@ from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+# O Jarvis instalado no Mac lê outro arquivo: ~/.jarvis-app/production.env.
+ENV_FILE = Path(os.environ.get("JARVIS_ENV_FILE") or REPO_ROOT / ".env")
 
 # Valores de exemplo do .env.example: servem só em desenvolvimento.
 EXAMPLE_SECRETS = frozenset({"troque-esta-senha", "troque-este-token", "troque-esta-chave"})
@@ -22,7 +25,7 @@ class Environment(StrEnum):
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="JARVIS_",
-        env_file=REPO_ROOT / ".env",
+        env_file=ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -31,6 +34,8 @@ class Settings(BaseSettings):
     data_dir: Path = Path.home() / ".jarvis-app"
     tz: str = "America/Sao_Paulo"
     web_dir: Path = REPO_ROOT / "web" / "dist"
+    # Pasta dos backups. Vazio = <data_dir>/backups. No Docker aponta para uma pasta do Mac.
+    backup_dir: Path | None = None
 
     password: SecretStr | None = None
     api_token: SecretStr | None = None
@@ -39,11 +44,24 @@ class Settings(BaseSettings):
     # Banco do Jarvis em C++, lido (só leitura) por `jarvis import-cpp-tasks`.
     cpp_db_path: Path = Path.home() / ".jarvis" / "jarvis.db"
 
-    @field_validator("data_dir", "web_dir", "cpp_db_path")
+    # IA local (Ollama). Sem modelo definido, a conversa fica desligada e o resto funciona igual.
+    ai_model: str = ""
+    ai_url: str = "http://127.0.0.1:11434"
+    # Como o Jarvis chama a pessoa. Fica no .env, não no código.
+    owner_name: str = ""
+
+    # As "mãos" no Mac: o programa jarvis-mac, do projeto em C++.
+    mac_bin: Path = Path.home() / ".jarvis-app" / "bin" / "jarvis-mac"
+
+    # Cookie só por HTTPS. Vazio = ligado em produção. Desligue apenas quando o Jarvis é
+    # aberto em http://localhost, no próprio computador (o Safari recusa o cookie seguro ali).
+    cookie_secure: bool | None = None
+
+    @field_validator("data_dir", "web_dir", "cpp_db_path", "backup_dir", "mac_bin")
     @classmethod
-    def expand_home(cls, value: Path) -> Path:
+    def expand_home(cls, value: Path | None) -> Path | None:
         """Aceita `~/...` no .env, como no shell."""
-        return value.expanduser()
+        return value.expanduser() if value is not None else None
 
     @field_validator("tz")
     @classmethod
@@ -61,6 +79,16 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "jarvis.db"
+
+    @property
+    def backups_path(self) -> Path:
+        return self.backup_dir or self.data_dir / "backups"
+
+    @property
+    def use_secure_cookie(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.env is Environment.production
 
     def secret_problems(self) -> list[str]:
         """O que impede subir em produção: segredo ausente, de exemplo ou curto demais."""
