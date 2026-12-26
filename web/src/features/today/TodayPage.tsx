@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { DayItem, Task } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
+import { EventList } from '@/features/agenda/EventList'
+import { useAgenda } from '@/features/agenda/useAgenda'
 import { AskBox } from '@/features/assistant/AskBox'
 import { useAssistant } from '@/features/assistant/useAssistant'
 import { Bills } from '@/features/finance/Bills'
@@ -48,6 +50,7 @@ export function TodayPage() {
       <RitualCards hour={now.getHours()} />
       <Routine />
       {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
+      <TodayAgenda />
       <DueTasks />
       <RecallCard />
       <North />
@@ -89,6 +92,19 @@ function Routine() {
 function North() {
   const week = useWeek(todayISO())
   return week.data ? <NorthCard north={week.data.north} /> : null
+}
+
+function TodayAgenda() {
+  const today = todayISO()
+  const agenda = useAgenda(today, 2)
+  const events = agenda.data?.events ?? []
+  if (events.length === 0) return null
+  return (
+    <div>
+      <SectionLink to="/agenda">Agenda</SectionLink>
+      <EventList events={events} today={today} />
+    </div>
+  )
 }
 
 function DueTasks() {

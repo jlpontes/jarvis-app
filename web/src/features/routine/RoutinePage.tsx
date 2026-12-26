@@ -54,6 +54,7 @@ export function RoutinePage() {
       {week.data && <NorthCard north={week.data.north} />}
       <nav aria-label="Mais da rotina" className="divide-y rounded-[var(--radius)] border bg-card">
         <MoreLink to={`/revisao?semana=${date}`} title="Revisão da semana" hint="O que foi mantido, o que aprendi e o próximo tema" />
+        <MoreLink to="/agenda" title="Agenda" hint="Compromissos, aulas e provas" />
         <MoreLink to="/aprendizado" title="Aprendizado" hint="O que você descobriu, com busca" />
         <MoreLink to="/treino" title="Treino" hint="Os treinos do GymApp" />
       </nav>

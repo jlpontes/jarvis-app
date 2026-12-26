@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     # Voz: o modelo do Whisper que o make install baixa. Sem o arquivo, a voz fica desligada.
     voice_model: Path = Path.home() / ".jarvis-app" / "models" / "ggml-large-v3-turbo-q5_0.bin"
 
+    # Calendários assinados, só leitura: "Pessoal=https://... Faculdade=https://...". O endereço é
+    # um segredo: quem o tem lê o calendário inteiro. `make agenda` preenche.
+    calendars: SecretStr | None = None
+
     # Mini-app "Jarvis" que mostra os avisos na tela (o make install cria).
     notifier_app: Path = Path.home() / ".jarvis-app" / "Jarvis.app"
     # Mandar avisos sozinho. Vazio = só em produção: o `make dev` não deve avisar em dobro.
@@ -87,6 +91,12 @@ class Settings(BaseSettings):
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError(f"fuso horário desconhecido: {value}") from exc
         return value
+
+    @property
+    def calendar_feeds(self) -> dict[str, SecretStr]:
+        pairs = (self.calendars.get_secret_value() if self.calendars else "").split()
+        found = (pair.partition("=") for pair in pairs)
+        return {name: SecretStr(url) for name, _, url in found if name and url}
 
     @property
     def zone(self) -> ZoneInfo:

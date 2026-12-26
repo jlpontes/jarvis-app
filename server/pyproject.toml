@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "0.7.0"
+version = "0.8.0"
 description = "Jarvis App: API (FastAPI + SQLite)"
 authors = [
     { name = "jlpontes", email = "joaolmpneto@gmail.com" }
@@ -8,8 +8,10 @@ authors = [
 requires-python = ">=3.15"
 dependencies = [
     "fastapi>=0.163.1",
+    "icalendar>=7.3.3",
     "pydantic>=2.14.3",
     "pydantic-settings>=2.16.3",
+    "recurring-ical-events>=3.10.3",
     "uvicorn[standard]>=0.54.0",
 ]
 

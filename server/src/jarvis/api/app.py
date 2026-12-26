@@ -15,7 +15,7 @@ from pydantic import BaseModel, JsonValue
 from jarvis import __version__
 from jarvis.api.auth import Auth, AuthMethod
 from jarvis.api.errors import ApiError, install_error_handlers
-from jarvis.api.notice_loop import NoticeLoop
+from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn
 from jarvis.assistant.service import Assistant
@@ -26,6 +26,7 @@ from jarvis.core.database import Database
 from jarvis.core.module import ActionInfo, Context
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
+from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.routine.repository import RoutineRepository
 from jarvis.voice.audio import MAX_BYTES
@@ -151,7 +152,9 @@ def create_app(
     transcriber: Transcriber | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    registry = registry or build_registry(settings.mac_bin, settings.notifier_app)
+    registry = registry or build_registry(
+        settings.mac_bin, settings.notifier_app, settings.calendar_feeds
+    )
     if model is None and settings.ai_model:
         model = OllamaModel(settings.ai_url, settings.ai_model)
     transcriber = transcriber or WhisperTranscriber(settings.voice_model)
@@ -167,13 +170,20 @@ def create_app(
         with Database.open(settings.db_path) as db:
             registry.init_all(db)  # migrations, uma vez na subida
             ConversationStore.init(db)
-        notices = registry.get("avisos")
-        loop = None
+        notices, agenda = registry.get("avisos"), registry.get("agenda")
+        loops: list[Loop] = []
         if settings.use_notices and isinstance(notices, NoticesModule):
-            loop = NoticeLoop(notices, settings.db_path, settings.zone)
+            loops.append(
+                Loop("avisos", notices.deliver_due, settings.db_path, settings.zone, every=20)
+            )
+        if settings.calendar_feeds and isinstance(agenda, AgendaModule):
+            loops.append(
+                Loop("agenda", agenda.sync, settings.db_path, settings.zone, every=15 * 60)
+            )
+        for loop in loops:
             loop.start()
         yield
-        if loop is not None:
+        for loop in loops:
             loop.stop()
 
     app = FastAPI(title="Jarvis", version=__version__, lifespan=lifespan)

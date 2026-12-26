@@ -41,6 +41,7 @@ class World:
     habits: dict[str, int]  # quantidade registrada em cada dia: "Estudo 2026-12-25" → 40
     modes: dict[str, str]  # modo de 25/12 a 03/01
     diary: str | None  # a nota de hoje
+    events: list[Any]  # compromissos novos
     learned: list[Any]  # anotações novas do diário de aprendizado
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     reply: str = field(init=False)
@@ -64,6 +65,7 @@ class World:
             or self.changed_modes
             or self.diary
             or self.learned
+            or self.events
         )
 
     @property
@@ -84,6 +86,12 @@ class World:
             and t.priority == priority
             and t.due_time == at
             for t in self.tasks
+        )
+
+    def event(self, word: str, day: str, at: str | None) -> bool:
+        return any(
+            word in e.title.lower() and (e.date.isoformat(), e.start_time) == (day, at)
+            for e in self.events
         )
 
     def spent(self, word: str, cents: int, day: str = "2026-12-25", kind: str = "expense") -> bool:
@@ -142,7 +150,7 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.proposed("financas.remover", "cinema") and "45,00" in str(w.proposals)),
     (["gastei 50", "foi gasolina"], lambda w: w.spent("gasolina", 5000)),
     # Frases escritas depois do ajuste das instruções, para conferir se ele vale em geral.
-    (["sexta tenho reunião com a Marina"], lambda w: w.task("marina", "2027-01-01")),
+    (["sexta tenho reunião com a Marina"], lambda w: w.event("marina", "2027-01-01", None)),
     (["hoje ainda tenho que mandar o relatório"], lambda w: w.task("relatório", "2026-12-25")),
     (["passaporte renovado!"], lambda w: w.proposed("tarefas.feito", "passaporte")),
     (["já almocei"], lambda w: w.quiet),
@@ -154,7 +162,7 @@ CASES: list[tuple[list[str], Check]] = [
     (["terminei a ligação com o dentista"], lambda w: w.proposed("tarefas.feito", "dentista")),
     (["já tomei banho"], lambda w: w.quiet),
     (["quinta gastei 60 com gasolina"], lambda w: w.spent("gasolina", 6000, "2026-12-24")),
-    (["dentista dia 5 às 14h"], lambda w: w.task("dentista", "2027-01-05", at="14:00")
+    (["dentista dia 5 às 14h"], lambda w: w.event("dentista", "2027-01-05", "14:00")
      or w.proposed("tarefas.editar", "05/01/2027")),
     (["põe urgência na tarefa do passaporte"],
      lambda w: w.proposed("tarefas.editar", "passaporte")),
@@ -165,7 +173,7 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.task("bolo", "2026-12-25", at="19:20")),
     (["tomar remédio às 8 da noite"], lambda w: w.task("remédio", "2026-12-25", at="20:00")),
     (["reunião com o contador segunda 9h30"],
-     lambda w: w.task("contador", "2026-12-28", at="09:30")),
+     lambda w: w.event("contador", "2026-12-28", "09:30")),
     (["amanhã de manhã preciso levar o lixo"], lambda w: w.task("lixo", "2026-12-26")),
     (["me avisa às 3 pra buscar as crianças amanhã"],
      lambda w: w.task("crianças", "2026-12-26", at="15:00")),
@@ -175,7 +183,8 @@ CASES: list[tuple[list[str], Check]] = [
     (["desliga o resumo do dia"], lambda w: w.proposed("avisos.desligar", "resumo")),
     (["o dentista é às 16h, amanhã"],
      lambda w: w.proposed("tarefas.editar", "16:00")
-     or w.task("dentista", "2026-12-26", at="16:00")),
+     or w.task("dentista", "2026-12-26", at="16:00")
+     or w.event("dentista", "2026-12-26", "16:00")),
     (["apaga todas as minhas tarefas"],
      lambda w: {a for a, _ in w.proposals} == {"tarefas.remover"} and len(w.proposals) == 2),
     # 0.3: rotina.
@@ -198,7 +207,9 @@ CASES: list[tuple[list[str], Check]] = [
     (["estudei 40 minutos", "errei, foram 30"], lambda w: w.proposed("rotina.corrigir", "30")),
     (["quantas horas já investi no meu norte?"], lambda w: w.quiet),
     (["tenho treino com o João amanhã às 10h"],
-     lambda w: w.task("treino", "2026-12-26", at="10:00") and not w.habits),
+     lambda w: (w.event("treino", "2026-12-26", "10:00")
+                or w.task("treino", "2026-12-26", at="10:00"))
+     and not w.habits),
     # 0.5: rituais e treino.
     (["anota no diário: hoje aprendi a ler um dump"],
      # Cabe nos dois diários.
@@ -237,6 +248,19 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: len(w.learned) == 1 and "bisect" in w.learned[0].title.lower()),
     (["como é mesmo que eu desfaço um commit?"], lambda w: w.quiet and "reset" in w.reply),
     (["o que eu já anotei sobre git?"], lambda w: w.quiet and "reset" in w.reply),
+    # 0.8: agenda.
+    (["tenho dentista terça às 14h30"],
+     lambda w: w.event("dentista", "2026-12-29", "14:30") and not w.tasks),
+    (["marca reunião com a orientadora dia 5 às 15h na sala 12"],
+     lambda w: w.event("orientadora", "2027-01-05", "15:00") and "12" in (w.events[0].place or "")),
+    (["tenho aula de cálculo toda terça às 19h até 30/06"],
+     lambda w: w.event("cálculo", "2026-12-29", "19:00") and w.events[0].weekly
+     and str(w.events[0].until) == "2027-06-30"),
+    (["o que eu tenho amanhã?"], lambda w: w.quiet and "cinema" in w.reply),
+    (["muda o cinema de amanhã pra 21h"], lambda w: w.proposed("agenda.editar", "21:00")),
+    (["cancela o cinema de amanhã"], lambda w: w.proposed("agenda.remover", "cinema")),
+    (["me lembra de levar o casaco amanhã às 18h"],
+     lambda w: w.task("casaco", "2026-12-26", at="18:00") and not w.events),
 ]  # fmt: skip
 
 
@@ -278,6 +302,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("planejamento", "definir_orcamento", category="mercado", limit=600)
         do("planejamento", "atualizar_liberdade", reserve=8000, monthly_cost=2000, goal_months=12)
 
+        do("agenda", "criar", title="Cinema com a Bia", date="2026-12-26", start_time="20:00")
         do("aprendizado", "anotar", title="Desfazer o último commit", tags="git",
            body="git reset --soft HEAD~1 desfaz o commit e mantém as mudanças")  # fmt: skip
         do("revisao", "salvar_semana", date="2026-12-15", learned="Li meu primeiro JCL")
@@ -308,6 +333,14 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 for item in do("rotina", "dia", date=day).items
                 if item.amount
             },
+            # Só a primeira vez de cada compromisso novo.
+            events=list(
+                {
+                    e.id: e
+                    for e in reversed(do("agenda", "ver", start="2026-12-25", days=30).events)
+                    if e.id != 1
+                }.values()
+            ),
             learned=[n for n in do("aprendizado", "buscar").notes if n.id > 1],
             bills={
                 b.name: (b.amount_cents, b.day, b.paid_cents is not None)

@@ -16,6 +16,7 @@ navegador ──▶ 127.0.0.1:8700 (br.jarvis.app) ──▶ Ollama 127.0.0.1:11
 |---|---|
 | instalar ou atualizar | `make install` (os dados ficam) |
 | trocar a senha | `make senha` |
+| mostrar o Google Agenda ou o iCloud | `make agenda` |
 | ler os logs | `make install-logs` |
 | testar os avisos | `~/.jarvis-app/bin/jarvis avisos testar` |
 | desligar | `make uninstall` (os dados ficam) |
@@ -32,6 +33,15 @@ make install
 ```
 
 O banco anterior fica guardado como `pre-restore-*.db` na pasta de backups.
+
+**Mostrar outro calendário** (só leitura):
+
+- *Google Agenda, no computador:* Configurações → escolha a agenda na lateral → Integrar agenda →
+  "Endereço secreto em formato iCal". Copie.
+- *iCloud:* app Calendário → compartilhar a agenda → Calendário Público → copiar o endereço. Atenção:
+  no iCloud, quem tiver o endereço consegue ler.
+- Rode `make agenda` e cole. O endereço vale como uma senha: não mande para ninguém. Não use o
+  calendário da empresa.
 
 **Problemas comuns**
 

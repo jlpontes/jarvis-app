@@ -246,6 +246,14 @@ def test_false_claim(reply: str, changed: bool, proposed: bool, false: bool) -> 
     assert (false_claim(reply, changed=changed, proposed=proposed) is not None) is false
 
 
+def test_already_done_needs_someone_to_have_looked() -> None:
+    lie = "Boa! Já está na lista de tarefas concluídas."
+    assert false_claim(lie, changed=False, proposed=False) == "que já estava feito"
+    assert false_claim(lie, changed=False, proposed=False, looked=True) is None
+    ask = "Já foi concluída ou quer que eu marque?"
+    assert false_claim(ask, changed=False, proposed=False) is None
+
+
 def test_a_false_claim_gets_one_chance_to_be_fixed(
     ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
 ) -> None:
@@ -451,9 +459,8 @@ def test_time_that_nobody_said_becomes_a_proposal(ctx: Context, registry: Module
     assert turn.actions == [] and len(turn.proposals) == 1
     invented.clear(ctx)
 
-    # Sem hora nenhuma na mensagem, nem vira cartão: a IA tem que tentar de novo sem a hora.
-    without = use(("tarefas_add", {"title": "Ligar", "due_date": "2026-11-18"}))
-    jarvis = assistant(registry, remind("09:00"), without, say("Anotado."))
+    # Sem hora nenhuma na mensagem, a inventada sai e a tarefa fica só com o dia.
+    jarvis = assistant(registry, remind("09:00"), say("Anotado."))
     turn = jarvis.ask(ctx, "me lembra amanhã de manhã de ligar")
     assert [a.message for a in turn.actions] == ["Tarefa #1 adicionada: Ligar (amanhã)"]
     jarvis.clear(ctx)
@@ -565,3 +572,33 @@ def test_the_model_sees_what_is_open_but_the_history_does_not(
     assert "#1 Renovar o passaporte" in seen and "Leitura (HQ)" in seen
     assert "Internet (R$ 120,00)" in seen
     assert turn.user_text == "oi"
+
+
+def test_the_wrong_item_is_not_touched(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("agenda", "criar", title="Cinema", date="2026-11-18", start_time="20:00")
+    wrong = use(("agenda_editar", {"id": 1, "date": "2026-11-19"}))
+    assert assistant(registry, wrong, say("Não achei.")).ask(ctx, "muda o dentista").proposals == []
+    right = assistant(registry, wrong, say("Esperando o ok."))
+    assert len(right.ask(ctx, "muda o cinema pra quinta").proposals) == 1
+
+
+@pytest.mark.parametrize("text", ["gasto não especificado", "Gastei R$ 35", "despesa"])
+def test_an_empty_description_is_not_recorded(
+    ctx: Context, registry: ModuleRegistry, text: str
+) -> None:
+    call = use(("financas_add", {"description": text, "amount": 35}))
+    assert assistant(registry, call, say("Com o quê?")).ask(ctx, "gastei 35").actions == []
+
+
+def test_silence_gets_one_more_chance_and_never_becomes_done(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Dentista")
+    look = use(("agenda_ver", {}))
+    fix = use(("tarefas_editar", {"id": 1, "due_date": "2026-11-18"}))
+    jarvis = assistant(registry, look, say(""), fix, say("Espero o ok."))
+    assert len(jarvis.ask(ctx, "muda o dentista pra amanhã").proposals) == 1
+    mute = assistant(registry, look, say(""), say(""))
+    assert mute.ask(ctx, "muda o dentista pra amanhã").reply == NOTHING_DONE

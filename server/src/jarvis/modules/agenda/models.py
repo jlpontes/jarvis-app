@@ -1,0 +1,103 @@
+"""Formas de dados da agenda."""
+
+from datetime import date as Date
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from jarvis.modules.tasks.models import parse_time
+
+
+class Event(BaseModel):
+    """Um compromisso num dia."""
+
+    key: str  # único por dia
+    id: int | None  # None = veio de um calendário assinado, só leitura
+    title: str
+    date: Date
+    start_time: str | None  # "HH:MM"; None = o dia todo
+    end_time: str | None
+    place: str | None
+    weekly: bool
+    until: Date | None
+    source: str | None  # o nome do calendário assinado
+
+
+class Feed(BaseModel):
+    name: str
+    fetched_at: datetime | None
+    error: str | None
+
+
+class Agenda(BaseModel):
+    start: Date
+    end: Date
+    events: list[Event]
+    feeds: list[Feed]
+
+
+class _Args(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class NoArgs(_Args):
+    pass
+
+
+Clock = Annotated[str | None, BeforeValidator(parse_time)]
+Title = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    Field(title="Compromisso"),
+]
+Place = Annotated[
+    str | None, StringConstraints(strip_whitespace=True, max_length=200), Field(title="Lugar")
+]
+
+
+class ViewArgs(_Args):
+    start: Annotated[Date | None, Field(title="Primeiro dia", description="Vazio = hoje")] = None
+    days: Annotated[int, Field(title="Quantos dias", ge=1, le=62)] = 7
+
+
+class CreateArgs(_Args):
+    title: Title
+    date: Annotated[Date, Field(title="Dia")]
+    start_time: Annotated[Clock, Field(title="Começa", description="HH:MM")] = None
+    end_time: Annotated[Clock, Field(title="Termina", description="HH:MM, só se disser")] = None
+    place: Place = None
+    weekly: Annotated[bool, Field(title="Toda semana")] = False
+    until: Annotated[Date | None, Field(title="Repete até")] = None
+
+    @model_validator(mode="after")
+    def _makes_sense(self) -> CreateArgs:
+        if self.end_time and not (self.start_time and self.end_time > self.start_time):
+            raise ValueError("A hora do fim precisa ser depois da hora do começo.")
+        if self.until and (not self.weekly or self.until < self.date):
+            raise ValueError("O fim da repetição precisa vir depois do primeiro dia.")
+        return self
+
+
+class EditArgs(_Args):
+    """Só os campos enviados mudam. Um que se repete muda em todas as semanas."""
+
+    id: Annotated[int, Field(title="Id", gt=0)]
+    title: Annotated[Title | None, Field(title="Compromisso")] = None
+    date: Annotated[Date | None, Field(title="Dia")] = None
+    start_time: Annotated[Clock, Field(title="Começa", description="HH:MM")] = None
+    end_time: Annotated[Clock, Field(title="Termina", description="HH:MM")] = None
+    place: Place = None
+    weekly: Annotated[bool | None, Field(title="Toda semana")] = None
+    until: Annotated[Date | None, Field(title="Repete até")] = None
+
+
+class IdArgs(_Args):
+    id: Annotated[int, Field(title="Id", gt=0)]

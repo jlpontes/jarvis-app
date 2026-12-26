@@ -2,13 +2,14 @@
 
 import re
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel
 
 from jarvis.assistant.clock import NUMBER_WORDS, clocks_in
 from jarvis.core.text import plain
+from jarvis.modules.agenda.models import CreateArgs
 from jarvis.modules.finance.models import AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
 from jarvis.modules.planning.models import NewBillArgs, PayBillArgs
@@ -55,6 +56,19 @@ def quantities_in(text: str) -> set[int]:
     return found
 
 
+def _moment_of(args: BaseModel) -> tuple[date | None, list[str]]:
+    """O dia e as horas que a IA preencheu, numa tarefa ou num compromisso."""
+    if isinstance(args, AddTaskArgs):
+        return args.due_date, [args.due_time] if args.due_time else []
+    if isinstance(args, CreateArgs):
+        return args.date, [t for t in (args.start_time, args.end_time) if t]
+    return None, []
+
+
+def _clocks_said(user_texts: Iterable[str], now: datetime) -> set[str]:
+    return {o for text in user_texts for c in clocks_in(text, now) for o in c.options}
+
+
 def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> str | None:
     """Motivo para NÃO executar sozinho, ou None se dá para confiar.
 
@@ -65,10 +79,9 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
         said = {amount for text in user_texts for amount in amounts_in(text)}
         if args.amount not in said:
             return "o valor não aparece na mensagem"
-    if isinstance(args, AddTaskArgs) and args.due_time:
-        heard = {o for text in user_texts for c in clocks_in(text, now) for o in c.options}
-        if args.due_time not in heard:
-            return "a hora não aparece na mensagem"
+    _, clocks = _moment_of(args)
+    if clocks and not set(clocks) <= _clocks_said(user_texts, now):
+        return "a hora não aparece na mensagem"
     if (
         isinstance(args, CheckinArgs)
         and args.amount is not None
@@ -80,14 +93,32 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
 
 # "gastei 35" como descrição não diz com o quê.
 _NO_SUBJECT = {
+    "algo",
+    "coisa",
+    "compra",
+    "definido",
+    "desconhecido",
+    "descricao",
+    "despesa",
+    "dinheiro",
+    "diverso",
+    "diversos",
+    "especificada",
+    "especificado",
     "gastei",
     "gasto",
-    "paguei",
+    "identificada",
+    "identificado",
+    "informada",
+    "informado",
+    "nao",
     "pagamento",
-    "recebi",
-    "receita",
+    "paguei",
     "reais",
     "real",
+    "recebi",
+    "receita",
+    "sem",
     "valor",
 }
 
@@ -97,7 +128,16 @@ def _says_nothing(description: str) -> bool:
     return not words - _NO_SUBJECT
 
 
-def mistake_in(args: BaseModel, user_texts: Iterable[str], now: datetime) -> str | None:
+def without_invented_time[T: BaseModel](args: T, user_texts: Iterable[str], now: datetime) -> T:
+    """Ninguém disse hora nenhuma: a que a IA pôs ("de manhã" → 09:00) sai, sem discussão."""
+    _, clocks = _moment_of(args)
+    if not clocks or _clocks_said(user_texts, now):
+        return args
+    fields = ("start_time", "end_time") if isinstance(args, CreateArgs) else ("due_time",)
+    return args.model_copy(update=dict.fromkeys(fields))
+
+
+def mistake_in(args: BaseModel, now: datetime) -> str | None:
     """Erro certo, que a IA deve corrigir antes de executar. "Quinta gastei 60" é a que passou."""
     if isinstance(args, AddTransactionArgs) and args.date and args.date > now.date():
         return (
@@ -106,22 +146,11 @@ def mistake_in(args: BaseModel, user_texts: Iterable[str], now: datetime) -> str
         )
     if isinstance(args, AddTransactionArgs) and _says_nothing(args.description):
         return "não dá para saber do que é esse dinheiro. Pergunte à pessoa, sem registrar nada"
-    if (
-        isinstance(args, AddTaskArgs)
-        and args.due_time
-        and not any(True for text in user_texts for _ in clocks_in(text, now))
-    ):
-        return "a pessoa não disse hora nenhuma. Chame de novo sem due_time"
-    if (
-        isinstance(args, AddTaskArgs)
-        and args.due_date
-        and args.due_time
-        and f"{args.due_date.isoformat()} {args.due_time}" < f"{now:%Y-%m-%d %H:%M}"
-    ):
-        return (
-            f"{args.due_time} de {args.due_date:%d/%m} já passou. "
-            "Pergunte à pessoa para quando é o lembrete"
-        )
+    day, clocks = _moment_of(args)
+    if day and clocks and f"{day.isoformat()} {clocks[0]}" < f"{now:%Y-%m-%d %H:%M}":
+        return f"{clocks[0]} de {day:%d/%m} já passou. Pergunte à pessoa para quando é"
+    if isinstance(args, CreateArgs) and args.date < now.date():
+        return f"{args.date:%d/%m} já passou. Confira o dia com a pessoa"
     return None
 
 
@@ -137,19 +166,29 @@ _SAYS_DONE = re.compile(
 _PROMISES = re.compile(
     r"\bvou (criar|anotar|registrar|marcar|adicionar|lançar|mudar)\b[^?]*$", re.IGNORECASE
 )
+# "Já está na lista de concluídas." Só vale para quem consultou ou mudou algo nesta resposta.
+_SAYS_ALREADY = re.compile(
+    r"\bj[áa]\s+(est[áa]|foi|ficou|consta|aparece)\b[^.!?]*\b(conclu[ií]d|registrad)[oa]s?\b[^?]*$",
+    re.IGNORECASE,
+)
 _SAYS_WAITING = re.compile(
     r"\b(aguard\w+|esper\w+|preciso d\w+)\b[^.!?]*\b(ok|aprova\w+|confirma\w+)\b", re.IGNORECASE
 )
 
 
-def false_claim(reply: str, *, changed: bool, proposed: bool) -> str | None:
-    """O que a resposta diz ter feito sem ter feito, ou None. Pergunta não é afirmação."""
+def false_claim(reply: str, *, changed: bool, proposed: bool, looked: bool = False) -> str | None:
+    """O que a resposta diz ter feito sem ter feito, ou None. Pergunta não é afirmação.
+
+    `looked`: alguma ferramenta rodou, então "já está concluída" pode ter vindo dela.
+    """
     if proposed:
         return None
     if _SAYS_WAITING.search(reply):
         return "que espera o ok"
     if not changed and (_SAYS_DONE.search(reply) or _PROMISES.search(reply)):
         return "que fez a mudança"
+    if not changed and not looked and _SAYS_ALREADY.search(reply):
+        return "que já estava feito"
     return None
 
 

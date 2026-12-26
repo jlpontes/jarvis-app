@@ -13,6 +13,7 @@ from jarvis.core.command import Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
+from jarvis.modules.agenda.module import event_line, events_between
 from jarvis.modules.notices import migrations, summary
 from jarvis.modules.notices.models import (
     DaySummary,
@@ -36,6 +37,7 @@ type Notify = Callable[[str, str], None]
 TASK_GRACE = timedelta(hours=12)
 SUMMARY_GRACE = timedelta(hours=10)
 RITUAL_GRACE = timedelta(hours=4)
+EVENT_LEAD = timedelta(minutes=15)  # o aviso de um compromisso chega antes dele
 LATE = timedelta(minutes=5)  # a partir daqui o aviso diz para que horas era
 RETRY_FOR = timedelta(hours=1)
 MAX_ATTEMPTS = 3
@@ -92,6 +94,14 @@ class NoticesModule(Module):
                 late = f" (era às {task.due_time})" if now - at > LATE else ""
                 key = f"task:{task.id}:{task.due_date.isoformat()}T{task.due_time}"
                 yield key, f"Lembrete das {task.due_time}", task.title[:300] + late
+
+        for event in events_between(ctx, ctx.today, ctx.today):
+            if event.start_time is None:
+                continue
+            at = _moment(event.date, event.start_time, ctx)
+            if at - EVENT_LEAD <= now < at:
+                key = f"event:{event.key}T{event.start_time}"
+                yield key, f"Às {event.start_time}", event_line(event)[:300]
 
         settings = NoticeRepository(ctx.db).settings()
         if key := self._arrived(ctx, "summary", settings.summary_time, SUMMARY_GRACE):

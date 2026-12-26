@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** 0.7.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.8.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -127,7 +127,7 @@ O servidor confere os avisos a cada 20 s (só em produção, ou com `JARVIS_NOTI
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `resumo` | `{}` | `{date, overdue: Task[], today: Task[], mode, habits: string[], bills: Bill[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
+| `resumo` | `{}` | `{date, events: Event[], overdue: Task[], today: Task[], mode, habits: string[], bills: Bill[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
 | `configuracao` | `{}` | `{summary_time, evening_time, review_time}`: `HH:MM`, ou `null` se desligado. Só o resumo nasce ligado (`08:00`) |
 | `configurar` | `{summary_time?, evening_time?, review_time?}` (só os enviados mudam; `null` desliga) | a configuração nova |
 | `desligar` | `{}` | desliga só o resumo do dia; devolve a configuração |
@@ -203,7 +203,7 @@ Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da sem
 | `hoje` | `{}` | `{note, focus, review_week}`: `review_week` só existe no domingo e na segunda, até a revisão ser salva |
 | `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
 | `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
-| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, learned, focus, done_at}` |
+| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
 | `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |
 | `historico` | `{}` | `{week, learned, focus, done_at}[]`, da mais nova para a mais antiga |
 
@@ -251,3 +251,20 @@ Valores entram em reais e saem em centavos, como em `financas`.
 | `relembrei` | `{id, remembered}` | `Note` com a próxima data |
 
 Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `checked: true`.
+
+## Módulo `agenda`
+
+`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source}`, uma entrada por
+dia. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
+todo.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `ver` | `{start? = hoje, days? = 7}` (até 62) | `{start, end, events, feeds: [{name, fetched_at, error}]}` |
+| `criar` | `{title, date, start_time?, end_time?, place?, weekly? = false, until?}` | `Event` |
+| `editar` | `{id, ...}` (só os enviados mudam; numa repetição, muda todas as semanas) | `Event` |
+| `remover` | `{id}` | `Event` (como estava) |
+| `atualizar` | `{}` | como `ver`; busca os calendários agora |
+
+Os calendários vêm de `JARVIS_CALENDARS` e são buscados a cada 15 minutos. O endereço nunca aparece
+em resposta, erro ou log.

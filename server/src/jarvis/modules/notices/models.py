@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from jarvis.modules.agenda.models import Event
 from jarvis.modules.planning.models import Bill
 from jarvis.modules.tasks.models import Task, parse_time
 
@@ -25,6 +26,7 @@ class NoticeSettings(BaseModel):
 
 class DaySummary(BaseModel):
     date: date
+    events: list[Event]  # a agenda do dia
     overdue: list[Task]
     today: list[Task]
     mode: str | None  # o modo do dia; None = rotina ainda vazia

@@ -62,7 +62,7 @@ def test_clear_a_field_with_empty_string() -> None:
         ),
         (["tarefas", "add", "x", "--priority"], "Erro: Falta o valor de --priority."),
         (["tarefas", "voar"], "Erro: Ação desconhecida: tarefas voar. Veja: jarvis help"),
-        (["agenda", "resumo"], "Erro: Módulo desconhecido: agenda. Veja: jarvis help"),
+        (["horta", "resumo"], "Erro: Módulo desconhecido: horta. Veja: jarvis help"),
         (["tarefas"], "Erro: Falta a ação. Uso: jarvis <modulo> <acao> [texto...] [--campo valor]"),
     ],
 )

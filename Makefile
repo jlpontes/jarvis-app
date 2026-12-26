@@ -6,7 +6,7 @@ PORT ?= 8000
 COMPOSE := docker compose -f deploy/docker-compose.yml
 
 .PHONY: help setup dev test contract lint format types types-check build start clean \
-	install uninstall senha install-logs deploy stop logs backup restore
+	install uninstall senha agenda install-logs deploy stop logs backup restore
 
 help: ## Mostra esta ajuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -62,6 +62,9 @@ uninstall: ## Desliga o Jarvis deste Mac (os dados ficam)
 
 senha: ## Escolhe a senha do Jarvis instalado
 	cd server && uv run python ../deploy/mac/set_password.py && uv run python ../deploy/mac/launch_agents.py restart
+
+agenda: ## Assina um calendário (Google, iCloud) no Jarvis instalado, só leitura
+	cd server && uv run python ../deploy/mac/set_calendar.py && uv run python ../deploy/mac/launch_agents.py restart
 
 install-logs: ## Logs do Jarvis instalado, acompanhando (Ctrl+C sai)
 	tail -n 100 -f ~/Library/Logs/Jarvis/jarvis.log

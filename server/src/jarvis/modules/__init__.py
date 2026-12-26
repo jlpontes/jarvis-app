@@ -1,8 +1,12 @@
 """Os módulos do Jarvis. `build_registry()` é o único lugar que lista todos eles."""
 
+from collections.abc import Mapping
 from pathlib import Path
 
+from pydantic import SecretStr
+
 from jarvis.core.registry import ModuleRegistry
+from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.mac.module import MacModule
@@ -14,9 +18,14 @@ from jarvis.modules.tasks.module import TasksModule
 from jarvis.modules.training.module import TrainingModule
 
 
-def build_registry(mac_bin: Path | None = None, notifier_app: Path | None = None) -> ModuleRegistry:
+def build_registry(
+    mac_bin: Path | None = None,
+    notifier_app: Path | None = None,
+    calendars: Mapping[str, SecretStr] | None = None,
+) -> ModuleRegistry:
     registry = ModuleRegistry()
     registry.add(TasksModule())
+    registry.add(AgendaModule(calendars))
     registry.add(FinanceModule())
     registry.add(PlanningModule())
     registry.add(LearningModule())

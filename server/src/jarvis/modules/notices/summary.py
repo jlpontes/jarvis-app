@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from jarvis.core.module import Context
 from jarvis.core.text import WEEKDAYS
+from jarvis.modules.agenda.module import event_line, events_between
 from jarvis.modules.finance.models import Kind
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.finance.repository import TransactionRepository
@@ -27,6 +28,7 @@ def build(ctx: Context) -> DaySummary:
     due_today = [t for t in tasks if t.due_date == today]
     return DaySummary(
         date=today,
+        events=events_between(ctx, today, today),
         overdue=[t for t in tasks if t.due_date != today],
         # Com hora primeiro, na ordem do relógio; o resto na ordem da lista (prioridade).
         today=sorted(due_today, key=lambda t: t.due_time or "99:99"),
@@ -50,11 +52,13 @@ def _named(task: Task) -> str:
 def short_text(summary: DaySummary) -> str:
     """Para o aviso na tela, que mostra poucas linhas."""
     parts: list[str] = []
+    if summary.events:
+        parts.append(f"Agenda: {', '.join(event_line(e)[:60] for e in summary.events[:_SHOWN])}.")
     if summary.today:
         names = ", ".join(_named(t)[:60] for t in summary.today[:_SHOWN])
         more = len(summary.today) - _SHOWN
         parts.append(f"Hoje: {names}{f' e mais {more}' if more > 0 else ''}.")
-    else:
+    elif not summary.events:
         parts.append("Nada marcado para hoje.")
     if late := len(summary.overdue):
         parts.append("1 tarefa atrasada." if late == 1 else f"{late} tarefas atrasadas.")
@@ -71,11 +75,14 @@ def short_text(summary: DaySummary) -> str:
 
 def full_text(summary: DaySummary) -> str:
     lines = [f"Resumo de {WEEKDAYS[summary.date.weekday()]}, {summary.date:%d/%m}:"]
+    if summary.events:
+        lines.append("Agenda:")
+        lines += [f"- {event_line(e)}" for e in summary.events]
     if summary.today:
         lines.append("Para hoje:")
         lines += [f"- {_named(t)}" for t in summary.today]
     else:
-        lines.append("Nada marcado para hoje.")
+        lines.append("Nenhuma tarefa para hoje.")
     if summary.overdue:
         lines.append("Atrasadas:")
         lines += [f"- {t.title} ({t.due_date:%d/%m})" for t in summary.overdue]

@@ -167,7 +167,7 @@ def main(
 ) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     settings = get_settings()
-    registry = build_registry(settings.mac_bin, settings.notifier_app)
+    registry = build_registry(settings.mac_bin, settings.notifier_app, settings.calendar_feeds)
 
     if not argv or argv[0] in {"help", "-h", "--help"}:
         print(format_help(registry), file=out)
