@@ -140,7 +140,8 @@ bloqueadas nos Ajustes, o servidor não tem como saber.
 ## Módulo `rotina`
 
 Um **modo** é um conjunto de linhas; cada linha é um hábito com meta ou um compromisso com título.
-O modo de um dia é, nesta ordem: o escolhido à mão, a regra de período mais curto, a regra sem
+O modo de um dia é, nesta ordem: o escolhido à mão, o dos feriados, o ligado a
+um compromisso da agenda, a regra de período mais curto, a regra sem
 período, o modo padrão.
 
 | Ação | Corpo | `data` |
@@ -151,7 +152,9 @@ período, o modo padrão.
 | `corrigir` | `{habit, amount, date?}` | `DayPlan`; define o total do dia, `0` apaga |
 | `modo` | `{mode, date?, until?}` | `DayPlan` do primeiro dia |
 | `modo_automatico` | `{date?, until?}` | `DayPlan`; desfaz a escolha à mão |
-| `configuracao` | `{}` | `RoutineConfig`: `{north, modes, habits, rules}` |
+| `configuracao` | `{}` | `RoutineConfig`: `{north, modes, habits, rules, links: [{name, mode_id}], holiday_mode_id}` |
+| `ligar_agenda` | `{title, mode_id}` (`null` desliga) | `RoutineConfig`; vale pelo nome do compromisso |
+| `modo_feriado` | `{mode_id}` (`null` desliga) | `RoutineConfig` |
 | `norte` | `{text}` | `RoutineConfig` |
 | `salvar_habito`, `salvar_modo`, `salvar_regra` | sem `id` cria; com `id` troca tudo | `RoutineConfig` |
 | `arquivar_habito`, `remover_modo`, `remover_regra` | `{id}` | `RoutineConfig` |
@@ -200,8 +203,9 @@ Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da sem
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `hoje` | `{}` | `{note, focus, review_week}`: `review_week` só existe no domingo e na segunda, até a revisão ser salva |
+| `hoje` | `{}` | `{note, focus, review_week, usual}`: `usual` são os hábitos que já vêm marcados ao fechar o dia; `review_week` só existe no domingo e na segunda, até a revisão ser salva |
 | `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
+| `fechar_dia` | `{text?, habits? = []}` | como `hoje`; registra a meta dos hábitos (ids) e a nota, tudo ou nada |
 | `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
 | `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
 | `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |
@@ -253,6 +257,17 @@ aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`
 `estimated` diz se parte do valor é estimativa; `real_rate` é quanto do CDI rendeu entre os saldos
 informados; `net_cents` desconta o imposto de renda, sem IOF. Investir não cria lançamento em `financas`.
 
+## Módulo `sugestoes`
+
+Regras simples, sem IA, em `modules/suggestions/offers.py`. Nada muda antes de `aceitar`.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `listar` | `{}` | até 3 `{key, title, detail, accept}`; `accept` é o texto do botão |
+| `aceitar` | `{key}` | `{left, can_undo}`; executa os mesmos comandos das telas, todos ou nenhum |
+| `desfazer` | `{key}` | `{left, can_undo}`; a sugestão só volta depois de 7 dias |
+| `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
+
 ## Módulo `planejamento`
 
 `Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents}`; `paid_cents`
@@ -290,16 +305,17 @@ Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `
 
 ## Módulo `agenda`
 
-`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source}`, uma entrada por
-dia. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
+`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source, skipped}`, uma entrada
+por dia; `skipped` = neste dia não acontece. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
 todo.
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `ver` | `{start? = hoje, days? = 7}` (até 62) | `{start, end, events, feeds: [{name, fetched_at, error}]}` |
+| `ver` | `{start? = hoje, days? = 7}` (até 62) | `{start, end, events, holidays: [{date, name}], feeds: [{name, fetched_at, error}]}` |
 | `criar` | `{title, date, start_time?, end_time?, place?, weekly? = false, until?}` | `Event` |
 | `editar` | `{id, ...}` (só os enviados mudam; numa repetição, muda todas as semanas) | `Event` |
 | `remover` | `{id}` | `Event` (como estava) |
+| `pular`, `voltar` | `{id, date}` (só para os semanais) | `Event`; as outras semanas não mudam |
 | `atualizar` | `{}` | como `ver`; busca os calendários agora |
 
 Os calendários vêm de `JARVIS_CALENDARS` e são buscados a cada 15 minutos. O endereço nunca aparece

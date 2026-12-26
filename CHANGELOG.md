@@ -2,6 +2,30 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.3 (2026-12-26)
+
+O dia se monta sozinho.
+
+- **Sugestões em Hoje:** quando o Jarvis percebe algo, oferece resolver com um toque. Dá para desfazer,
+  deixar para depois ou pedir para nunca mais sugerir. Por enquanto ele nota feriados, aulas e viagens na
+  agenda, compromissos que caem em feriado e tarefas que ficaram para trás.
+- **Modo pela agenda:** um compromisso pode mudar o modo do dia ("Cálculo" → Aula). Acabou o semestre ou
+  não teve aula, o dia volta ao normal sozinho. Os feriados nacionais também podem ter um modo.
+- **"Não tem neste dia":** numa aula semanal, tire só uma data, sem apagar a série. Na conversa: "terça não
+  tem aula".
+- **"Agora" conhece a agenda:** mostra "Cálculo até 22:00", e não mais "tempo livre" durante a aula.
+- **Fechar o dia com um botão:** os hábitos em aberto viram fichas, e os que você quase sempre faz já vêm
+  marcados. Nada é gravado antes do botão, e dá para desfazer.
+- Feriados nacionais aparecem na Agenda, calculados aqui, sem internet.
+
+Consertos:
+
+- Um erro num tipo de aviso não cala mais os outros.
+- Um compromisso à meia-noite agora avisa, antes da virada do dia.
+- Escolher uma hora que já passou não dispara mais um lembrete na mesma hora.
+- Trazer o backup do GymApp de novo não desfaz mais uma correção sua no hábito.
+- Hoje aberto desde cedo passa a perceber que já é noite.
+
 ## 1.0.2 (2026-12-26)
 
 - **Investimentos** (Finanças → Investimentos): diga quanto tem e a quantos % do CDI rende. O Jarvis
