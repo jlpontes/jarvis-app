@@ -12,8 +12,9 @@ from jarvis.core.module import Context, Module, action
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.module import events_between
 from jarvis.modules.dayplan.models import DayProposal, PlanArgs, Slot, SlotKind
+from jarvis.modules.focus.repository import FocusRepository
 from jarvis.modules.routine.models import DayItem, Unit
-from jarvis.modules.routine.plan import KEPT, day_plan
+from jarvis.modules.routine.plan import KEPT, day_plan, level_of
 from jarvis.modules.tasks.models import Priority, Task, TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
 from jarvis.modules.training.module import next_workout
@@ -22,6 +23,7 @@ from jarvis.modules.training.module import next_workout
 MORNING, NIGHT = 8 * 60, 22 * 60
 MIDNIGHT = 24 * 60
 EARLY = "04:00"  # antes disso ainda é a noite de ontem
+EVENING = "18:00"
 EVENT_LENGTH = 60  # compromisso sem hora de fim
 ITEM_LENGTH = 30  # horário da rotina sem fim, como "Acordar"
 TASK_LENGTH = 30
@@ -67,6 +69,40 @@ def _slot(
     )
 
 
+def _bedtime(items: list[DayItem]) -> int | None:
+    """A hora de "Dormir" na rotina, se for antes da meia-noite: nada se encaixa depois."""
+    return min(
+        (
+            _minutes(i.start_time)
+            for i in items
+            if i.habit_id is None
+            and i.start_time
+            and i.start_time >= EVENING
+            and plain(i.title).startswith("dormir")
+        ),
+        default=None,
+    )
+
+
+def _in_focus(ctx: Context, items: list[DayItem]) -> tuple[list[DayItem], list[Slot]]:
+    """O foco em andamento ocupa a agenda até acabar, e já conta para o hábito dele."""
+    focus = FocusRepository(ctx.db).running()
+    if focus is None or focus.ends_at <= ctx.now:
+        return items, []
+    start, end = (t.astimezone(ctx.tz) for t in (focus.started_at, focus.ends_at))
+    if start.date() != ctx.today:
+        return items, []
+    slot = _slot(f"{start:%H:%M}", f"{end:%H:%M}", 0, focus.title, SlotKind.routine, note="em foco")
+    counted: list[DayItem] = []
+    for item in items:
+        if item.habit_id is not None and item.habit_id == focus.habit_id:
+            amount = item.amount + focus.minutes
+            level = level_of(amount, item.target, item.min_target)
+            item = item.model_copy(update={"amount": amount, "level": level})
+        counted.append(item)
+    return counted, [slot]
+
+
 def _fixed(ctx: Context, items: list[DayItem], tasks: list[Task], args: PlanArgs) -> list[Slot]:
     """O que já tem hora."""
     day = args.date or ctx.today
@@ -104,17 +140,29 @@ def _fixed(ctx: Context, items: list[DayItem], tasks: list[Task], args: PlanArgs
     return slots
 
 
-def _wishes(ctx: Context, items: list[DayItem], loose: list[Task], marked: set[str]) -> list[_Wish]:
-    """O que falta e não tem hora, na ordem em que vale encaixar. `marked`: já está na agenda."""
+def _wishes(
+    ctx: Context,
+    items: list[DayItem],
+    loose: list[Task],
+    marked: set[str],
+    passed: dict[int, int],
+) -> list[_Wish]:
+    """O que falta e não tem hora, na ordem em que vale encaixar. `marked`: já está na agenda.
+    `passed`: os hábitos cuja hora passou, com os minutos que ocupavam."""
     workout = next_workout(ctx)
     habits: list[tuple[bool, _Wish]] = []
     for item in items:
         if item.habit_id is None or item.start_time or item.optional or item.level in KEPT:
             continue
-        if item.unit is not Unit.minutes or not item.target or plain(item.title) in marked:
+        if plain(item.title) in marked:
             continue
-        length = max(SHORTEST, item.target - item.amount)
-        least = max(SHORTEST, (item.min_target or item.target) - item.amount)
+        if item.unit is Unit.minutes and item.target:
+            length = max(SHORTEST, item.target - item.amount)
+            least = max(SHORTEST, (item.min_target or item.target) - item.amount)
+        elif item.habit_id in passed:
+            length = least = passed[item.habit_id]
+        else:
+            continue
         note = workout[1] if workout and workout[0] == item.habit_id else None
         habits.append(
             (item.north, _Wish(item.title, SlotKind.habit, item.habit_id, length, least, note))
@@ -147,14 +195,15 @@ def _windows(slots: list[Slot], start: int, end: int) -> list[list[int]]:
 def free_time(ctx: Context, day: date, start: int, length: int) -> int | None:
     """A primeira hora livre do dia, depois de `start`, em que cabem `length` minutos."""
     tasks = [t for t in TaskRepository(ctx.db).list(TaskFilter.pending, day) if t.due_date == day]
+    items = day_plan(ctx, day).items
     slots = [
         # Outra tarefa marcada pode ser um bloco como este: conta o mesmo tamanho.
         s.model_copy(update={"end": _clock(_minutes(s.start) + length)})
         if s.kind is SlotKind.task
         else s
-        for s in _fixed(ctx, day_plan(ctx, day).items, tasks, PlanArgs(date=day))
+        for s in _fixed(ctx, items, tasks, PlanArgs(date=day))
     ]
-    windows = _windows(slots, start, NIGHT)
+    windows = _windows(slots, start, min(NIGHT, _bedtime(items) or NIGHT))
     return next((_round_up(a) for a, b in windows if b - _round_up(a) >= length), None)
 
 
@@ -175,20 +224,27 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
     day = args.date or ctx.today
     if day < ctx.today:
         raise JarvisError("Esse dia já passou.")
-    items = day_plan(ctx, day).items
+    items, focus = day_plan(ctx, day).items, list[Slot]()
+    if day == ctx.today:
+        items, focus = _in_focus(ctx, items)
     tasks = TaskRepository(ctx.db).list(TaskFilter.today, day)
     if day != ctx.today:  # o que é de hoje ainda pode ser feito hoje
         tasks = [t for t in tasks if t.due_date == day]
-    slots = _fixed(ctx, items, tasks, args)
+    slots = _fixed(ctx, items, tasks, args) + focus
     timed = {s.id for s in slots if s.kind is SlotKind.task}
 
     routine = [_minutes(i.start_time) for i in items if i.start_time and i.start_time >= EARLY]
-    start, end = min([MORNING, *routine]), max([NIGHT, *routine])
+    start, end = min([MORNING, *routine]), _bedtime(items) or max([NIGHT, *routine])
+    passed: dict[int, int] = {}
     if day == ctx.today:
         now = ctx.local_now.hour * 60 + ctx.local_now.minute
         start = max(start, _round_up(now))
         # O que tinha hora e não foi feito também procura um lugar novo.
-        passed = {s.id for s in slots if s.kind is SlotKind.habit and _minutes(s.end) <= now}
+        passed = {
+            s.id: _minutes(s.end) - _minutes(s.start)
+            for s in slots
+            if s.id and s.kind is SlotKind.habit and _minutes(s.end) <= now
+        }
         items = [
             i.model_copy(update={"start_time": None}) if i.habit_id in passed else i for i in items
         ]
@@ -199,7 +255,7 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
     windows = _windows(slots, start, end)
     left: list[str] = []
     placed_tasks = 0
-    for wish in _wishes(ctx, items, loose, marked):
+    for wish in _wishes(ctx, items, loose, marked, passed):
         too_many = wish.kind is SlotKind.task and placed_tasks >= MOST_TASKS
         spot = None if too_many else _spot(windows, wish)
         if spot is None:

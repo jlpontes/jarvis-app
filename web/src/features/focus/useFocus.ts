@@ -65,6 +65,14 @@ export function useFocusWatch() {
     }
   }, [title])
 
+  // Terminado em outra aba, ou pela conversa: os minutos já estão no hábito.
+  const id = focus?.id ?? null
+  const last = useRef(id)
+  useEffect(() => {
+    if (last.current !== null && last.current !== id) void queryClient.invalidateQueries({ queryKey: ['rotina'] })
+    last.current = id
+  }, [id, queryClient])
+
   const told = useRef(0)
   useEffect(() => {
     if (!focus || !over || told.current === focus.id) return

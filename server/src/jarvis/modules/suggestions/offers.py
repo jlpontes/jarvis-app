@@ -268,7 +268,7 @@ def gift_before(ctx: Context) -> Iterator[Offer]:
     waiting = [plain(t.title) for t in TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)]
     for event in events_between(ctx, ctx.today + timedelta(days=2), ctx.today + SOON):
         name = plain(event.title)
-        if "aniversario" not in name or re.search(r"\bmeu\b", name):
+        if "aniversario" not in name or re.search(r"\bmeu aniversario\b", name):
             continue
         if any(name in title for title in waiting):
             continue

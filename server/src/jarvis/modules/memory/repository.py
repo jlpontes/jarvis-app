@@ -22,8 +22,14 @@ class MemoryRepository:
         return _fact(row) if row is not None else None
 
     def same(self, text: str) -> Fact | None:
-        row = self._db.query_one("SELECT * FROM memory_facts WHERE search = ?", (plain(text),))
-        return _fact(row) if row is not None else None
+        """O mesmo fato, ainda que escrito sem acento. "Avó" e "avô" são pessoas diferentes."""
+        rows = self._db.query("SELECT * FROM memory_facts WHERE search = ?", (plain(text),))
+        words = text.lower().split()
+        for fact in map(_fact, rows):
+            pairs = zip(fact.text.lower().split(), words, strict=True)
+            if all(a == b or plain(a) in (a, b) for a, b in pairs):
+                return fact
+        return None
 
     def add(self, text: str, today: date) -> Fact:
         cursor = self._db.execute(

@@ -15,6 +15,9 @@ from jarvis.modules.tasks.repository import TaskRepository
 _EXAM = re.compile(r"\b(provas?|vestibular|certificacao)\b|^p[1-4]\b|\bp[1-4] d[eao]\b")
 _NOT_EXAM = re.compile(
     r"\bprovas? (de|do) (vida|fogo|conceito|roupas?|vestidos?|ternos?|bolos?|doces?)\b"
+    r"|\bprovas? de (ciclismo|natacao|corrida|atletismo|triatlo|triathlon|remo|surfe|resistencia)\b"
+    r"|\ba prova d(e |.)(agua|suor|som|bala|choque|falhas?|poeira|vento|chuva|criancas?)\b"
+    r"|\bcertificacao digital\b|\brenovar\b"
     r"|\b(corrigir|aplicar|elaborar|resultados?|notas?|gabarito|inscricao|corrida|treino)\b"
 )
 # Palavras que servem para muita coisa: só com uma matéria ou um sinal de faculdade junto.
@@ -69,8 +72,10 @@ def exams_until(ctx: Context, last: date) -> list[tuple[str, date, Work]]:
         for t in TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
         if t.due_date and t.due_date <= last and not t.repeat
     ]
+    # A mesma prova na agenda e nas tarefas é uma só.
+    once = {(plain(title), day): (title, day) for title, day in reversed(found)}
     return [
         (title, day, work)
-        for title, day in sorted(found, key=lambda pair: pair[1])
+        for title, day in sorted(once.values(), key=lambda pair: (pair[1], pair[0]))
         if day > ctx.today and (work := kind_of(title, subjects))
     ]

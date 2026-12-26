@@ -77,7 +77,7 @@ def test_only_one_at_a_time_and_only_minutes(ok: Any, dispatch: Dispatch) -> Non
     ok("foco", "comecar", title="Arrumar a mesa", minutes=10)
     second = dispatch("foco", "comecar", habit="Estudo")
     assert not second.ok and "Arrumar a mesa" in second.message
-    assert ok("foco", "terminar", 10).message == "Já tinha acabado: 10 min anotados."
+    assert ok("foco", "terminar", 10).message == "Já tinha acabado: 10 min."
     assert studied(ok, 11) == 0  # um assunto solto não entra em hábito nenhum
 
 

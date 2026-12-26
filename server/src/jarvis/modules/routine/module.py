@@ -44,6 +44,7 @@ from jarvis.modules.routine.plan import KEPT, Planner, day_plan, week
 from jarvis.modules.routine.repository import Checkin, RoutineRepository
 
 MAX_RANGE = timedelta(days=92)
+APPROVED_LATE = 3  # dias
 REMIND_FOR = timedelta(hours=2)  # o Mac pode ter dormido; depois disso, o aviso só incomoda
 
 
@@ -168,6 +169,13 @@ class RoutineModule(Module):
             return f"{habit.name}: {now}"
         return None
 
+    def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
+        """Um hábito criado depois do pedido não pode tomar o lugar do que está no cartão."""
+        if isinstance(args, CheckinArgs | CorrectArgs | RemindArgs):
+            habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
+            return {**sent, "habit": f"#{habit.id}"}
+        return sent
+
     # --- Consultar ---
 
     @action(
@@ -254,19 +262,19 @@ class RoutineModule(Module):
     # --- Modo do dia ---
 
     def agenda_changed(self, ctx: Context) -> None:
-        """Um compromisso pode mudar o modo de hoje."""
-        self._refresh_goals(ctx, [ctx.today])
+        """Um compromisso pode mudar o modo de hoje. Num pedido aprovado depois da meia-noite,
+        "hoje" é o dia do pedido, e o registro já está no dia seguinte."""
+        self._refresh_goals(ctx, [ctx.today + timedelta(days=i) for i in range(APPROVED_LATE)])
 
     def _refresh_goals(self, ctx: Context, days: Iterable[date]) -> None:
         """Mudou o modo: o que já foi registrado passa a valer contra a meta nova."""
-        repo = RoutineRepository(ctx.db)
-        for day in days:
-            if day > ctx.today:
-                continue
-            planner = Planner(repo, day, day)
-            for old in repo.checkins(day, day):
-                target, minimum = planner.goal(day, old.habit_id)
-                repo.put_checkin(Checkin(old.habit_id, day, old.amount, target, minimum), ctx.now)
+        repo, wanted = RoutineRepository(ctx.db), set(days)
+        planner = Planner(repo, min(wanted), max(wanted))
+        for old in repo.checkins(min(wanted), max(wanted)):
+            if old.date in wanted:
+                target, minimum = planner.goal(old.date, old.habit_id)
+                new = Checkin(old.habit_id, old.date, old.amount, target, minimum)
+                repo.put_checkin(new, ctx.now)
 
     @action(
         "modo",
