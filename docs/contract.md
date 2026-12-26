@@ -229,7 +229,8 @@ Só leitura do backup JSON do GymApp (formatos 1 a 3). O id do treino é o de l�
 ## Módulo `faturas`
 
 Lê o arquivo que o banco exporta. `content` é o arquivo em base64 (até 3 MB); nada dele fica guardado além
-das linhas. Uma fatura é única por cartão e vencimento.
+das linhas. Uma fatura é única por cartão e vencimento. Se mais da metade das linhas já está
+em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou vencimento.
 
 | Ação | Args | Devolve |
 |---|---|---|
