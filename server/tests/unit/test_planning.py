@@ -1,6 +1,6 @@
 """Planejamento: orçamentos, contas fixas e liberdade. FIXED_NOW é terça-feira, 17/11/2026."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import pytest
@@ -132,3 +132,48 @@ def test_freedom_refuses_nonsense(dispatch: Dispatch, args: dict[str, Any]) -> N
 def test_an_installment_is_not_a_fixed_bill(dispatch: Dispatch, name: str) -> None:
     response = dispatch("planejamento", "nova_conta", name=name, amount=100, day=25)
     assert not response.ok and "Compra parcelada não é conta fixa" in response.message
+
+
+def later(day: str) -> datetime:
+    return datetime.fromisoformat(f"{day}T15:00:00+00:00")
+
+
+def paid(dispatch: Dispatch, month: str) -> dict[str, int | None]:
+    data = ok(dispatch, "panorama", month=month).data
+    return {b.name: b.paid_cents for b in data.bills}
+
+
+def test_editing_a_bill_keeps_what_was_already_paid(dispatch: Dispatch) -> None:
+    ok(dispatch, "nova_conta", name="Netflix", amount=40, day=25, now=later("2026-10-01"))
+    money(dispatch, 40, "2026-10-25", description="NETFLIX.COM")
+    ok(dispatch, "editar_conta", id=1, name="Streaming", kind="expense", amount=60, day=25)
+    assert paid(dispatch, "2026-10") == {"Streaming": 4000}
+    money(dispatch, 60, "2026-11-16", description="Netflix.com")  # o nome antigo continua valendo
+    assert paid(dispatch, "2026-11") == {"Streaming": 6000}
+
+
+def test_a_payment_belongs_to_the_nearest_due_date(dispatch: Dispatch) -> None:
+    begin = later("2026-10-01")
+    ok(dispatch, "nova_conta", name="Salário", amount=5000, day=1, kind="income", now=begin)
+    ok(dispatch, "nova_conta", name="Aluguel", amount=1000, day=30, now=begin)
+    money(dispatch, 5000, "2026-10-01", kind="income", description="Salário")
+    money(dispatch, 5000, "2026-10-30", kind="income", description="Salário")
+    money(dispatch, 1000, "2026-11-02", description="Aluguel")
+    assert paid(dispatch, "2026-10") == {"Salário": 500000, "Aluguel": 100000}
+    assert paid(dispatch, "2026-11") == {"Salário": 500000, "Aluguel": None}
+    # Pago com muita folga continua sendo o do próprio mês.
+    money(dispatch, 1000, "2026-11-12", description="Aluguel")
+    assert paid(dispatch, "2026-11")["Aluguel"] == 100000
+
+
+def test_similar_bills_each_get_their_own(dispatch: Dispatch) -> None:
+    ok(dispatch, "nova_conta", name="Internet", amount=100, day=20)
+    ok(dispatch, "nova_conta", name="Internet celular", amount=100, day=25)
+    money(dispatch, 100, "2026-11-16", description="Internet celular")
+    assert paid(dispatch, "2026-11") == {"Internet": None, "Internet celular": 10000}
+
+
+def test_a_bill_created_late_sees_this_months_entry(dispatch: Dispatch) -> None:
+    money(dispatch, 100, "2026-11-10", description="Internet")
+    ok(dispatch, "nova_conta", name="Internet", amount=100, day=10)
+    assert "já está paga" in dispatch("planejamento", "pagar_conta", bill="Internet").message

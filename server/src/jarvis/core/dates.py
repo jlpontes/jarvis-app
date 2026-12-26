@@ -44,10 +44,15 @@ _MONTHS = [
 # A ordem importa: "depois de amanhã" antes de "amanhã", "dia 5 de março" antes de "dia 5".
 _PATTERN = re.compile(
     r"\b(?:(?P<relative>" + "|".join(_RELATIVE) + r")"
-    r"|(?P<weekday>" + "|".join(_WEEKDAYS) + r")(?:-feira)?"
+    # "Segunda via", "quinta categoria" e "Sexta-feira Santa" não são o próximo dia da semana.
+    r"|(?P<weekday>" + "|".join(_WEEKDAYS) + r")(?!-feira\s+(?:santa|de\s+cinzas)|\s+(?:santa"
+    r"|via|parcela|categoria|vez|etapa|fase|parte|edi[çc][ãa]o|temporada|chamada|dose|vers[ãa]o"
+    r"|tentativa|op[çc][ãa]o|m[ãa]o)\b)(?:-feira)?"
     r"|(?:dia\s+)?(?P<named>\d{1,2})º?\s+de\s+(?P<name>" + "|".join(_MONTHS) + r"|marco)"
     r"(?:\s+de\s+(?P<named_year>\d{4}))?"
-    r"|(?P<day>\d{1,2})/(?P<month>\d{1,2})(?:/(?P<year>\d{4}))?"
+    # "3/4 do livro" e "1/2 kg" são pedaços, e não dias.
+    r"|(?![1-4]/[2-5]\s+(?:d[aeo]s?|kg|quilos?|litros?|x[íi]caras?|copos?|colher(?:es)?)\b)"
+    r"(?:dia\s+)?(?P<day>\d{1,2})/(?P<month>\d{1,2})(?:/(?P<year>\d{4}|\d{2}))?"
     r"|dia (?P<monthday>\d{1,2})(?![\d/]))\b",
     re.IGNORECASE,
 )
@@ -94,7 +99,7 @@ def _resolve(match: re.Match[str], today: date) -> tuple[date | None, date | Non
     else:
         day, month, year = int(match["day"]), int(match["month"]), match["year"]
     if year:
-        exact = _valid(int(year), month, day)
+        exact = _valid(int(year) + (2000 if len(year) == 2 else 0), month, day)
         return exact, exact
     return _around([_valid(today.year + i, month, day) for i in (-1, 0, 1)], today)
 

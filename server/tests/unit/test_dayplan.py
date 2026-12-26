@@ -109,3 +109,10 @@ def test_late_at_night(dispatch: Dispatch) -> None:
 )
 def test_next_workout(names: str, expected: str | None) -> None:
     assert next_name(list(names)) == expected
+
+
+def test_timed_tasks_are_never_lost_or_repeated(dispatch: Dispatch) -> None:
+    ok(dispatch, "tarefas", "add", title="Cedo", due_date="2026-11-17", due_time="09:00")
+    ok(dispatch, "tarefas", "add", title="Amanhã", due_date="2026-11-18", due_time="10:00")
+    assert plan(dispatch) == [("12:00", "12:30", "Cedo", True)]
+    assert plan(dispatch, date="2026-11-18") == [("10:00", "10:30", "Amanhã", False)]

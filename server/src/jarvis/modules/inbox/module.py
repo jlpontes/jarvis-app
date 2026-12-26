@@ -126,6 +126,9 @@ class InboxModule(Module):
                 backup = json.loads(path.read_bytes())
             except ValueError:
                 backup = None
+            except OSError as exc:  # sem permissão, ou sumiu: os outros não esperam por ele
+                log.warning("Entrada: não consegui ler %s: %r", path.name, exc)
+                continue
             if isinstance(backup, dict):
                 command = Command(module="treino", action="importar", args={"backup": backup})
                 response = self._dispatch(command, ctx)

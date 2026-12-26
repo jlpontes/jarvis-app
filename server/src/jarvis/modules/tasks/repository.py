@@ -169,6 +169,12 @@ class TaskRepository:
 
     def remove(self, task_id: int) -> bool:
         with self._db.transaction():
+            # Quem nasceu desta passa a ter nascido da anterior: reabrir ainda a encontra.
+            self._db.execute(
+                "UPDATE tasks SET after_id = (SELECT after_id FROM tasks WHERE id = ?)"
+                " WHERE after_id = ?",
+                (task_id, task_id),
+            )
             cursor = self._db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
         return cursor.rowcount > 0
 

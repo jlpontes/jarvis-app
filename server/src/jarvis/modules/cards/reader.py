@@ -260,6 +260,9 @@ def _due_in(row: Row) -> date | None:
     return None
 
 
+_MONEY_BACK = re.compile(r"\b(pag(amento|to)|estorno|reembolso|devolucao|credito de)\b")
+
+
 def read_statement(name: str, data: bytes, today: date, due_date: date | None = None) -> CardFile:
     rows = _rows(data)
     card, due = _from_name(name)
@@ -292,7 +295,9 @@ def read_statement(name: str, data: bytes, today: date, due_date: date | None = 
         )
     if not result.lines:
         raise JarvisError("A tabela está aí, mas sem nenhuma compra.")
-    if sum(line.cents < 0 for line in result.lines) * 2 > len(result.lines):
+    # Pagamento e estorno já vêm com o sinal contrário: não dizem nada sobre as compras.
+    bought = [li for li in result.lines if not _MONEY_BACK.search(plain(li.raw_title))]
+    if sum(line.cents < 0 for line in bought) * 2 > len(bought):
         # Há bancos que mostram a compra como negativa.
         result.lines = [replace(li, cents=-li.cents) for li in result.lines]
     result.lines = _in_cycle(result.lines)

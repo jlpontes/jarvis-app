@@ -40,7 +40,7 @@ from jarvis.modules.cards.sorting import CHOOSABLE, SPENDING, sort_line
 from jarvis.modules.finance.models import Kind
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.finance.repository import TransactionRepository
-from jarvis.modules.planning.plan import bills_in, month_of, pays
+from jarvis.modules.planning.plan import ACROSS, bills_in, month_of, month_paid, pays, shift
 from jarvis.modules.planning.repository import PlanningRepository
 from jarvis.modules.tasks.models import Priority, TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
@@ -247,14 +247,23 @@ class CardsModule(Module):
         planning = PlanningRepository(ctx.db)
         aliases, attached = planning.aliases(), repo.attached() | taken
         rows = {row.id: row for row in planning.bills()}
-        for bill in bills_in(ctx, month_of(item.date)):
-            if (
-                bill.transaction_id is not None
-                and bill.transaction_id not in attached
-                and bill.kind is Kind.expense
-                and pays(rows[bill.id], item.name, item.amount_cents, aliases)
-            ):
-                return bill.transaction_id, bill.name
+        same = {
+            row.id: month_paid(row.day, item.date)
+            for row in rows.values()
+            if row.kind is Kind.expense
+            and pays(row, item.name, item.amount_cents, aliases) is not None
+        }
+        own = month_of(item.date)
+        for month in (own, shift(own, -1), shift(own, 1)) if same else ():
+            for bill in bills_in(ctx, month):
+                paid_by = bill.transaction_id
+                if bill.id not in same or paid_by is None or paid_by in attached:
+                    continue
+                payment = TransactionRepository(ctx.db).find(paid_by)
+                # Do mesmo mês da conta; ou paga com atraso, mas quase no dia desta compra.
+                near = payment and abs(payment.date - item.date) <= ACROSS
+                if same[bill.id] == month or near:
+                    return paid_by, bill.name
         return None
 
     @staticmethod
@@ -293,6 +302,7 @@ class CardsModule(Module):
         with ctx.db.transaction():
             learned = repo.learned()
             card = self._known_card(repo, args.card)
+            self._refuse_twice(repo, read, card, args.due_date)
             statement_id = repo.put_statement(card, args.due_date, ctx.now)
             stored = repo.items(statement_id)
             # Igual ao que já estava: fica como está, com as correções. Sumiu do arquivo: sai.
@@ -326,6 +336,20 @@ class CardsModule(Module):
         if stored:
             text = f"Fatura {card} atualizada: {_plural(new, 'linha nova', 'linhas novas')}."
         return Response.success(text, data)
+
+    @staticmethod
+    def _refuse_twice(repo: CardsRepository, read: CardFile, card: str, due_date: date) -> None:
+        """O mesmo arquivo com outro vencimento ou outro nome de cartão dobraria todos os gastos."""
+        lines = Counter((li.date, li.raw_title, li.cents) for li in read.lines)
+        for old in repo.statements():
+            if old.card == card and old.due_date == due_date:
+                continue
+            repeated = lines & Counter(_same(i) for i in repo.items(old.id))
+            if repeated.total() * 2 > lines.total():
+                raise JarvisError(
+                    f"Esta fatura já foi trazida: {old.card}, vence {old.due_date:%d/%m/%Y}."
+                    " Para trocar o cartão ou o vencimento, apague aquela e traga de novo."
+                )
 
     @staticmethod
     def _remind(ctx: Context, card: str, due_date: date) -> None:
@@ -362,6 +386,12 @@ class CardsModule(Module):
                     linked = money.find(item.transaction_id) if item.transaction_id else None
                     if linked is not None:
                         money.replace(linked.model_copy(update={"category": args.category}))
+                    elif moved and (match := self._already(ctx, item, set())):
+                        item.transaction_id, item.owned = match[0], False
+                        PlanningRepository(ctx.db).disown(match[0])
+                        manual = money.find(match[0])
+                        assert manual is not None
+                        money.replace(manual.model_copy(update={"category": args.category}))
                     elif moved:
                         item.transaction_id, item.owned = self._transaction(ctx, item), True
                 repo.classify(item)

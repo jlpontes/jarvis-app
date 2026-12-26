@@ -23,7 +23,7 @@ from jarvis.modules.investments.models import InvestmentKind
 from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.investments.repository import InvestmentRepository
 from jarvis.modules.planning.module import INSTALLMENT
-from jarvis.modules.planning.plan import LATE, bills_in, day_in, month_of, shift
+from jarvis.modules.planning.plan import LATE, bills_in, day_in, month_of, month_paid, shift
 from jarvis.modules.planning.repository import PlanningRepository
 from jarvis.modules.suggestions.offers import Offer
 from jarvis.modules.training.repository import TrainingRepository
@@ -61,6 +61,7 @@ def known_payment(ctx: Context) -> Iterator[Offer]:
             and t.kind is bill.kind
             and t.amount_cents == bill.amount_cents
             and abs(t.date - bill.due_date) <= NEAR_DUE
+            and month_paid(bill.due_date.day, t.date) == month
             and not is_installment(t.description)
             and (bill.id, t.id) not in refusals
         ]

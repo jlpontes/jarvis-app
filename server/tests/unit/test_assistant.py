@@ -409,7 +409,7 @@ def test_the_value_of_one_installment_was_said() -> None:
         ("dia 31", "dia 31 = 2026-12-31 (a passada foi 2026-10-31)"),  # novembro não tem 31
         ("dia 25", "dia 25 = 2026-12-25 (a passada foi 2026-11-25)"),
         ("31/02 e 45/99", ""),
-        ("gastei 32,50 em 1/2 kg de sextante", "1/2 = 2026-02-01"),
+        ("gastei 32,50 em 1/2 kg de sextante", ""),
         ("nada aqui", ""),
         ("quinta gastei 60", "quinta = 2026-12-24"),
         ("dia 25 paguei a luz", "dia 25 = 2026-12-25 (a passada foi 2026-11-25)"),

@@ -295,7 +295,8 @@ def test_reminder_to_pay_is_created_once(dispatch: Dispatch) -> None:
     bring(dispatch, remind=True)
     tasks = ok(dispatch, "tarefas", "listar").data
     assert [(t.title, t.due_date) for t in tasks] == [("Pagar a fatura Nubank", date(2026, 12, 6))]
-    bring(dispatch, due="2026-11-06", remind=True)  # já venceu: não cria tarefa atrasada
+    older = "date,title,amount\n2026-10-20,Padaria Sol,9.00\n"
+    bring(dispatch, older, due="2026-11-06", remind=True)  # já venceu: não cria tarefa atrasada
     assert len(ok(dispatch, "tarefas", "listar").data) == 1
 
 
@@ -423,3 +424,55 @@ def test_offers_the_subscription_and_the_next_statement(dispatch: Dispatch) -> N
     later = datetime(2026, 12, 30, 15, tzinfo=FIXED_NOW.tzinfo)
     links = [s.link for s in ok(dispatch, "sugestoes", "listar", now=later).data]
     assert links == ["/faturas"]
+
+
+# --- Contas que não podem dobrar ---
+
+
+def test_payments_and_refunds_do_not_flip_the_signs() -> None:
+    text = """date,title,amount
+2026-11-03,Pagamento recebido,-500.00
+2026-11-04,Estorno Amazon,-50.00
+2026-11-05,Padaria,30.00
+"""
+    read = read_statement("Nubank.csv", text.encode(), TODAY, date(2026, 12, 5))
+    assert [li.cents for li in read.lines] == [-500_00, -50_00, 30_00]
+
+
+def test_the_same_statement_does_not_enter_twice(dispatch: Dispatch) -> None:
+    bring(dispatch)
+    before = money(dispatch)
+    for more in ({"due": "2026-12-07"}, {"card": "Roxinho"}):
+        args = {"name": "a.csv", "content": b64(NUBANK), "card": "Nubank", "due_date": "2026-12-06"}
+        args.update({"due_date": more["due"]} if "due" in more else more)
+        refused = dispatch("faturas", "importar", **args)
+        assert not refused.ok and "já foi trazida: Nubank, vence 06/12/2026" in refused.message
+    assert money(dispatch) == before
+    bring(dispatch)  # a mesma de novo só atualiza
+    assert money(dispatch) == before
+
+
+def test_a_place_brought_back_finds_the_manual_entry(dispatch: Dispatch) -> None:
+    ok(dispatch, "financas", "add", description="Pão", amount=12.5, date="2026-11-13")
+    bring(dispatch)
+    ok(dispatch, "faturas", "classificar", merchant="padariasol", category=None)
+    ok(dispatch, "faturas", "classificar", merchant="padariasol", category="mercado")
+    found = [(name, category) for _, name, cents, category in money(dispatch) if cents == 12_50]
+    assert found == [("Pão", "mercado")]
+
+
+def test_pix_is_not_the_card(dispatch: Dispatch) -> None:
+    ok(dispatch, "financas", "add", description="Pão (pix)", amount=12.5, date="2026-11-13")
+    bring(dispatch)
+    assert len([m for m in money(dispatch) if m[2] == 12_50]) == 2
+
+
+def test_a_bill_paid_across_the_month_is_not_charged_again(dispatch: Dispatch) -> None:
+    then = datetime.fromisoformat("2026-11-01T15:00:00+00:00")
+    now = datetime.fromisoformat("2026-12-10T15:00:00+00:00")
+    ok(dispatch, "planejamento", "nova_conta", name="Academia", amount=100, day=30, now=then)
+    ok(dispatch, "planejamento", "pagar_conta", bill="Academia", month="2026-11", amount=110,
+       date="2026-12-03", now=now)  # fmt: skip
+    text = "date,title,amount\n2026-12-01,ACADEMIA FIT,100.00\n2026-12-02,Padaria,10.00\n"
+    bring(dispatch, text, due="2027-01-06", now=now)
+    assert [m[2] for m in money(dispatch, "2026-12")] == [110_00, 10_00]

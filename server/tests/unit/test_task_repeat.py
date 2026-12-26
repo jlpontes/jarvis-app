@@ -84,6 +84,51 @@ def test_next_day() -> None:
         ("comprar 3 pães", "comprar 3 pães", None, None, None),
         ("contar o que fiz ontem", "contar o que fiz ontem", None, None, None),
         ("amanhã", "amanhã", None, None, None),
+        # Cedo é cedo: 5h e 6h escritas assim, ou quando a frase fala da manhã.
+        ("acordar às 6h30 amanhã", "Acordar", "2026-11-18", "06:30", None),
+        ("pegar o voo às 5h50 na sexta", "Pegar o voo", "2026-11-20", "05:50", None),
+        ("tomar antibiótico às 6h todo dia", "Tomar antibiótico", None, "06:00", "todo dia"),
+        ("tomar remédio toda manhã às 8h", "Tomar remédio", None, "08:00", "todo dia"),
+        ("ler toda noite às 9", "Ler", None, "21:00", "todo dia"),
+        ("jogar bola amanhã às 5", "Jogar bola", "2026-11-18", "17:00", None),
+        # Palavras que parecem data ou hora e não são.
+        ("ler 3/4 do livro", "ler 3/4 do livro", None, None, None),
+        ("comprar 1/2 kg de carne", "comprar 1/2 kg de carne", None, None, None),
+        ("pagar 30/11 do cartão", "Pagar do cartão", "2026-11-30", None, None),
+        (
+            "pedir a segunda via do boleto amanhã",
+            "Pedir a segunda via do boleto",
+            "2026-11-18",
+            None,
+            None,
+        ),
+        ("lista de quinta categoria", "lista de quinta categoria", None, None, None),
+        ("viajar na sexta-feira santa", "viajar na sexta-feira santa", None, None, None),
+        ("comprar 2 h de estacionamento", "comprar 2 h de estacionamento", None, None, None),
+        ("ligar 15h de sexta", "Ligar", "2026-11-20", "15:00", None),
+        ("tomar remédio de 8 em 8 horas", "tomar remédio de 8 em 8 horas", None, None, None),
+        # Intervalos, listas e ano curto.
+        ("reunião das 9 às 11 na sexta", "Reunião", "2026-11-20", "09:00", None),
+        ("aula das 19h às 21h30 amanhã", "Aula", "2026-11-18", "19:00", None),
+        ("festa das 8 às 10 da noite no sábado", "Festa", "2026-11-21", "20:00", None),
+        (
+            "academia segunda, quarta e sexta às 7h",
+            "Academia",
+            None,
+            "07:00",
+            "toda segunda, quarta e sexta",
+        ),
+        ("entregar trabalho 30/11/26", "Entregar trabalho", "2026-11-30", None, None),
+        (
+            "comprar ingresso para o dia 31/12/26 às 23h",
+            "Comprar ingresso",
+            "2026-12-31",
+            "23:00",
+            None,
+        ),
+        # A meia-noite de um dia é o fim dele.
+        ("tomar remédio hoje à meia-noite", "Tomar remédio", "2026-11-18", "00:00", None),
+        ("brindar 31/12 à meia-noite", "Brindar", "2027-01-01", "00:00", None),
     ],
 )
 def test_phrases(text: str, title: str, day: str, time: str | None, repeat: str | None) -> None:
@@ -133,3 +178,20 @@ def test_edit_the_repeat(dispatch: Dispatch) -> None:
     ok(dispatch, "editar", id=1, repeat="todo dia")
     gone = ok(dispatch, "editar", id=1, due_date=None).data
     assert (gone.due_date, gone.repeat) == (None, None)
+
+
+def test_the_first_day_obeys_the_repeat(dispatch: Dispatch) -> None:
+    text = "reunião toda segunda a partir de 01/12"
+    ok(dispatch, "anotar", text=text)
+    ok(dispatch, "anotar", text="pagar todo dia 10 a partir de 20/12")
+    assert ok(dispatch, "entender", text=text).data.due_date == date(2026, 12, 7)
+    assert pending(dispatch) == [("Reunião", "2026-12-07"), ("Pagar", "2027-01-10")]
+
+
+def test_a_deleted_link_does_not_leave_two_open(dispatch: Dispatch) -> None:
+    ok(dispatch, "add", title="Lixo", repeat="toda terça")
+    ok(dispatch, "feito", id=1)
+    ok(dispatch, "feito", id=2, now=FIXED_NOW + timedelta(days=7))
+    ok(dispatch, "remover", id=2)
+    ok(dispatch, "reabrir", id=1)
+    assert pending(dispatch) == [("Lixo", "2026-11-17")]

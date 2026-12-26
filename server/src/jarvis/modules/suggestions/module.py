@@ -24,6 +24,7 @@ from jarvis.modules.suggestions.models import (
 )
 from jarvis.modules.suggestions.offers import Offer
 from jarvis.modules.suggestions.repository import SuggestionRepository
+from jarvis.modules.tasks.repository import TaskRepository
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +69,7 @@ class SuggestionsModule(Module):
 
     def _run(self, ctx: Context, commands: list[Command]) -> str:
         """Todos ou nenhum. Devolve a mensagem do último."""
+        commands = [c for c in commands if not self._gone(ctx, c)]
         message = ""
         with ctx.db.transaction():
             for command in commands:
@@ -76,6 +78,16 @@ class SuggestionsModule(Module):
                     raise JarvisError(response.message)
                 message = response.message
         return message
+
+    @staticmethod
+    def _gone(ctx: Context, command: Command) -> bool:
+        """A tarefa foi apagada depois de aceita: as outras ainda podem voltar."""
+        task_id = command.args.get("id")
+        return (
+            command.module == "tarefas"
+            and isinstance(task_id, int)
+            and TaskRepository(ctx.db).find(task_id) is None
+        )
 
     def _result(self, ctx: Context, message: str, undo: bool = False) -> Response[SuggestionResult]:
         return Response.success(message, SuggestionResult(left=self._shown(ctx), can_undo=undo))
