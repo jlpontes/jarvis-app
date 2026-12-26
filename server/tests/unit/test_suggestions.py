@@ -271,3 +271,14 @@ def test_close_the_day_at_once(dispatch: Dispatch) -> None:
     assert (plan.kept, plan.expected) == (2, 2)
     assert "não faz parte" in dispatch("revisao", "fechar_dia", habits=[99], text="x").message
     assert ok(dispatch, "revisao", "hoje").data.note == "Dia bom."  # tudo ou nada
+
+
+def test_undo_skips_what_was_deleted(dispatch: Dispatch) -> None:
+    for name in ("Um", "Dois", "Três"):
+        ok(dispatch, "tarefas", "add", title=name, due_date="2026-11-13")
+    key = next(s.key for s in ok(dispatch, "sugestoes", "listar").data if s.key.startswith("late"))
+    ok(dispatch, "sugestoes", "aceitar", key=key)
+    ok(dispatch, "tarefas", "remover", id=2)
+    ok(dispatch, "sugestoes", "desfazer", key=key)
+    days = {str(t.due_date) for t in ok(dispatch, "tarefas", "listar").data}
+    assert days == {"2026-11-13"}

@@ -98,7 +98,7 @@ def _fixed(ctx: Context, items: list[DayItem], tasks: list[Task], args: PlanArgs
     return slots
 
 
-def _wishes(ctx: Context, items: list[DayItem], tasks: list[Task]) -> list[_Wish]:
+def _wishes(ctx: Context, items: list[DayItem], loose: list[Task]) -> list[_Wish]:
     """O que falta e não tem hora, na ordem em que vale encaixar."""
     workout = next_workout(ctx)
     habits: list[tuple[bool, _Wish]] = []
@@ -113,8 +113,6 @@ def _wishes(ctx: Context, items: list[DayItem], tasks: list[Task]) -> list[_Wish
         habits.append(
             (item.north, _Wish(item.title, SlotKind.habit, item.habit_id, length, least, note))
         )
-    # Tarefa com hora que ficou para trás também procura um lugar novo.
-    loose = [t for t in tasks if not t.due_time or t.due_date != ctx.today]
     wishes = [
         (t.priority is Priority.high, _Wish(t.title, SlotKind.task, t.id, TASK_LENGTH, TASK_LENGTH))
         for t in loose
@@ -162,6 +160,7 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
     if day != ctx.today:  # o que é de hoje ainda pode ser feito hoje
         tasks = [t for t in tasks if t.due_date == day]
     slots = _fixed(ctx, items, tasks, args)
+    timed = {s.id for s in slots if s.kind is SlotKind.task}
 
     routine = [_minutes(i.start_time) for i in items if i.start_time]
     start, end = min([MORNING, *routine]), max([NIGHT, *routine])
@@ -169,10 +168,13 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
         now = ctx.local_now.hour * 60 + ctx.local_now.minute
         start = max(start, _round_up(now))
         slots = [s for s in slots if _minutes(s.end) > now]
+        timed &= {s.id for s in slots if s.kind is SlotKind.task}
+    # Tarefa com hora que ficou para trás também procura um lugar novo.
+    loose = [t for t in tasks if t.id not in timed]
     windows = _windows(slots, start, end)
     left: list[str] = []
     placed_tasks = 0
-    for wish in _wishes(ctx, items, tasks):
+    for wish in _wishes(ctx, items, loose):
         too_many = wish.kind is SlotKind.task and placed_tasks >= MOST_TASKS
         spot = None if too_many else _spot(windows, wish)
         if spot is None:

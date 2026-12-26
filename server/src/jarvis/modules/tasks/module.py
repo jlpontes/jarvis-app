@@ -117,6 +117,8 @@ class TasksModule(Module):
         repeat = parse_repeat(args.repeat, day or ctx.today) if args.repeat else None
         if day is None and (args.due_time or repeat):
             day = self._first_day(ctx, args.due_time, repeat)
+        elif day and repeat:
+            day = repeat.first(day)
         task = TaskRepository(ctx.db).add(
             args.title,
             day,
@@ -146,6 +148,8 @@ class TasksModule(Module):
         if found.due_date is None and (found.due_time or found.repeat):
             repeat = parse_repeat(found.repeat, ctx.today) if found.repeat else None
             found.due_date = self._first_day(ctx, found.due_time, repeat)
+        elif found.due_date and found.repeat:
+            found.due_date = parse_repeat(found.repeat, found.due_date).first(found.due_date)
         return Response.success(found.title, found)
 
     @action(

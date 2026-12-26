@@ -33,6 +33,7 @@ from jarvis.modules.planning.plan import (
     day_in,
     freedom,
     month_of,
+    month_paid,
     open_bills,
     overview,
     shift,
@@ -251,6 +252,8 @@ class PlanningModule(Module):
         with ctx.db.transaction():
             row = _find(ctx, str(args.id))
             self._refuse_repeated(repo, args.name, row.id)
+            if args.kind is row.kind:
+                self._settle(ctx, row, renamed=plain(args.name) != plain(row.name))
             repo.replace_bill(
                 BillRow(
                     row.id,
@@ -264,6 +267,21 @@ class PlanningModule(Module):
                 )
             )
         return self._done(ctx, f"Conta corrigida: {args.name}.")
+
+    @staticmethod
+    def _settle(ctx: Context, row: BillRow, *, renamed: bool) -> None:
+        """Grava os pagamentos reconhecidos pelo nome: com outro nome ou valor, deixariam de ser,
+        e meses já pagos voltariam a ficar em aberto."""
+        repo, money = PlanningRepository(ctx.db), TransactionRepository(ctx.db)
+        month, last = row.first_month, shift(month_of(ctx.today), 1)
+        while month <= last:
+            bill = next((b for b in bills_in(ctx, month) if b.id == row.id), None)
+            if bill and bill.transaction_id and not repo.payment(row.id, month):
+                repo.pay(row.id, month, bill.transaction_id, owned=False)
+                item = money.find(bill.transaction_id)
+                if renamed and item:
+                    repo.set_alias(place_key(item.description), row.id)
+            month = shift(month, 1)
 
     @action(
         "encerrar_conta",
@@ -293,7 +311,7 @@ class PlanningModule(Module):
         with ctx.db.transaction():
             row = _find(ctx, args.bill)
             month = args.month or self._month_to_pay(ctx, row)
-            bill = next((b for b in bills_in(ctx, month) if b.id == row.id), None)
+            bill = next((b for b in bills_in(ctx, month, also=row.id) if b.id == row.id), None)
             if bill is not None and bill.paid_cents is not None:
                 raise JarvisError(f"{row.name} de {month[5:]}/{month[:4]} já está paga.")
             item = TransactionRepository(ctx.db).add(
@@ -322,7 +340,7 @@ class PlanningModule(Module):
             item = TransactionRepository(ctx.db).find(args.transaction_id)
             if item is None or item.kind is not row.kind:
                 raise JarvisError("Esse lançamento não serve para esta conta.")
-            month = month_of(item.date)
+            month = month_paid(row.day, item.date)
             if repo.payment(row.id, month) or item.id in repo.linked():
                 raise JarvisError("Essa conta ou esse lançamento já está ligado a outro.")
             repo.refuse(row.id, item.id, refused=False)

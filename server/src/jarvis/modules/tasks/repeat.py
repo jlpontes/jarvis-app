@@ -20,12 +20,15 @@ _PATTERN = re.compile(
     r"todo\s+m[êe]s,?\s+(?:no\s+)?dia\s+(?P<inmonth>\d{1,2})(?![\d/:h])"
     r"|todo\s+dia\s+(?P<monthday>\d{1,2})(?![\d/:h])"
     r"|(?P<work>(?:todo\s+dia|todos\s+os\s+dias|dias)\s+[úu]te?is|todo\s+dia\s+[úu]til)"
-    r"|(?P<daily>todos?\s+(?:os\s+)?dias?|diariamente)"
+    r"|(?P<daily>todos?\s+(?:os\s+)?dias?|diariamente"
+    r"|toda\s+(?:manh[ãa]|tarde|noite)|todas\s+as\s+(?:manh[ãa]s|tardes|noites))"
     r"|(?P<week>toda\s+semana|semanalmente)"
     r"|(?P<month>todo\s+m[êe]s|mensalmente)"
     rf"|a\s+cada\s+(?P<count>{_COUNT})\s+(?P<unit>dias?|semanas?|m[êe]s(?:es)?)"
     rf"|(?:tod[ao]s?\s+(?:[ao]s\s+)?|(?:às|aos|nas|nos)\s+(?=\w+s\b))"
     rf"(?P<days>{_DAY}(?:\s*(?:,|\be\b)\s*(?:tod[ao]\s+|às\s+|aos\s+)?{_DAY})*)"
+    # "Academia segunda, quarta e sexta": mais de um dia também é toda semana.
+    rf"|(?P<listed>{_DAY}(?:\s*(?:,|\be\b)\s*{_DAY})+)"
     r")\b",
     re.IGNORECASE,
 )
@@ -111,7 +114,7 @@ def _read(match: re.Match[str], base: date) -> Repeat | None:
         if total == 1:
             return Repeat(weekdays=_EVERY_DAY)
         return Repeat(after=total) if 1 < total <= 999 else None
-    words = plain(match["days"])
+    words = plain(match["days"] or match["listed"])
     days = tuple(i for i, name in enumerate(WEEKDAYS) if plain(name) in words)
     return Repeat(weekdays=days)
 

@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from jarvis.core.module import Context
 from jarvis.core.text import plain
-from jarvis.modules.finance.models import Kind
+from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.places import is_installment, place_key, resembles
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.planning.models import Bill, Budget, Freedom, MonthFlow, Overview
@@ -19,6 +19,8 @@ SHOWN_MONTHS = 6
 SOON = timedelta(days=3)
 LATE = timedelta(days=15)
 NEAR = 0.1  # uma conta varia pouco de um mês para o outro
+# Salário do dia 1º que cai no dia 30, aluguel do dia 30 pago no dia 2: vale o vencimento ao lado.
+ACROSS = timedelta(days=5)
 
 
 def month_of(day: date) -> str:
@@ -36,39 +38,64 @@ def day_in(month: str, day: int) -> date:
     return date(year, number, min(day, monthrange(year, number)[1]))
 
 
-def pays(row: BillRow, name: str, cents: int, aliases: Mapping[str, int]) -> bool:
-    """Este lançamento paga esta conta? Nome igual; ou confirmado antes, sem mudar demais de
-    valor ("Pix" serve para muita coisa); ou parecido, com valor perto do esperado."""
+def month_paid(day: int, paid_on: date) -> str:
+    """O mês da conta que vence no dia `day` a que um pagamento feito em `paid_on` se refere."""
+    own = month_of(paid_on)
+    near = min((shift(own, i) for i in (-1, 0, 1)), key=lambda m: abs(day_in(m, day) - paid_on))
+    return near if abs(day_in(near, day) - paid_on) <= ACROSS else own
+
+
+def pays(row: BillRow, name: str, cents: int, aliases: Mapping[str, int]) -> int | None:
+    """Este lançamento paga esta conta? 0: nome igual. 1: confirmado antes, sem mudar demais de
+    valor ("Pix" serve para muita coisa). 2: nome parecido e valor perto do esperado."""
     if plain(name) == plain(row.name):
-        return True
+        return 0
     if aliases.get(place_key(name)) == row.id:
-        return row.amount_cents <= cents * 2 and cents <= row.amount_cents * 2
+        return 1 if row.amount_cents <= cents * 2 and cents <= row.amount_cents * 2 else None
     near = abs(cents - row.amount_cents) <= row.amount_cents * NEAR
-    return near and not is_installment(name) and resembles(row.name, name)
+    return 2 if near and not is_installment(name) and resembles(row.name, name) else None
 
 
-def bills_in(ctx: Context, month: str) -> list[Bill]:
-    """As contas do mês. Um lançamento solto que é claramente dela também conta como pagamento."""
+def _payers(ctx: Context, month: str) -> dict[int, list[Transaction]]:
+    """Os lançamentos soltos que pagariam cada conta neste mês. "Internet celular" é da conta com
+    esse nome, e não da conta "Internet"."""
+    repo, money = PlanningRepository(ctx.db), TransactionRepository(ctx.db)
+    linked, aliases, refusals = repo.linked(), repo.aliases(), repo.refusals()
+    rows = repo.bills()
+    found: dict[int, list[Transaction]] = {row.id: [] for row in rows}
+    for item in (t for i in (-1, 0, 1) for t in money.list_month(shift(month, i))):
+        if item.id in linked:
+            continue
+        fits = {
+            row.id: rank
+            for row in rows
+            if row.kind is item.kind and (row.id, item.id) not in refusals
+            for rank in [pays(row, item.description, item.amount_cents, aliases)]
+            if rank is not None
+        }
+        for row in rows:
+            best = row.id in fits and fits[row.id] == min(fits.values())
+            if best and month_paid(row.day, item.date) == month:
+                found[row.id].append(item)
+    return found
+
+
+def bills_in(ctx: Context, month: str, also: int | None = None) -> list[Bill]:
+    """As contas do mês. Um lançamento solto que é claramente dela também conta como pagamento.
+    `also`: uma conta para incluir mesmo que tenha sido cadastrada depois."""
     repo = PlanningRepository(ctx.db)
-    paid, linked = repo.paid(month), repo.linked()
-    aliases, refusals = repo.aliases(), repo.refusals()
-    loose = [t for t in TransactionRepository(ctx.db).list_month(month) if t.id not in linked]
+    paid, payers = repo.paid(month), _payers(ctx, month)
+    used: set[int] = set()
     result: list[Bill] = []
     for row in repo.bills():
-        if month < row.first_month and row.id not in paid:
+        if month < row.first_month and row.id not in paid and row.id != also:
             continue
         found = paid.get(row.id)
         if found is None:
-            mine = [
-                t
-                for t in loose
-                if t.kind is row.kind
-                and (row.id, t.id) not in refusals
-                and pays(row, t.description, t.amount_cents, aliases)
-            ]
+            mine = [t for t in payers[row.id] if t.id not in used]
             if mine:
                 best = min(mine, key=lambda t: abs(t.amount_cents - row.amount_cents))
-                loose.remove(best)  # um lançamento paga uma conta só
+                used.add(best.id)  # um lançamento paga uma conta só
                 found = best.id, best.amount_cents
         result.append(
             Bill(

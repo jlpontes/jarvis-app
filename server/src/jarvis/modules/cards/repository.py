@@ -1,11 +1,15 @@
 """Todo o SQL das faturas mora aqui."""
 
+import re
 import sqlite3
 from datetime import UTC, date, datetime, timedelta
 
 from jarvis.core.database import Database
+from jarvis.core.text import plain
 from jarvis.modules.cards.models import CardItem, ItemKind, StoredItem, StoredStatement
 from jarvis.modules.finance.models import Kind
+
+_NOT_CARD = re.compile(r"\b(pix|dinheiro|debito|boleto|transferencia)\b")
 
 # A categoria corrigida em Finanças vale mais que a da importação.
 _ITEMS = (
@@ -124,7 +128,8 @@ class CardsRepository:
         return {row["transaction_id"] for row in rows}
 
     def matching(self, item: CardItem, taken: set[int]) -> tuple[int, str] | None:
-        """Um lançamento que a pessoa já tinha feito: mesmo valor, até 2 dias de distância."""
+        """Um lançamento que a pessoa já tinha feito: mesmo valor, até 2 dias de distância. O que
+        ela disse que pagou de outro jeito ("Pão, pix") não veio do cartão."""
         kind = Kind.expense if item.amount_cents > 0 else Kind.income
         margin = timedelta(days=2)
         rows = self._db.query(
@@ -140,4 +145,11 @@ class CardsRepository:
                 item.date.isoformat(),
             ),
         )
-        return next(((r["id"], r["description"]) for r in rows if r["id"] not in taken), None)
+        return next(
+            (
+                (r["id"], r["description"])
+                for r in rows
+                if r["id"] not in taken and not _NOT_CARD.search(plain(r["description"]))
+            ),
+            None,
+        )

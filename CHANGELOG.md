@@ -2,6 +2,27 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.7 (2026-12-26)
+
+Contas certas. Só correções, achadas numa revisão do que as versões anteriores trouxeram.
+
+- **Dinheiro que podia entrar duas vezes:**
+  - a mesma fatura trazida com outro vencimento ou outro nome de cartão agora é recusada, com o motivo;
+  - uma conta paga perto da virada do mês é reconhecida: o salário do dia 1º que caiu no dia 30, o aluguel
+    do dia 30 pago no dia 2;
+  - uma conta cadastrada depois do vencimento enxerga o que você já lançou neste mês;
+  - um lugar que volta a ser gasto encontra o lançamento que você já tinha feito.
+- **Editar uma conta fixa** não reabre mais os meses já pagos, e o nome antigo continua reconhecido na fatura.
+- **Contas de nome parecido** ("Internet" e "Internet celular") não trocam mais de pagamento.
+- **Fatura curta com pagamento e estorno** não tem mais os sinais trocados. E um gasto que você anotou como
+  "pix" ou "dinheiro" não se confunde com uma compra no cartão.
+- **A caixa de tarefas entende mais e erra menos:** "acordar às 6h30", "toda manhã às 8h", "das 9 às 11",
+  "segunda, quarta e sexta às 7h", "30/11/26" e "hoje à meia-noite". E deixa em paz o que não é data nem
+  hora: "3/4 do livro", "segunda via do boleto", "de 8 em 8 horas".
+- **Plano do dia:** uma tarefa cuja hora passou volta a procurar lugar, e a de amanhã não aparece mais duas
+  vezes.
+- **Desfazer uma sugestão** funciona mesmo que você tenha apagado uma das tarefas.
+
 ## 1.0.6 (2026-12-26)
 
 Plano do dia.
