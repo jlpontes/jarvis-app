@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.8.0 (2026-12-25)
+
+- **Agenda:** compromissos com dia, hora e lugar, uma vez ou toda semana até uma data (as aulas do
+  semestre). Pela conversa: "tenho dentista terça às 14h30". O Jarvis avisa 15 minutos antes.
+- **Calendários assinados:** Google Agenda e iCloud, só para ler, com `make agenda`.
+- A agenda aparece em Hoje, no resumo da manhã e na Revisão da semana.
+- **Conversa:** o Jarvis não muda nem apaga um item de que você não falou, e uma hora que ninguém
+  disse sai sozinha.
+- O e-mail ficou de fora, de propósito: `docs/decisions/0006-agenda-sem-email.md`.
+
 ## 0.7.0 (2026-12-25)
 
 - **Diário de aprendizado:** ideias e passo a passo, com assuntos e busca que ignora acento. Pela
