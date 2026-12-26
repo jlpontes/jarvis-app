@@ -518,6 +518,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/aprendizado/anotar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guarda algo que a pessoa aprendeu ("aprendi que...") no diário de aprendizado */
+        post: operations["aprendizado_anotar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/aprendizado/salvar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria ou edita uma anotação */
+        post: operations["aprendizado_salvar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/aprendizado/buscar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Procura no que a pessoa anotou que aprendeu, incluindo os passo a passo dela */
+        post: operations["aprendizado_buscar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/aprendizado/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga uma anotação do diário de aprendizado */
+        post: operations["aprendizado_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/aprendizado/relembrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A anotação que volta hoje, se houver */
+        post: operations["aprendizado_relembrar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/aprendizado/relembrei": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra se a pessoa lembrou da anotação e marca a próxima volta */
+        post: operations["aprendizado_relembrei"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rotina/dia": {
         parameters: {
             query?: never;
@@ -782,7 +884,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Escreve no diário pessoal como foi o dia. Só quando a pessoa fala em diário */
+        /** Escreve no diário do dia como foi o dia. Só quando a pessoa fala em diário */
         post: operations["revisao_anotar"];
         delete?: never;
         options?: never;
@@ -1598,6 +1700,11 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** IdArgs */
+        IdArgs: {
+            /** Id */
+            id: number;
+        };
         /** ImportArgs */
         ImportArgs: {
             /** Backup do GymApp */
@@ -1634,6 +1741,15 @@ export interface components {
          * @enum {string}
          */
         Level: "none" | "started" | "kept" | "full";
+        /** Library */
+        Library: {
+            /** Notes */
+            notes: components["schemas"]["Note"][];
+            /** Tags */
+            tags: string[];
+            /** Total */
+            total: number;
+        };
         /** LinkArgs */
         LinkArgs: {
             /** Hábito */
@@ -1778,6 +1894,30 @@ export interface components {
             /** Observação */
             text: string | null;
         };
+        /** Note */
+        Note: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["NoteKind"];
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Tags */
+            tags: string[];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Next Recall */
+            next_recall: string | null;
+        };
+        /**
+         * NoteKind
+         * @enum {string}
+         */
+        NoteKind: "insight" | "guide";
         /** Notice */
         Notice: {
             /** Id */
@@ -1909,6 +2049,13 @@ export interface components {
          * @enum {string}
          */
         ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired";
+        /** RecallArgs */
+        RecallArgs: {
+            /** Id */
+            id: number;
+            /** Lembrou */
+            remembered: boolean;
+        };
         /** Response[AssistantState] */
         Response_AssistantState_: {
             /**
@@ -1964,6 +2111,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["DaySummary"] | null;
         };
+        /** Response[Library] */
+        Response_Library_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Library"] | null;
+        };
         /** Response[Me] */
         Response_Me_: {
             /**
@@ -1997,6 +2155,17 @@ export interface components {
             message: string;
             /** Data */
             data?: null;
+        };
+        /** Response[Note] */
+        Response_Note_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Note"] | null;
         };
         /** Response[NoticeSettings] */
         Response_NoticeSettings_: {
@@ -2165,6 +2334,18 @@ export interface components {
             /** Data */
             data?: components["schemas"]["ModuleInfo"][] | null;
         };
+        /** Response[list[Note]] */
+        Response_list_Note__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Note"][] | null;
+        };
         /** Response[list[Notice]] */
         Response_list_Notice__: {
             /**
@@ -2268,6 +2449,39 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** SaveArgs */
+        SaveArgs: {
+            /**
+             * Título
+             * @description A ideia em uma frase
+             */
+            title: string;
+            /**
+             * Detalhes
+             * @default
+             */
+            body: string;
+            /**
+             * Assuntos
+             * @description Ex.: sql, python
+             * @default []
+             */
+            tags: string[];
+            /** Id */
+            id?: number | null;
+            /** @default insight */
+            kind: components["schemas"]["NoteKind"];
+            /**
+             * Trazer de volta de tempos em tempos
+             * @default true
+             */
+            recall: boolean;
+            /**
+             * A pessoa conferiu que não há dado da empresa nem segredo
+             * @default false
+             */
+            checked: boolean;
+        };
         /** SaveDayArgs */
         SaveDayArgs: {
             /** Texto */
@@ -2343,6 +2557,17 @@ export interface components {
             learned?: string | null;
             /** Tema da próxima semana */
             focus?: string | null;
+        };
+        /** SearchArgs */
+        SearchArgs: {
+            /**
+             * Palavras
+             * @description Vazio = as mais novas
+             * @default
+             */
+            text: string;
+            /** Assunto */
+            tag?: string | null;
         };
         /**
          * SettingsArgs
@@ -2546,6 +2771,8 @@ export interface components {
             north_before: number;
             /** Notes */
             notes: components["schemas"]["DayNote"][];
+            /** Learnings */
+            learnings: components["schemas"]["Note"][];
             /** Next Days */
             next_days: components["schemas"]["DayDot"][];
             /** Learned */
@@ -2555,8 +2782,28 @@ export interface components {
             /** Done At */
             done_at: string | null;
         };
+        _Clock: string | null;
         /** WriteArgs */
-        WriteArgs: {
+        jarvis__modules__learning__models__WriteArgs: {
+            /**
+             * Título
+             * @description A ideia em uma frase
+             */
+            title: string;
+            /**
+             * Detalhes
+             * @default
+             */
+            body: string;
+            /**
+             * Assuntos
+             * @description Ex.: sql, python
+             * @default []
+             */
+            tags: string[];
+        };
+        /** WriteArgs */
+        jarvis__modules__review__models__WriteArgs: {
             /** Texto */
             text: string;
             /**
@@ -2565,7 +2812,6 @@ export interface components {
              */
             date?: string | null;
         };
-        _Clock: string | null;
     };
     responses: never;
     parameters: never;
@@ -3813,6 +4059,258 @@ export interface operations {
             };
         };
     };
+    aprendizado_anotar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__modules__learning__models__WriteArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Note_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    aprendizado_salvar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Note_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    aprendizado_buscar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Library_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    aprendizado_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Note_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    aprendizado_relembrar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Note__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    aprendizado_relembrei: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecallArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Note_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     rotina_dia: {
         parameters: {
             query?: never;
@@ -4452,7 +4950,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WriteArgs"];
+                "application/json": components["schemas"]["jarvis__modules__review__models__WriteArgs"];
             };
         };
         responses: {

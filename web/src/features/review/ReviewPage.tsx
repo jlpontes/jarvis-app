@@ -109,6 +109,15 @@ function Steps({ monday, review, today }: StepsProps) {
             ))}
           </ul>
         )}
+        {review.learnings.length > 0 && (
+          <ul aria-label="Aprendizados anotados" className="flex list-disc flex-col gap-1 pl-5 text-sm marker:text-primary">
+            {review.learnings.map((note) => (
+              <li key={note.id} className="break-words">
+                {note.title}
+              </li>
+            ))}
+          </ul>
+        )}
         <Textarea
           aria-label="O que eu aprendi nesta semana"
           value={learned}

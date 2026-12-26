@@ -10,6 +10,7 @@ import { CategoryBars } from '@/features/finance/CategoryBars'
 import { useMonthSummary } from '@/features/finance/useFinance'
 import { useOpenBills } from '@/features/finance/usePlanning'
 import { NoticesSheet } from '@/features/notices/NoticesSheet'
+import { RecallCard } from '@/features/learning/RecallCard'
 import { RitualCards } from '@/features/review/RitualCards'
 import { AmountSheet } from '@/features/routine/AmountSheet'
 import { HabitList } from '@/features/routine/HabitList'
@@ -48,6 +49,7 @@ export function TodayPage() {
       <Routine />
       {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
       <DueTasks />
+      <RecallCard />
       <North />
       <MonthMoney />
     </section>
