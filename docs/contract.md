@@ -171,6 +171,7 @@ período, o modo padrão.
 | `modo_feriado` | `{mode_id}` (`null` desliga) | `RoutineConfig` |
 | `norte` | `{text}` | `RoutineConfig` |
 | `salvar_habito`, `salvar_modo`, `salvar_regra` | sem `id` cria; com `id` troca tudo | `RoutineConfig` |
+| `meta` | `{habit, amount?, per_week?}` (só os enviados mudam; pede ok) | `RoutineConfig`; troca a meta de sempre, e deixa os modos em que ela é menor |
 | `lembrar` | `{habit, time?}` (vazio = parar) | `RoutineConfig`; avisa a essa hora, até 2 h depois, se o dia pede o hábito e ele não foi feito |
 | `arquivar_habito`, `remover_modo`, `remover_regra` | `{id}` | `RoutineConfig` |
 
@@ -286,7 +287,7 @@ aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`
 | `movimentar` | `{investment, amount, kind? = own, date?}` (`own`, `company`, `withdraw`) | registra o que entrou ou saiu |
 | `atualizar` | `{investment, balance` ou `earned, date?}` | o saldo real: a estimativa recomeça dele |
 | `editar` | `{id, name, kind, rate, taxed, note}` | |
-| `aporte_mensal` | `{investment, own, company? = 0, day}` | o mesmo que `aporte_automatico`, pelo nome; pede ok |
+| `aporte_mensal` | `{investment, own, company?, day}` | o mesmo que `aporte_automatico`, pelo nome; sem `company`, o da empresa fica como está; pede ok |
 | `aporte_automatico` | `{id, own, company? = 0, day}` | vale daqui para a frente; zero nos dois desliga |
 | `remover_movimento`, `remover` | `{id}` | |
 | `definir_cdi` | `{rate}` | para quando o Banco Central não responde |

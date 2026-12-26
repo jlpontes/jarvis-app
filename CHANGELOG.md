@@ -2,6 +2,22 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.26 (2026-12-26)
+
+Um pedido, um cartão.
+
+- **Metas por conversa:** "quero ler 20 páginas por dia" e "academia 4 vezes por semana" mudam a meta do hábito, com o seu ok.
+  Os modos em que a meta é menor de propósito, como o Caótico, ficam como estão.
+- **Pedir de novo não duplica:** se você muda de ideia ou repete um pedido, vale só o cartão mais novo.
+- **Com um cartão aberto, a resposta diz que falta o seu ok,** e não que já está pronto.
+- **"Não treinei, acordei tarde" não vira treino,** e "paguei a internet?" não marca a conta como paga. Quando a frase não
+  deixa claro se já aconteceu, vem um cartão.
+- **"Muda o dentista pra amanhã" muda a tarefa que existe,** em vez de criar outra e concluir a antiga.
+- **"1 hora e 30 minutos antes" e "2h antes"** são contados certo, e ninguém inventa a hora de um aviso.
+- **"Paguei 40 e 15 de gorjeta" são dois valores,** e não R$ 40,15.
+- **Procurar gastos ficou mais exato:** "uber" não soma a Uberlândia, e "gastos com uber" procura o Uber.
+- **Mudar o seu aporte não apaga o da empresa,** e um limite para "saude" vale para "saúde".
+
 ## 1.0.25 (2026-12-26)
 
 Cadastrar a vida conversando.
