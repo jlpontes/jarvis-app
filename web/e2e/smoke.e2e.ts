@@ -680,6 +680,30 @@ test('posso comprar? responde com a conta e não lança nada', async ({ page }) 
   await page.request.post('/api/planejamento/encerrar_conta', { data: { bill: 'Salário de teste' } })
 })
 
+test('o mês: compara com o normal e põe o limite com um toque', async ({ page }) => {
+  await login(page)
+  const post = (path: string, data: object) => page.request.post(`/api/${path}`, { data })
+  // Meses longe dos outros testes: o de abril passa bem do normal.
+  for (const [month, amount] of [['01', 200], ['02', 200], ['03', 200], ['04', 420]] as const) {
+    await post('financas/add', { description: 'Pet Feliz', amount, category: 'bichos', date: `2025-${month}-02` })
+    await post('financas/add', { description: 'Bolsa de estudo', amount: 1000, kind: 'income', category: 'bolsa', date: `2025-${month}-01` })
+  }
+  await open(page, 'Finanças')
+  await page.getByRole('link', { name: /^Fechamento do mês/ }).click()
+  await expect(page.getByRole('heading', { name: 'O mês' })).toBeVisible()
+
+  await page.goto('/mes?mes=2025-04')
+  await expect(page.getByRole('region', { name: 'Dinheiro' })).toContainText('R$ 580,00')
+  await expect(page.getByRole('region', { name: 'Por categoria' })).toContainText('R$ 220,00 acima do normal')
+  await page.getByRole('button', { name: 'Limite de R$ 200,00' }).click()
+  await expect(page.getByText('Bichos: até R$ 200,00 por mês.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Para o próximo mês' })).toBeHidden()
+  await post('planejamento/definir_orcamento', { category: 'bichos', limit: null })
+
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(page.getByText('Março de 2025')).toBeVisible()
+})
+
 test('faculdade: conta a falta e separa o estudo antes da prova', async ({ page }) => {
   await login(page)
   const post = (path: string, data: object) => page.request.post(`/api/${path}`, { data })
