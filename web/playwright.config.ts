@@ -30,6 +30,7 @@ export default defineConfig({
     url: `${baseURL}/api/health`,
     env: { E2E_PORT: String(port) },
     reuseExistingServer: false,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 3000 }, // deixa o serve.sh limpar a pasta temporária
     timeout: 120_000,
   },
 })

@@ -74,20 +74,25 @@ A API **nunca** responde 422: erros de validação também vêm como 400 + `Resp
   "priority": "high",
   "done": false,
   "created_at": "2026-11-17T15:00:00Z",
-  "done_at": null
+  "done_at": null,
+  "repeat": "toda sexta"
 }
 ```
 
 `priority` ∈ `low | medium | high`; `due_date`, `due_time` e `done_at` podem ser `null`. `due_time` é `HH:MM`
 no fuso `JARVIS_TZ`, só existe junto de `due_date` e é a hora do aviso.
+`repeat` é `null` ou um texto que o servidor lê e escreve igual: `toda segunda e quarta`, `todo dia`,
+`todo dia útil`, `todo dia 5`, `a cada 10 dias` (contados da conclusão). Também exige `due_date`.
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `add` | `{title, due_date?, due_time?, priority? = "medium"}` | `Task` |
+| `add` | `{title, due_date?, due_time?, priority? = "medium", repeat?}` | `Task`; com hora ou repetição e sem dia, o servidor escolhe o primeiro |
+| `entender` | `{text}` | `{title, due_date, due_time, repeat}`: o que a frase diz, sem gravar |
+| `anotar` | `{text}` | `Task`: entende a frase e grava |
 | `listar` | `{filter? = "pending"}`, `filter` ∈ `pending \| all \| today` | `Task[]` |
-| `feito` | `{id}` | `Task` (concluída) |
-| `reabrir` | `{id}` | `Task` (pendente) |
-| `editar` | `{id, title?, due_date?, due_time?, priority?}` | `Task` (atualizada) |
+| `feito` | `{id}` | `Task` (concluída); se ela se repete, a próxima já nasce |
+| `reabrir` | `{id}` | `Task` (pendente); a próxima, se ainda aberta, sai |
+| `editar` | `{id, title?, due_date?, due_time?, priority?, repeat?}` | `Task` (atualizada) |
 | `remover` | `{id}` | `Task` (como estava antes de apagar) |
 
 Regras:
@@ -267,6 +272,17 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 | `aceitar` | `{key}` | `{left, can_undo}`; executa os mesmos comandos das telas, todos ou nenhum |
 | `desfazer` | `{key}` | `{left, can_undo}`; a sugestão só volta depois de 7 dias |
 | `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
+
+## Módulo `entrada`
+
+Uma pasta do computador (`JARVIS_INBOX_DIR`; em produção, `~/Jarvis-entrada`). Só arquivos comuns, sem atalhos
+e parados há 5 segundos. Backups do GymApp (`.json`) são importados sozinhos, em segundo plano.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas (`.csv`, `.xlsx`) que esperam |
+| `abrir` | `{name}` | `{name, content}`, com `content` em base64 |
+| `guardar` | `{name}` | como `listar`; move o arquivo para `Lidos` |
 
 ## Módulo `planejamento`
 

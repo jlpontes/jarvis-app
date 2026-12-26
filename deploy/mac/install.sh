@@ -14,7 +14,7 @@ port="${JARVIS_PORT:-8700}"
 mac_bin="${JARVIS_MAC_BUILD:-$repo/../Jarvis/build/release/apps/mac/jarvis-mac}"
 
 umask 077
-mkdir -p "$home/bin" "$app" "$logs"
+mkdir -p "$home/bin" "$app" "$logs" "$HOME/Jarvis-entrada"
 
 echo "1/5 Compilando o app web"
 (cd "$repo/web" && npm run build >/dev/null)

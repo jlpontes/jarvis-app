@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.5 (2026-12-26)
+
+Entrada sem trabalho.
+
+- **A caixa de tarefas entende a frase:** "pagar o boleto sexta às 10h" vira título, dia e hora. O que ele
+  entendeu aparece embaixo antes de você adicionar, e um toque no X deixa o texto como está.
+- **Tarefas que voltam:** "levar o lixo toda segunda", "todo dia útil", "todo dia 5", "trocar a lente a cada
+  15 dias". Ao concluir, a próxima aparece sozinha. Atrasou? As que passaram não se acumulam.
+- **Pasta `Jarvis-entrada`**, na sua pasta de usuário: deixe ali a fatura do cartão, e Hoje oferece conferir.
+  O backup do GymApp entra sozinho. Depois de usado, o arquivo vai para a subpasta Lidos; nada é apagado.
+- **Pelo terminal ou pelos Atalhos do Mac:** `jarvis tarefas anotar "ligar pro banco amanhã às 9h"`.
+- **"Dia 5 de março"** agora é entendido como março, também na Conversa.
+
 ## 1.0.4 (2026-12-26)
 
 O dinheiro se reconhece.

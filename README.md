@@ -87,6 +87,7 @@ com esses valores).
 cd server
 uv run jarvis help
 uv run jarvis tarefas add Comprar pão --due-date 2026-11-20 --priority alta
+uv run jarvis tarefas anotar "ligar pro banco amanhã às 9h"   # entende dia, hora e repetição
 uv run jarvis tarefas listar            # pendentes; também: todas, hoje
 uv run jarvis tarefas feito '#1'        # ou só 1 (no zsh, '#' precisa de aspas)
 uv run jarvis tarefas editar 1 --due-date ""   # "" apaga o campo
@@ -180,6 +181,7 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_CALENDARS` | — | calendários assinados, `Nome=endereço iCal`; use `make agenda` |
 | `JARVIS_NOTICES` | ligado em produção | avisar sozinho na hora marcada |
 | `JARVIS_COOKIE_SECURE` | ligado em produção | `false` só para abrir em http://localhost |
+| `JARVIS_INBOX_DIR` | `~/Jarvis-entrada` em produção | pasta em que você deixa faturas e backups do GymApp |
 | `JARVIS_CDI` | ligado em produção | `false` = não buscar o CDI no Banco Central |
 | `JARVIS_CPP_DB_PATH` | `~/.jarvis/jarvis.db` | origem do `import-cpp-tasks` |
 
