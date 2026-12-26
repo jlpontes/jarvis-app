@@ -2,6 +2,20 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.25 (2026-12-26)
+
+Cadastrar a vida conversando.
+
+- **Mudou o valor?** "O Spotify subiu pra 23,90" e "mudei de emprego, agora ganho 6500" corrigem a conta ou o salário, com o
+  seu ok. Antes, o salário novo virava uma receita solta.
+- **Previdência e aportes:** "ponho 300 por mês e a empresa mais 300, todo dia 5".
+- **Aulas de uma vez:** "segunda e quarta cálculo das 19 às 20h40, até 10 de julho" entra direto, sem pedir confirmação.
+- **Do jeito que se fala:** "deu 212 e 40", "trinta e dois e cinquenta", "2 livros de 40 cada", "estudei das 14 às 16".
+- **Sem adivinhar:** conta sem vencimento faz ele perguntar o dia; "faltei hoje", num dia sem aula, não vira falta em outro; e
+  "semana que vem tô de férias" não muda mais o modo de hoje.
+- Um limite é sempre de uma categoria: para "iFood", ele oferece a alimentação.
+- O cartão de confirmação tem um título curto, escrito para você.
+
 ## 1.0.24 (2026-12-26)
 
 O Jarvis entende o que não aconteceu.

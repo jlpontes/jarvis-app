@@ -286,6 +286,7 @@ aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`
 | `movimentar` | `{investment, amount, kind? = own, date?}` (`own`, `company`, `withdraw`) | registra o que entrou ou saiu |
 | `atualizar` | `{investment, balance` ou `earned, date?}` | o saldo real: a estimativa recomeça dele |
 | `editar` | `{id, name, kind, rate, taxed, note}` | |
+| `aporte_mensal` | `{investment, own, company? = 0, day}` | o mesmo que `aporte_automatico`, pelo nome; pede ok |
 | `aporte_automatico` | `{id, own, company? = 0, day}` | vale daqui para a frente; zero nos dois desliga |
 | `remover_movimento`, `remover` | `{id}` | |
 | `definir_cdi` | `{rate}` | para quando o Banco Central não responde |
@@ -412,6 +413,7 @@ Valores entram em reais e saem em centavos, como em `financas`.
 | `panorama` | `{month?}` | `{month, expense_cents, before_cents, open_expense_cents, open_income_cents, budgets, bills, months, freedom}` |
 | `em_aberto` | `{}` | `Bill[]`: gastos que vencem em até 3 dias ou venceram há até 15 |
 | `nova_conta` | `{name, amount, day, kind? = "expense", category?, on_card? = false}` | como `panorama`; sem `category`, escolhe pelo nome; se o dia já passou, vale a partir do mês seguinte |
+| `mudar_conta` | `{bill, amount?, day?}` (nome ou número; só os enviados mudam) | como `panorama`; pede ok |
 | `editar_conta` | `{id, name, amount, day, kind?, category?, on_card?}` | como `panorama` |
 | `encerrar_conta` | `{bill}` (nome ou número) | como `panorama` |
 | `pagar_conta` | `{bill, amount?, date? = hoje, month?}` | como `panorama`; cria o lançamento |
