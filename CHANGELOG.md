@@ -2,6 +2,24 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.15 (2026-12-26)
+
+Uma segunda revisão, e vinte acertos.
+
+- **Entende mais jeitos de dizer:** "10h30min", "14hs", "3 de fev", "dia 15-03", "dia primeiro", "daqui a duas
+  semanas", "de segunda a sexta". "Parcela 3/12" não é mais uma data.
+- **Aprovar depois guarda o dia certo:** um gasto dito às 23h50 e aprovado de manhã fica no dia em que você falou. E a
+  conta mudada é sempre a que estava no cartão.
+- **Contas fixas:** pagar o aluguel de janeiro em 30 de dezembro vale para janeiro. Uma conta que você encerrou não
+  volta como sugestão. Um salário que já entrou com outro nome não é oferecido de novo.
+- **Faturas:** o estorno acompanha a loja quando você diz que ela não é gasto seu, e as parcelas dela saem da
+  previsão. Trazer de novo uma fatura paga não recria o lembrete. "Outros" escolhido por você também é aprendido.
+- **Investimentos:** um mês muito bom não vira mais uma projeção enorme, e mudar o dia do aporte não repete nem pula
+  um mês.
+- **Rotina:** uma aula marcada depois do registro ajusta a meta do dia na hora. Um hábito cuja hora passou ganha outro
+  lugar no plano.
+- **Desfazer** não passa por cima do que você mudou depois.
+
 ## 1.0.14 (2026-12-26)
 
 O Jarvis lembra de você.
