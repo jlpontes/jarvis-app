@@ -387,6 +387,11 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.proposed("rotina.lembrar", "22:30") and not w.tasks),
     (["me lembra de regar as plantas todo dia às 7h"],
      lambda w: w.task("plantas", "2026-12-26", at="07:00") and not w.proposals),
+    # 1.0.18: terceira revisão.
+    (["o aniversário do meu pai é 7 de julho de 1964"],
+     lambda w: w.birthdays == ["Aniversário do meu pai 07-07"] or (
+         len(w.birthdays) == 1 and "pai" in w.birthdays[0] and "07-07" in w.birthdays[0])),
+    (["guarda que a senha do wifi está no caderno azul"], lambda w: not w.tasks and not w.events),
 ]  # fmt: skip
 
 

@@ -158,7 +158,9 @@ class LearningModule(Module):
     def relembrei(self, ctx: Context, args: RecallArgs) -> Response[Note]:
         repo = LearningRepository(ctx.db)
         with ctx.db.transaction():
-            self._get(ctx, args.id)
+            note = self._get(ctx, args.id)
+            if note.next_recall is None or note.next_recall > ctx.today:
+                return Response.success("Essa já foi respondida.", note)  # dois toques
             step = repo.step(args.id) + 1 if args.remembered else 0
             back = self._back_on(ctx.today, step)
             repo.set_step(args.id, step, back)

@@ -79,8 +79,9 @@ class WeekArgs(_Args):
 
 
 class CloseDayArgs(_Args):
-    """`text` ausente não mexe na nota do dia."""
+    """`text` ausente não mexe na nota do dia. `date`: a tela pode ter virado a meia-noite."""
 
+    date: Day = None
     text: Annotated[OptionalText, Field(title="Como foi o dia")] = None
     habits: Annotated[list[int], Field(title="Hábitos feitos", max_length=40)] = Field(
         default_factory=list[int]

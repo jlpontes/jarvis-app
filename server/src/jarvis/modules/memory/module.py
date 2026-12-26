@@ -18,15 +18,38 @@ from jarvis.modules.memory.repository import MemoryRepository
 MAX_WORDS = 8
 FOUND = 50
 IN_VIEW = 1500  # letras que vão em cada conversa; o resto, a IA procura
-_SECRET = re.compile(
-    r"\b(senhas?|pin|cvv|token|código de segurança)\b[^.;]*?(\bé(?! com\b)|:|=)\s*\S"
-    r"|\b(?:\d[ -]?){15,16}\b",  # um cartão; telefone e CPF são mais curtos
-    re.IGNORECASE,
-)
+_CARD = re.compile(r"\b(?:\d[ .-]?){15,16}\b")  # telefone e CPF são mais curtos
+_SECRET = re.compile(r"\b(senhas?|pin|cvv|token|codigo de seguranca)\b")
+_SENTENCE = re.compile(r"(?<!\bsr)(?<!\bsra)(?<!\bdr)(?<!\bdra)[.;!?]\s+")
+# "A senha está no caderno" diz onde ela mora, e isso pode.
+_PLACE = re.compile(r"\b(esta|estao|fica|ficam|guard\w+|anot\w+|mud\w+|tro(c|qu)\w+)\b")
+_TELLS = re.compile(r"(\be\b(?! com\b)|:|=)\s*\S")
+_CODE = re.compile(r"(?=\S*\d)[^\s,;]{4,}")
+_YEAR = re.compile(r"(19|20)\d\d\W*")
+
+
+def _has_secret(text: str) -> bool:
+    """O valor de uma senha, e não só a conversa sobre ela. Na dúvida com número, recusa."""
+    if _CARD.search(text):
+        return True
+    # O "é" vira "e" sem acento: marca antes, para não confundir com "senha e usuário".
+    said = plain(re.sub(r"\be\b", "&", text, flags=re.IGNORECASE))
+    for sentence in _SENTENCE.split(said):
+        if (word := _SECRET.search(sentence)) is None:
+            continue
+        after = sentence[word.end() :].split(", ")[0]
+        place = _PLACE.search(after)
+        codes = [
+            c for c in _CODE.findall(after) if not (_PLACE.search(sentence) and _YEAR.fullmatch(c))
+        ]
+        tells = _TELLS.search(after)
+        if codes or (tells and not (place and place.start() < tells.start())):
+            return True
+    return False
 
 
 def _refuse_secret(text: str) -> None:
-    if _SECRET.search(text):
+    if _has_secret(text):
         raise JarvisError(
             "Senha e número de cartão ficam melhor num gerenciador de senhas: aqui eles iriam"
             " também para as cópias de segurança. Guarde só onde a senha está."

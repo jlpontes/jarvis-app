@@ -59,7 +59,7 @@ class FocusModule(Module):
             text = f"{done} min de foco em {focus.title}."
             if not FocusRepository(ctx.db).end(focus.id, end, done, alone):
                 return focus, text  # duas telas ao mesmo tempo: os minutos entram uma vez só
-            if focus.habit_id is not None and done:
+            if focus.habit_id is not None and done and self._timed(ctx, focus.habit_id):
                 day = focus.started_at.astimezone(ctx.tz).date()
                 args: dict[str, JsonValue] = {
                     "habit": f"#{focus.habit_id}",
@@ -67,9 +67,14 @@ class FocusModule(Module):
                     "date": day.isoformat(),
                 }
                 said = self._dispatch(Command(module="rotina", action="registrar", args=args), ctx)
-                # O hábito pode ter sido arquivado no meio: o foco termina do mesmo jeito.
                 text = f"Anotei {done} min. {said.message}" if said.ok else text
         return focus.model_copy(update={"done": done}), text
+
+    @staticmethod
+    def _timed(ctx: Context, habit_id: int) -> bool:
+        """O hábito pode ter sido arquivado, ou mudado de medida, no meio do foco."""
+        habits = RoutineRepository(ctx.db).habits()
+        return any(h.id == habit_id and h.unit is Unit.minutes for h in habits)
 
     def _current(self, ctx: Context) -> Focus | None:
         """O foco em andamento. Um que já passou da hora termina aqui, com o tempo combinado."""
@@ -83,7 +88,8 @@ class FocusModule(Module):
         """Para o módulo de avisos: os que acabaram no tempo combinado."""
         self._current(ctx)
         for focus in FocusRepository(ctx.db).ended_alone(ctx.now - TELL_FOR):
-            where = "Já anotei na rotina. " if focus.habit_id is not None else ""
+            noted = focus.habit_id is not None and self._timed(ctx, focus.habit_id)
+            where = "Já anotei na rotina. " if noted else ""
             text = f"{focus.minutes} min de {focus.title}. {where}Hora de uma pausa."
             yield f"focus:{focus.id}", "O foco acabou", text
 
@@ -164,8 +170,9 @@ class FocusModule(Module):
     )
     def terminar(self, ctx: Context, args: NoArgs) -> Response[Focus]:
         focus = self._current(ctx)
-        if focus is None and (just := FocusRepository(ctx.db).ended_alone(ctx.now - JUST_NOW)):
-            return Response.success(f"Já tinha acabado: {just[-1].done} min anotados.", just[-1])
+        if focus is None and (just := self._ended_now(ctx)):
+            noted = " anotados" if just.habit_id is not None else ""
+            return Response.success(f"Já tinha acabado: {just.done} min{noted}.", just)
         focus = focus or self._running(ctx)
         done = min(int((ctx.now - focus.started_at).total_seconds() // 60), focus.minutes)
         focus, text = self.close(ctx, focus, done, alone=False)
@@ -179,9 +186,25 @@ class FocusModule(Module):
         needs_ok=False,
     )
     def descartar(self, ctx: Context, args: NoArgs) -> Response[Focus]:
-        focus = self._running(ctx)
+        focus = FocusRepository(ctx.db).running()
+        if focus is None:
+            focus = self._ended_now(ctx)
+            if focus and focus.done:
+                raise JarvisError(
+                    f"Esse foco já tinha acabado, com {focus.done} min anotados. Se não valeu,"
+                    " corrija o hábito na Rotina."
+                    if focus.habit_id is not None
+                    else "Esse foco já tinha acabado."
+                )
+            raise JarvisError("Não há um foco em andamento.")
         FocusRepository(ctx.db).discard(focus.id)
         return Response.success(f"Foco em {focus.title} cancelado. Nada foi anotado.", focus)
+
+    @staticmethod
+    def _ended_now(ctx: Context) -> Focus | None:
+        """O que acabou sozinho há instantes: o toque chegou logo depois do relógio."""
+        ended = FocusRepository(ctx.db).ended_alone(ctx.now - JUST_NOW)
+        return ended[-1] if ended else None
 
     def _running(self, ctx: Context) -> Focus:
         focus = self._current(ctx)

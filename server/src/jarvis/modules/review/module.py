@@ -106,10 +106,11 @@ class ReviewModule(Module):
         for_ai=False,
     )
     def fechar_dia(self, ctx: Context, args: CloseDayArgs) -> Response[Rituals]:
+        day = self._past(ctx, args.date)
         with ctx.db.transaction():
-            names = complete_habits(ctx, args.habits, ctx.today)
+            names = complete_habits(ctx, args.habits, day)
             if "text" in args.model_fields_set:
-                ReviewRepository(ctx.db).set_note(ctx.today, args.text, ctx.now)
+                ReviewRepository(ctx.db).set_note(day, args.text, ctx.now)
         done = f" Registrado: {', '.join(names)}." if names else ""
         data = self.hoje(ctx, NoArgs()).data
         assert data is not None

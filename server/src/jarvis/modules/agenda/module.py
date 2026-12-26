@@ -2,7 +2,7 @@
 
 import logging
 from calendar import monthrange
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -167,26 +167,27 @@ def attendance_line(data: Attendance) -> str:
     return f"{data.title}: {text} em {data.classes} dias de aula, limite {data.limit}; {rest}"
 
 
-def _nearest(row: EventRow, today: date) -> Event:
-    """A próxima vez que acontece ou, se já acabou, a última."""
+def _nearest(row: EventRow, today: date, skips: Collection[tuple[int, date]] = ()) -> Event:
+    """A próxima vez que acontece ou, se já acabou, a última. `skips`: os dias em que não tem."""
     if row.yearly:
         start = max(today, row.date)
         return _occurrences(row, start, _in_year(start, start.year + 1))[0]
     if not row.weekly:
         return _occurrences(row, row.date, row.date)[0]
     start = max(today, row.date)
-    coming = _occurrences(row, start, start + WEEK)
-    if coming:
-        return coming[0]
-    last = row.until or row.date
-    past = _occurrences(row, last - WEEK, last)
-    return past[-1] if past else _occurrences(replace(row, until=None), row.date, row.date)[0]
+    coming = _occurrences(row, start, start + AHEAD)
+    past = _occurrences(row, row.date, min(row.until or start, start))
+    for event in [*coming, *reversed(past)]:
+        if (row.id, event.date) not in skips:
+            return event
+    return _occurrences(replace(row, until=None), row.date, row.date)[0]
 
 
 def search_events(ctx: Context, words: Sequence[str], limit: int) -> list[Event]:
     """Um resultado por compromisso: os que vêm primeiro, depois os que já foram."""
     repo = AgendaRepository(ctx.db)
-    found = [_nearest(row, ctx.today) for row in repo.search_own(words)]
+    skips = repo.skips(date.min, date.max)
+    found = [_nearest(row, ctx.today, skips) for row in repo.search_own(words)]
     seen: set[str] = set()
     external = repo.external(ctx.today - PAST, ctx.today + AHEAD)
     # A repetição de um calendário assinado chega aberta, um evento por dia: fica o mais próximo.

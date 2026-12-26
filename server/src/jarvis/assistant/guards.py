@@ -181,6 +181,8 @@ def mistake_in(args: BaseModel, now: datetime) -> str | None:
         )
     if isinstance(args, AddTransactionArgs) and _says_nothing(args.description):
         return "não dá para saber do que é esse dinheiro. Pergunte à pessoa, sem registrar nada"
+    if isinstance(args, CreateArgs) and args.yearly:
+        return None  # um aniversário pode vir com o ano em que a pessoa nasceu
     day, clocks = _moment_of(args)
     if day and clocks and f"{day.isoformat()} {clocks[0]}" < f"{now:%Y-%m-%d %H:%M}":
         return f"{clocks[0]} de {day:%d/%m} já passou. Pergunte à pessoa para quando é"
