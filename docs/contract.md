@@ -212,7 +212,7 @@ Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da sem
 |---|---|---|
 | `hoje` | `{}` | `{note, focus, review_week, usual}`: `usual` são os hábitos que já vêm marcados ao fechar o dia; `review_week` só existe no domingo e na segunda, até a revisão ser salva |
 | `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
-| `fechar_dia` | `{text?, habits? = []}` | como `hoje`; registra a meta dos hábitos (ids) e a nota, tudo ou nada |
+| `fechar_dia` | `{date?, text?, habits? = []}` | como `hoje`; no dia dado (vazio = hoje), registra a meta dos hábitos (ids) e a nota, tudo ou nada |
 | `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
 | `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
 | `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |

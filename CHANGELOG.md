@@ -2,6 +2,23 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.18 (2026-12-26)
+
+Uma terceira revisão, e mais vinte acertos.
+
+- **Fechar o dia depois da meia-noite** vale para o dia que você estava fechando, e o que você já escreveu não some
+  quando o dia vira ou quando um foco começa.
+- **Senhas:** o Jarvis recusa guardar mais jeitos de escrever uma senha ou um cartão, e aceita melhor quando você só diz
+  onde ela está.
+- **Foco:** o plano do dia espera o foco acabar e desconta os minutos dele; "Descartar" depois do fim explica o que
+  aconteceu; a rotina se atualiza se o foco terminou em outro aparelho.
+- **Plano do dia:** nada depois da hora de dormir, e um hábito cuja hora passou ganha um lugar novo.
+- **Agenda:** "quando é a próxima aula?" pula a semana cancelada, e um aniversário pode vir com o ano de nascimento.
+- **Sugestões:** lembra do presente "do meu pai" e "do meu irmão"; "à prova d'água" e "prova de ciclismo" não viram
+  estudo; a mesma prova na agenda e nas tarefas conta uma vez.
+- **Revisão da semana:** olhar outra semana no meio não apaga o rascunho.
+- **Pedidos aprovados depois:** mexem no hábito que estava no cartão, mesmo que outro parecido tenha sido criado.
+
 ## 1.0.17 (2026-12-26)
 
 A rotina lembra e se encaixa.
