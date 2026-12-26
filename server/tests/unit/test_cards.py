@@ -475,3 +475,35 @@ def test_a_bill_paid_across_the_month_is_not_charged_again(dispatch: Dispatch) -
     text = "date,title,amount\n2026-12-01,ACADEMIA FIT,100.00\n2026-12-02,Padaria,10.00\n"
     bring(dispatch, text, due="2027-01-06", now=now)
     assert [m[2] for m in money(dispatch, "2026-12")] == [110_00, 10_00]
+
+
+def test_a_subscription_that_went_up(dispatch: Dispatch) -> None:
+    def month(number: int, stream: str, gym: str, market: str) -> CardsOverview:
+        day = f"2026-{number:02}-10"
+        text = (
+            f"date,title,amount\n{day},Netflix.com,{stream}\n{day},Clube Azul,{gym}\n"
+            f"{day},Mercado Sol,{market}\n{day},Spotify,20.00\n"
+        )
+        return bring(dispatch, text, f"2026-{number + 1:02}-06")
+
+    month(8, "44.90", "80.00", "100.00")
+    second = month(9, "44.90", "80.00", "150.00")
+    assert not any("car" in i.title for i in second.insights if i.group == "attention")
+    third = month(10, "59.90", "90.00", "190.00")
+    (risen,) = [i for i in third.insights if "mais cara" in i.title]
+    # O mercado muda todo mês: não é um preço que subiu.
+    assert risen.title == "2 cobranças ficaram R$ 25,00 mais caras por mês"
+    assert "Netflix.com de R$ 44,90 para R$ 59,90, Clube Azul" in risen.detail
+    assert risen.detail.endswith("Em um ano, R$ 300,00 a mais.")
+
+
+def test_the_same_charge_twice_on_a_day(dispatch: Dispatch) -> None:
+    text = (
+        "date,title,amount\n2026-11-10,Loja Azul,50.00\n2026-11-10,Loja Azul,50.00\n"
+        "2026-11-10,Cafe Sol,6.00\n2026-11-10,Cafe Sol,6.00\n"
+        "2026-11-11,Loja Verde,70.00\n2026-11-11,Loja Verde,70.00\n"
+        "2026-11-12,Estorno de Loja Verde,-70.00\n"
+    )
+    found = [i for i in bring(dispatch, text).insights if "repetida" in i.title]
+    assert [i.title for i in found] == ["Cobrança repetida? R$ 50,00"]
+    assert found[0].detail.startswith("2 de R$ 50,00 em Loja Azul, 10/11.")
