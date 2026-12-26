@@ -95,7 +95,7 @@ function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        {/* Celular: cabeçalho fino com a marca e o "Sair" */}
+        {/* Celular: cabeçalho fino com a marca. "Sair" fica nos Avisos, longe do polegar */}
         <header className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-1 md:hidden">
           <div className="flex items-center gap-2">
             <Logo className="size-7" />
@@ -104,9 +104,6 @@ function AppShell() {
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="icon" className="size-11" aria-label="Procurar" onClick={() => setSearching(true)}>
               <Search className="size-5" aria-hidden />
-            </Button>
-            <Button variant="ghost" size="icon" className="size-11" aria-label="Sair" onClick={() => logout.mutate()}>
-              <LogOut className="size-[18px]" aria-hidden />
             </Button>
           </div>
         </header>

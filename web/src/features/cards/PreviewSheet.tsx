@@ -64,7 +64,7 @@ function PreviewForm({ file, data, onSaved }: { file: File; data: CardPreview; o
         <p className="text-xs text-muted-foreground">Gasto nesta fatura</p>
         <p className="text-xl font-semibold tracking-tight tabular-nums">{formatCents(data.spent_cents)}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {spending.length} linhas entram em Finanças. O que você já tinha lançado não se repete.
+          {spending.length === 1 ? '1 linha entra' : `${spending.length} linhas entram`} em Finanças. O que você já tinha lançado não se repete.
         </p>
       </div>
       {data.repeated.length > 0 && (

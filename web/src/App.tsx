@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, useEffect, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { RequireAuth } from '@/components/AppShell'
@@ -44,7 +44,11 @@ function usePreloadPages() {
   }, [])
 }
 
-const queryClient = new QueryClient({
+const queryClient: QueryClient = new QueryClient({
+  // Qualquer mudança pode resolver uma sugestão: ela não fica na tela depois de perder o sentido.
+  mutationCache: new MutationCache({
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['sugestoes'] }),
+  }),
   defaultOptions: {
     queries: {
       // Erro de regra ou de login não melhora tentando de novo; só falha de rede.

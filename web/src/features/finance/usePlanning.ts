@@ -19,6 +19,7 @@ export function useOpenBills() {
 
 type PlanningPath =
   | '/api/planejamento/pagar_conta'
+  | '/api/planejamento/ligar_pagamento'
   | '/api/planejamento/desfazer_pagamento'
   | '/api/planejamento/nova_conta'
   | '/api/planejamento/editar_conta'

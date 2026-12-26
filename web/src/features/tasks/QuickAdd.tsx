@@ -6,7 +6,13 @@ import { formatDue, todayISO } from '@/lib/dates'
 import { useFocusShortcut } from '@/lib/useFocusShortcut'
 import { understandOptions, useAddTask } from './useTasks'
 
-type Props = { inputRef: RefObject<HTMLInputElement | null> }
+type Props = {
+  inputRef: RefObject<HTMLInputElement | null>
+  /** O dia de uma frase sem dia. */
+  day?: string
+  /** `/` foca esta caixa. */
+  shortcut?: boolean
+}
 
 /** O texto, um instante depois de a pessoa parar de digitar. */
 function useSettled(text: string): string {
@@ -19,7 +25,7 @@ function useSettled(text: string): string {
 }
 
 /** Caixa de captura: "pagar o boleto sexta às 10h". `/` foca, Enter envia, Esc limpa. */
-export function QuickAdd({ inputRef }: Props) {
+export function QuickAdd({ inputRef, day, shortcut = true }: Props) {
   const [text, setText] = useState('')
   const [literal, setLiteral] = useState(false) // a pessoa dispensou a data entendida
   const queryClient = useQueryClient()
@@ -29,7 +35,9 @@ export function QuickAdd({ inputRef }: Props) {
   const understood = useQuery({ ...understandOptions(settled), enabled: settled !== '' && !literal })
   const found = clean !== '' && settled === clean && !literal ? understood.data : undefined
 
-  useFocusShortcut(inputRef)
+  const asWritten = `Deixar ${day ? 'para hoje' : 'sem data'}, do jeito que escrevi`
+
+  useFocusShortcut(inputRef, shortcut)
 
   const reset = () => {
     setText('')
@@ -42,7 +50,12 @@ export function QuickAdd({ inputRef }: Props) {
     reset()
     // Enter antes de a ficha aparecer também vale. Se não der para entender, vai como está.
     const parts = literal ? null : await queryClient.fetchQuery(understandOptions(clean)).catch(() => null)
-    add.mutate({ ...(parts ?? { title: clean }), priority: 'medium' })
+    const task = parts ?? { title: clean }
+    add.mutate(
+      { ...task, due_date: parts?.due_date ?? day, priority: 'medium' },
+      // Se falhar e a pessoa não digitou outra coisa, o texto volta para a caixa.
+      { onError: () => setText((current) => current || clean) },
+    )
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -82,16 +95,21 @@ export function QuickAdd({ inputRef }: Props) {
         <output className="flex min-h-11 items-center gap-2 pl-1 text-sm">
           <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden />
           <span className="min-w-0 truncate">
-            {found.title} · <span className="text-primary">{formatDue(found.due_date, todayISO(), found.due_time)}</span>
-            {found.repeat && <span className="text-primary">, {found.repeat}</span>}
+            {/* O dia primeiro: em tela estreita, o que se corta é o título. */}
+            <span className="text-primary">
+              {formatDue(found.due_date, todayISO(), found.due_time)}
+              {found.repeat && `, ${found.repeat}`}
+            </span>
+            {' · '}
+            {found.title}
           </span>
           <Button
             type="button"
             variant="ghost"
             size="icon"
             className="size-11 shrink-0 text-muted-foreground"
-            aria-label="Deixar sem data, do jeito que escrevi"
-            title="Deixar sem data, do jeito que escrevi"
+            aria-label={asWritten}
+            title={asWritten}
             onClick={() => {
               setLiteral(true)
               inputRef.current?.focus()

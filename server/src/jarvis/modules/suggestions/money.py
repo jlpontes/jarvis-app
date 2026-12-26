@@ -23,12 +23,11 @@ from jarvis.modules.investments.models import InvestmentKind
 from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.investments.repository import InvestmentRepository
 from jarvis.modules.planning.module import INSTALLMENT
-from jarvis.modules.planning.plan import LATE, bills_in, day_in, month_of, month_paid, shift
+from jarvis.modules.planning.plan import LATE, bills_in, day_in, month_of, shift
 from jarvis.modules.planning.repository import PlanningRepository
 from jarvis.modules.suggestions.offers import Offer
 from jarvis.modules.training.repository import TrainingRepository
 
-NEAR_DUE = timedelta(days=10)
 IN_A_ROW = 3  # meses seguidos até parecer conta fixa
 VARIES = 0.15
 SPREAD = 7  # dias entre o mais cedo e o mais tarde do mês
@@ -45,28 +44,9 @@ def _planning(action: str, **args: str | int | bool) -> Command:
 
 def known_payment(ctx: Context) -> Iterator[Offer]:
     """Um lançamento com o valor exato de uma conta aberta, mas com outro nome."""
-    planning = PlanningRepository(ctx.db)
     month = month_of(ctx.today)
-    bills = bills_in(ctx, month)
-    used = planning.linked() | {b.transaction_id for b in bills if b.transaction_id}
-    refusals = planning.refusals()
-    items = TransactionRepository(ctx.db).list_month(month)
-    for bill in bills:
-        if bill.paid_cents is not None:
-            continue
-        same = [
-            t
-            for t in items
-            if t.id not in used
-            and t.kind is bill.kind
-            and t.amount_cents == bill.amount_cents
-            and abs(t.date - bill.due_date) <= NEAR_DUE
-            and month_paid(bill.due_date.day, t.date) == month
-            and not is_installment(t.description)
-            and (bill.id, t.id) not in refusals
-        ]
-        if len(same) == 1:  # com dois candidatos seria chute
-            found = same[0]
+    for bill in bills_in(ctx, month):
+        if found := bill.lookalike:
             yield Offer(
                 key=f"pay:{bill.id}:{found.id}",
                 title=f"“{found.description}”, {format_brl(found.amount_cents)}, é {bill.name}?",
@@ -188,7 +168,7 @@ def check_investments(ctx: Context) -> Iterator[Offer]:
     ]
     if old:
         yield Offer(
-            key=f"check:{month_of(ctx.today)}",
+            key="check",
             title="Vale conferir seus investimentos",
             detail=f"Sem novidade há mais de um mês: {', '.join(old)}.",
             accept="Conferir",
@@ -229,13 +209,14 @@ def reserve_from_investments(ctx: Context) -> Iterator[Offer]:
         return _planning("atualizar_liberdade", reserve=f"{cents / 100:.2f}")
 
     yield Offer(
-        key=f"reserve:{month_of(ctx.today)}",
+        key="reserve",
         title=f"Sua reserva está com o valor de {reserve[0]:%d/%m}",
         detail=f"Era {format_brl(reserve[1])}. Seus investimentos, sem a previdência, somam hoje"
         f" {format_brl(total)}. Usar esse valor?",
         accept="Usar",
         commands=[put(total)],
         undo=[put(reserve[1])],
+        renews=30,
     )
 
 

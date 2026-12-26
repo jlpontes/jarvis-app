@@ -112,14 +112,29 @@ def test_late_tasks_come_to_today_and_back(dispatch: Dispatch) -> None:
         ok(dispatch, "tarefas", "add", title=f"t{day}", due_date=f"2026-11-{day}")
     assert titles(dispatch) == []
     ok(dispatch, "tarefas", "add", title="t12", due_date="2026-11-12", due_time="10:00")
-    key = "late:2026-11-17"
+    key = "late"
     ok(dispatch, "sugestoes", "aceitar", key=key)
     tasks = ok(dispatch, "tarefas", "listar").data
     assert {t.due_date.day for t in tasks} == {17}
     ok(dispatch, "sugestoes", "desfazer", key=key)
     tasks = ok(dispatch, "tarefas", "listar").data
     assert {t.due_date.day for t in tasks} == {10, 11, 12}
-    assert "Não há o que desfazer" in dispatch("sugestoes", "desfazer", key=key).message
+    assert titles(dispatch) == []  # desfeita: "agora não"
+
+
+def test_a_no_is_remembered_and_can_be_taken_back(dispatch: Dispatch) -> None:
+    for day in (10, 11, 12):
+        ok(dispatch, "tarefas", "add", title=f"t{day}", due_date=f"2026-11-{day}")
+    title = "3 tarefas de dias anteriores"
+    assert ok(dispatch, "sugestoes", "dispensar", key="late", forever=True).data.can_undo
+    assert titles(dispatch, FIXED_NOW + timedelta(days=1)) == []  # amanhã também não
+    assert ok(dispatch, "sugestoes", "desfazer", key="late").message == "Voltou."
+    assert titles(dispatch) == [title]
+    assert "Não há o que desfazer" in dispatch("sugestoes", "desfazer", key="late").message
+    # Aceita hoje; se outras se acumularem, pode oferecer de novo.
+    ok(dispatch, "sugestoes", "aceitar", key="late")
+    assert titles(dispatch) == []
+    assert titles(dispatch, FIXED_NOW + timedelta(days=1)) == [title]
 
 
 def test_later_comes_back_and_never_does_not(dispatch: Dispatch) -> None:

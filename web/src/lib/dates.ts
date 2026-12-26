@@ -124,6 +124,11 @@ const MONTHS = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ]
 
+/** `nov`, de uma data ou mês. */
+export function shortMonth(iso: string): string {
+  return MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3)
+}
+
 /** Meses como `YYYY-MM`. */
 export function addMonths(month: string, count: number): string {
   const [year, m] = month.split('-').map(Number)

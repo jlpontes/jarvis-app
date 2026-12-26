@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { DayItem, Task } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
@@ -23,6 +23,8 @@ import { NorthCard } from '@/features/routine/NorthCard'
 import { NowCard } from '@/features/routine/NowCard'
 import { useDay, useWeek } from '@/features/routine/useRoutine'
 import { Suggestions } from '@/features/suggestions/Suggestions'
+import { QuickAdd } from '@/features/tasks/QuickAdd'
+import { TaskEditor } from '@/features/tasks/TaskEditor'
 import { TaskRow } from '@/features/tasks/TaskRow'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
 import { formatMonth, groupTasks, todayISO } from '@/lib/dates'
@@ -75,7 +77,7 @@ function SectionLink({ to, children }: { to: string; children: string }) {
   return (
     <Link
       to={to}
-      className="mb-2 inline-flex h-8 items-center gap-1 rounded-md text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
+      className="mb-0.5 -mt-1.5 inline-flex h-11 items-center gap-1 rounded-md text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
     >
       {children}
       <ChevronRight className="size-4" aria-hidden />
@@ -124,7 +126,8 @@ function TodayAgenda() {
 function DueTasks() {
   const tasks = useTasks()
   const toggle = useToggleTask()
-  const navigate = useNavigate()
+  const [editing, setEditing] = useState<number | null>(null)
+  const box = useRef<HTMLInputElement>(null)
   const today = todayISO()
   const due = useMemo<Task[]>(() => {
     const groups = groupTasks(tasks.data ?? [], today)
@@ -140,10 +143,14 @@ function DueTasks() {
       {due.length > 0 && (
         <ul className="divide-y rounded-[var(--radius)] border bg-card">
           {due.map((task) => (
-            <TaskRow key={task.id} task={task} today={today} onToggle={toggle} onOpen={() => void navigate(`/tarefas?abrir=${task.id}`)} />
+            <TaskRow key={task.id} task={task} today={today} onToggle={toggle} onOpen={() => setEditing(task.id)} />
           ))}
         </ul>
       )}
+      <div className="mt-3">
+        <QuickAdd inputRef={box} day={today} shortcut={false} />
+      </div>
+      <TaskEditor id={editing} onClose={() => setEditing(null)} />
     </div>
   )
 }

@@ -35,6 +35,7 @@ class Offer:
     undo: list[Command] = field(default_factory=list[Command])
     link: str | None = None  # em vez de fazer algo, abre a tela certa
     again: int = 1  # aberta a tela e não resolvido, em quantos dias volta
+    renews: int | None = None  # aceita, em quantos dias a mesma situação pode voltar
 
 
 type Source = Callable[[Context], Iterator[Offer]]
@@ -146,12 +147,13 @@ def late_tasks(ctx: Context) -> Iterator[Offer]:
         return Command(module="tarefas", action="editar", args=dict(args))
 
     yield Offer(
-        key=f"late:{ctx.today}",
-        title=f"{len(late)} tarefas ficaram para trás",
+        key="late",
+        title=f"{len(late)} tarefas de dias anteriores",
         detail=f"{names}. Trazer para hoje?",
         accept="Trazer",
         commands=[move(t.id, ctx.today) for t in late],
         undo=[move(t.id, t.due_date) for t in late if t.due_date],
+        renews=1,
     )
 
 

@@ -271,7 +271,7 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 |---|---|---|
 | `listar` | `{}` | até 3 `{key, title, detail, accept, link}`; `accept` é o texto do botão; com `link`, o botão só abre essa tela |
 | `aceitar` | `{key}` | `{left, can_undo}`; executa os mesmos comandos das telas, todos ou nenhum |
-| `desfazer` | `{key}` | `{left, can_undo}`; a sugestão só volta depois de 7 dias |
+| `desfazer` | `{key}` | `{left, can_undo}`; desfaz uma aceita (ela volta depois de 7 dias) ou traz de volta uma dispensada |
 | `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
 
 ## Módulo `plano`
@@ -298,7 +298,8 @@ e parados há 5 segundos. Backups do GymApp (`.json`) são importados sozinhos, 
 ## Módulo `planejamento`
 
 `Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents, on_card,
-transaction_id}`; `paid_cents` `null` = em aberto. Também conta como pagamento um lançamento do mês com o
+transaction_id, lookalike}`; `paid_cents` `null` = em aberto. `lookalike` é `{id, description, amount_cents}`: um
+lançamento do mesmo valor com outro nome, até 10 dias do vencimento, que vale confirmar com `ligar_pagamento`. Também conta como pagamento um lançamento do mês com o
 mesmo nome, com um nome já confirmado por `ligar_pagamento` (entre metade e o dobro do valor) ou com um nome
 parecido e valor até 10% diferente. Cada lançamento paga uma conta só.
 Valores entram em reais e saem em centavos, como em `financas`.

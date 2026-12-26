@@ -13,7 +13,7 @@ class SuggestionRepository:
     def silenced(self, today: date) -> set[str]:
         """As que já foram respondidas e ainda não podem voltar."""
         rows = self._db.query(
-            "SELECT key FROM suggestion_answers WHERE answer <> 'later' OR until > ?",
+            "SELECT key FROM suggestion_answers WHERE until IS NULL OR until > ?",
             (today.isoformat(),),
         )
         return {row["key"] for row in rows}
@@ -33,8 +33,12 @@ class SuggestionRepository:
             (key, answer, until.isoformat() if until else None, undo, to_db_timestamp(now)),
         )
 
-    def undo_of(self, key: str) -> str | None:
+    def answered(self, key: str) -> tuple[str, str | None] | None:
+        """(resposta, comandos que desfazem)."""
         row = self._db.query_one(
-            "SELECT undo FROM suggestion_answers WHERE key = ? AND answer = 'accepted'", (key,)
+            "SELECT answer, undo FROM suggestion_answers WHERE key = ?", (key,)
         )
-        return row["undo"] if row is not None else None
+        return (row["answer"], row["undo"]) if row is not None else None
+
+    def forget(self, key: str) -> None:
+        self._db.execute("DELETE FROM suggestion_answers WHERE key = ?", (key,))

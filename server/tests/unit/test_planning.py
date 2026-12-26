@@ -177,3 +177,13 @@ def test_a_bill_created_late_sees_this_months_entry(dispatch: Dispatch) -> None:
     money(dispatch, 100, "2026-11-10", description="Internet")
     ok(dispatch, "nova_conta", name="Internet", amount=100, day=10)
     assert "já está paga" in dispatch("planejamento", "pagar_conta", bill="Internet").message
+
+
+def test_an_entry_that_looks_like_the_bill_is_pointed_out(dispatch: Dispatch) -> None:
+    ok(dispatch, "nova_conta", name="Academia", amount=110, day=18)
+    entry = money(dispatch, 110, "2026-11-16", description="Smartfit Paulista")
+    bill = ok(dispatch, "em_aberto").data[0]
+    assert bill.lookalike.id == entry and bill.lookalike.description == "Smartfit Paulista"
+    ok(dispatch, "ligar_pagamento", bill="Academia", transaction_id=entry)
+    bill = ok(dispatch, "panorama").data.bills[0]
+    assert bill.paid_cents == 11000 and bill.lookalike is None

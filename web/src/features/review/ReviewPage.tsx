@@ -198,7 +198,7 @@ function NextDay({ date, modeId, today, events }: NextDayProps) {
           </span>
         ))}
       </span>
-      <div className="w-40 shrink-0">
+      <div className="w-44 shrink-0">
         <Select
           aria-label={`Modo de ${label}`}
           value={modeId}

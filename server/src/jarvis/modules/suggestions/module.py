@@ -128,19 +128,23 @@ class SuggestionsModule(Module):
             if len(offer.commands) > 1:
                 message = "Feito."
             undo = _COMMANDS.dump_json(offer.undo).decode() if offer.undo else None
-            repo.answer(offer.key, "accepted", ctx.now, undo=undo)
+            until = ctx.today + timedelta(days=offer.renews) if offer.renews else None
+            repo.answer(offer.key, "accepted", ctx.now, undo=undo, until=until)
         return self._result(ctx, message, bool(offer.undo))
 
     @action(
         "desfazer",
-        "Desfaz uma sugestão aceita",
+        "Desfaz uma sugestão aceita, ou traz de volta uma dispensada",
         args=KeyArgs,
         result=SuggestionResult,
         for_ai=False,
     )
     def desfazer(self, ctx: Context, args: KeyArgs) -> Response[SuggestionResult]:
         repo = SuggestionRepository(ctx.db)
-        saved = repo.undo_of(args.key)
+        answer, saved = repo.answered(args.key) or ("", None)
+        if answer in ("dismissed", "later"):
+            repo.forget(args.key)
+            return self._result(ctx, "Voltou.")
         if saved is None:
             raise JarvisError("Não há o que desfazer.")
         with ctx.db.transaction():
@@ -159,6 +163,6 @@ class SuggestionsModule(Module):
         repo = SuggestionRepository(ctx.db)
         if args.forever:
             repo.answer(args.key, "dismissed", ctx.now)
-            return self._result(ctx, "Não sugiro mais isso.")
+            return self._result(ctx, "Não sugiro mais isso.", undo=True)
         repo.answer(args.key, "later", ctx.now, until=ctx.today + LATER)
-        return self._result(ctx, "Fica para outro dia.")
+        return self._result(ctx, "Fica para outro dia.", undo=True)

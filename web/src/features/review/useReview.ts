@@ -29,7 +29,7 @@ export function useReviewHistory() {
 type Closing = { text?: string; done: DayItem[]; before: string | null }
 
 /** Fecha o dia: hábitos e nota juntos, com "Desfazer" para os dois. */
-export function useCloseDay(onSaved: () => void) {
+export function useCloseDay(onSaved: () => void, onUndone: () => void) {
   const queryClient = useQueryClient()
   const toast = useToast()
   const onError = (error: Error) => toast({ message: error.message, tone: 'error' })
@@ -41,7 +41,10 @@ export function useCloseDay(onSaved: () => void) {
       }
       if (text !== undefined) await call('/api/revisao/salvar_dia', { text: before ?? '' })
     },
-    onSuccess: () => toast({ message: 'Desfeito.' }),
+    onSuccess: () => {
+      toast({ message: 'Desfeito.' })
+      onUndone()
+    },
     onError,
     onSettled: refresh,
   })
