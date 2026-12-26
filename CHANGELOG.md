@@ -2,6 +2,20 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.2 (2026-12-26)
+
+- **Investimentos** (Finanças → Investimentos): diga quanto tem e a quantos % do CDI rende. O Jarvis
+  busca o CDI oficial no Banco Central e estima quanto você tem hoje, dia útil por dia útil.
+- **O número de verdade manda:** informe o saldo do banco ou quanto rendeu, e o que você colocou ou
+  retirou. A conta recomeça dali e mostra quantos % do CDI ele rendeu na prática.
+- **Previdência com aporte automático:** a sua parte e a da empresa entram sozinhas, todo mês, e aparecem
+  separadas.
+- **Projeção** para 1, 5 e 10 anos, se a taxa e os aportes continuarem iguais.
+- **Imposto de renda** estimado para quem resgatasse hoje (o IOF dos primeiros 30 dias não entra).
+- **Conversa:** "coloquei 200 no CDB", "o CDB está com 1.050", "quanto tenho na previdência?". Investir não
+  conta como gasto.
+- O único dado que sai do computador é um intervalo de datas: `docs/decisions/0008-cdi-do-banco-central.md`.
+
 ## 1.0.1 (2026-12-26)
 
 - **Faturas do cartão:** traga o CSV ou o Excel (.xlsx) que o banco exporta, pela tela Faturas ou pelo

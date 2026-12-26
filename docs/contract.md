@@ -233,6 +233,26 @@ das linhas. Uma fatura é única por cartão e vencimento.
 Tipos de linha (`kind`): `purchase`, `refund` e `fee` contam como gasto; `loan` (dinheiro adiantado),
 `aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora.
 
+## Módulo `investimentos`
+
+Taxas entram em por cento (`110`, `"12,5%"`) e saem em centésimos de por cento (`11000`, `1250`). `kind`:
+`cdi` (% do CDI), `fixed` (% por ano), `pension` (previdência), `other` (sem taxa combinada). `investment`
+aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`.
+
+| Ação | Args | O que faz |
+|---|---|---|
+| `resumo` | `{}` | `{investments, total_cents, pension_cents, own_cents, company_cents, withdrawn_cents, earned_cents, cdi, cdi_date, projections, ...}` |
+| `novo` | `{name, kind? = cdi, rate?, balance, invested?, taxed? = true, note?}` | `rate` é obrigatória em `cdi` e `fixed` |
+| `movimentar` | `{investment, amount, kind? = own, date?}` (`own`, `company`, `withdraw`) | registra o que entrou ou saiu |
+| `atualizar` | `{investment, balance` ou `earned, date?}` | o saldo real: a estimativa recomeça dele |
+| `editar` | `{id, name, kind, rate, taxed, note}` | |
+| `aporte_automatico` | `{id, own, company? = 0, day}` | vale daqui para a frente; zero nos dois desliga |
+| `remover_movimento`, `remover` | `{id}` | |
+| `definir_cdi` | `{rate}` | para quando o Banco Central não responde |
+
+`estimated` diz se parte do valor é estimativa; `real_rate` é quanto do CDI rendeu entre os saldos
+informados; `net_cents` desconta o imposto de renda, sem IOF. Investir não cria lançamento em `financas`.
+
 ## Módulo `planejamento`
 
 `Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents}`; `paid_cents`

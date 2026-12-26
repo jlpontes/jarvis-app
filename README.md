@@ -2,7 +2,7 @@
 
 Um assistente pessoal que mora no seu computador. Ele junta rotina, tarefas, agenda, dinheiro, treino e
 o que você aprende, e conversa com você por texto ou voz. A IA roda no próprio Mac: nada do que você
-escreve ou fala sai dele.
+escreve ou fala sai dele. A única consulta automática à internet é a taxa do CDI, no Banco Central.
 
 | Momento | O que o Jarvis faz |
 |---|---|
@@ -11,6 +11,7 @@ escreve ou fala sai dele.
 | **Quando o dia muda** | modos (normal, aula, viagem, caótico, fim de semana) trocam a meta sem quebrar o hábito |
 | **À noite** | uma linha sobre o dia |
 | **Quando a fatura fecha** | lê o CSV ou o Excel do banco: para onde foi, o que dá para cortar e as parcelas dos próximos meses |
+| **Quando o dinheiro rende** | estima os investimentos pelo CDI do dia e acerta a conta quando você informa o saldo real |
 | **No domingo** | revisão da semana: o que você manteve, aprendeu e quer para a próxima |
 | **A qualquer hora** | `⌘K` abre, procura e pede; `⌘J` ouve você |
 
@@ -178,6 +179,7 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_CALENDARS` | — | calendários assinados, `Nome=endereço iCal`; use `make agenda` |
 | `JARVIS_NOTICES` | ligado em produção | avisar sozinho na hora marcada |
 | `JARVIS_COOKIE_SECURE` | ligado em produção | `false` só para abrir em http://localhost |
+| `JARVIS_CDI` | ligado em produção | `false` = não buscar o CDI no Banco Central |
 | `JARVIS_CPP_DB_PATH` | `~/.jarvis/jarvis.db` | origem do `import-cpp-tasks` |
 
 No Jarvis instalado, a configuração fica em `~/.jarvis-app/production.env`. No Docker, em
