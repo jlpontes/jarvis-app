@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
+from jarvis.modules.agenda.models import Event
 from jarvis.modules.learning.models import Note
 from jarvis.modules.routine.models import DayDot, Week
 
@@ -38,6 +39,7 @@ class WeekReview(BaseModel):
     notes: list[DayNote]
     learnings: list[Note]  # o que entrou no diário de aprendizado na semana
     next_days: list[DayDot]
+    next_events: list[Event]
     learned: str | None
     focus: str | None
     done_at: datetime | None

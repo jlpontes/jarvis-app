@@ -7,7 +7,14 @@ from dataclasses import dataclass, field
 from pydantic import ValidationError
 
 from jarvis.assistant.dates import date_notes
-from jarvis.assistant.guards import doubt_about, false_claim, mistake_in, plain_answer, unrelated
+from jarvis.assistant.guards import (
+    doubt_about,
+    false_claim,
+    mistake_in,
+    plain_answer,
+    unrelated,
+    without_invented_time,
+)
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
 from jarvis.assistant.models import ActionDone, ProposalStatus, Turn
 from jarvis.assistant.prompt import situation, system_prompt
@@ -26,7 +33,14 @@ from jarvis.core.registry import ModuleRegistry
 
 log = logging.getLogger(__name__)
 
-_BY_NAME = {"feito", "remover"}  # a pessoa precisa ter falado da tarefa
+# Nestas, a pessoa precisa ter falado do item: a IA às vezes pega o parecido errado.
+_BY_NAME = {
+    ("tarefas", "feito"),
+    ("tarefas", "editar"),
+    ("tarefas", "remover"),
+    ("agenda", "editar"),
+    ("agenda", "remover"),
+}
 MAX_ROUNDS = 6  # idas e voltas com a IA numa pergunta
 MAX_ACTIONS = 15  # ações numa pergunta
 MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
@@ -37,6 +51,11 @@ SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
 _CORRECTION = (
     "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. "
     "Chame a ferramenta agora ou, se não for o caso, responda sem dizer que fez.]"
+)
+
+_SILENCE = (
+    "[Aviso do sistema: você não respondeu nada e nada mudou. Se a pessoa pediu uma mudança, "
+    "chame a ferramenta que a faz; senão, responda a ela.]"
 )
 
 _PROPOSAL_NOTE = {
@@ -144,7 +163,17 @@ class Assistant:
         for _ in range(MAX_ROUNDS):
             answer = model.chat([*messages, *_without_marks(work.trace)], tools)
             if not answer.tool_calls:
-                claim = false_claim(answer.text, changed=work.changed, proposed=work.proposed > 0)
+                idle = not (answer.text.strip() or work.changed or work.proposed)
+                if idle and not work.corrected:
+                    work.corrected = True
+                    work.trace.append({"role": "user", "content": _SILENCE})
+                    continue
+                claim = false_claim(
+                    answer.text,
+                    changed=work.changed,
+                    proposed=work.proposed > 0,
+                    looked=bool(work.actions),
+                )
                 if claim is None:
                     return answer.text or self._fallback(work)
                 if work.corrected:
@@ -172,8 +201,10 @@ class Assistant:
     def _fallback(work: _Work) -> str:
         if work.proposed:
             return "Preciso do seu ok para continuar."
-        if work.actions:
+        if work.changed:
             return "Pronto."
+        if work.actions:  # só consultou: dizer "pronto" seria mentira
+            return NOTHING_DONE
         return "Não consegui entender. Pode dizer de outro jeito?"
 
     def _run(self, ctx: Context, store: ConversationStore, call: ToolCall, work: _Work) -> Message:
@@ -198,7 +229,8 @@ class Assistant:
             message = friendly_validation_message(exc.errors(), info.args)
             return {**result, "content": f"Erro: {message}"}
 
-        if mistake := mistake_in(args, work.user_texts, ctx.local_now):
+        args = without_invented_time(args, work.user_texts, ctx.local_now)
+        if mistake := mistake_in(args, ctx.local_now):
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
@@ -216,14 +248,14 @@ class Assistant:
             except JarvisError as exc:
                 return {**result, "content": f"Erro: {exc.message}"}
             if (
-                cmd.module == "tarefas"
-                and info.name in _BY_NAME
+                (cmd.module, info.name) in _BY_NAME
                 and target
                 and unrelated(target, work.user_texts)
             ):
                 return {
                     **result,
-                    "content": "Erro: a pessoa não falou dessa tarefa. Não mexa nela; só responda.",
+                    "content": "Erro: a pessoa não falou desse item. Procure o certo nas tarefas em"
+                    " aberto e na agenda; se não achar, não mexa em nada e só responda.",
                 }
             proposal_id = store.propose(
                 work.turn_id, cmd, info.description, target, describe_changes(args), ctx.now

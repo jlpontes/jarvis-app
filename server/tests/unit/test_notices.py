@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from jarvis.api.notice_loop import NoticeLoop
+from jarvis.api.loop import Loop
 from jarvis.core.command import Command
 from jarvis.core.config import Environment, Settings
 from jarvis.core.database import Database
@@ -15,6 +15,7 @@ from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
+from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.notices.module import NoticesModule
@@ -50,6 +51,7 @@ class World:
         self.registry = ModuleRegistry()
         for module in (
             TasksModule(),
+            AgendaModule(),
             FinanceModule(),
             PlanningModule(),
             LearningModule(),
@@ -228,12 +230,12 @@ def test_loop_survives_errors_and_stops(tmp_path: Path, settings: Settings) -> N
     screen = Screen()
     module = NoticesModule(screen)
     path = tmp_path / "loop.db"
-    loop = NoticeLoop(module, path, settings.zone, interval=0.02)
+    loop = Loop("avisos", module.deliver_due, path, settings.zone, every=0.02)
     loop.start()  # o banco ainda não tem as tabelas: as primeiras voltas dão erro
     time.sleep(0.1)
     now = datetime.now(UTC)
     with Database.open(path) as db:
-        for item in (TasksModule(), FinanceModule(), RoutineModule(), ReviewModule(), module):
+        for item in (TasksModule(), AgendaModule(), module):
             item.init(db)
         local = (now - timedelta(minutes=1)).astimezone(settings.zone)
         db.execute(
@@ -287,3 +289,20 @@ def test_settings_change_only_what_was_sent(world: World) -> None:
     assert (data.summary_time, data.evening_time, data.review_time) == ("07:15", "22:00", None)
     data = world.do("07:00", "avisos", "configurar", evening_time=None).data
     assert (data.summary_time, data.evening_time) == ("07:15", None)
+
+
+def test_event_warns_a_little_before(world: World) -> None:
+    world.do("07:00", "agenda", "criar", title="Dentista", date="2026-11-17", start_time="15:00")
+    world.do("07:00", "agenda", "criar", title="Feriado", date="2026-11-17")
+    assert world.tick("14:44") == []
+    assert world.tick("14:45") == [("Às 15:00", "15:00 Dentista")]
+    assert world.tick("14:46") == []
+    world.do("14:50", "agenda", "criar", title="Já passou", date="2026-11-17", start_time="14:00")
+    assert world.tick("14:51") == []
+
+
+def test_summary_starts_with_the_agenda(world: World) -> None:
+    world.do("07:00", "agenda", "criar", title="Prova", date="2026-11-17", start_time="19:00")
+    summary = world.do("08:00", "avisos", "resumo")
+    assert [e.title for e in summary.data.events] == ["Prova"]
+    assert "- 19:00 Prova" in summary.message

@@ -6,6 +6,7 @@ from jarvis.core.command import Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
+from jarvis.modules.agenda.module import events_between
 from jarvis.modules.learning.repository import LearningRepository
 from jarvis.modules.review import migrations
 from jarvis.modules.review.models import (
@@ -127,6 +128,7 @@ class ReviewModule(Module):
             notes=repo.notes(start, start + timedelta(days=6)),
             learnings=LearningRepository(ctx.db).between(start, start + timedelta(days=6)),
             next_days=week(ctx, start + WEEK).days,
+            next_events=events_between(ctx, start + WEEK, start + WEEK + timedelta(days=6)),
             learned=saved.learned if saved else None,
             focus=saved.focus if saved else None,
             done_at=saved.done_at if saved else None,
