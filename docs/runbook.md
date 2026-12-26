@@ -22,17 +22,16 @@ navegador ──▶ 127.0.0.1:8700 (br.jarvis.app) ──▶ Ollama 127.0.0.1:11
 | desligar | `make uninstall` (os dados ficam) |
 | usar pelo terminal | `~/.jarvis-app/bin/jarvis tarefas listar` |
 | backup agora | `~/.jarvis-app/bin/jarvis backup` |
+| voltar para um backup | `make restaurar` |
 | trocar o modelo de IA | mude `JARVIS_AI_MODEL` em `~/.jarvis-app/production.env` e rode `make install` |
 
-**Restaurar um backup** (com o Jarvis desligado):
+**Restaurar um backup:** `make restaurar` mostra a lista e pergunta. O estado de antes fica guardado como
+`pre-restore-*.db`, e escolher esse arquivo desfaz a restauração. Um backup de versão antiga serve: o
+Jarvis atualiza o formato ao subir.
 
-```bash
-make uninstall
-~/.jarvis-app/bin/jarvis restore ~/Jarvis-backups/jarvis-AAAA-MM-DD-HHMMSS.db
-make install
-```
-
-O banco anterior fica guardado como `pre-restore-*.db` na pasta de backups.
+**O que fica guardado em `~/Jarvis-backups`:** um backup por dia nos últimos 14 dias, um por mês para
+sempre e um antes de cada atualização. A pasta está **no mesmo Mac**: se o disco quebrar, ela vai junto.
+Tenha uma cópia fora, com o Time Machine ou copiando a pasta para um disco externo.
 
 **Mostrar outro calendário** (só leitura):
 
@@ -124,8 +123,8 @@ Depois de reiniciar o Mac, o Docker Desktop abre no login e os containers voltam
 ## Onde ficam as coisas
 
 - **Banco:** volume Docker `jarvis_jarvis-data` (dentro da VM do Docker, não no Finder).
-- **Backups:** `~/Jarvis-backups` (mude em `JARVIS_BACKUP_HOST_DIR`). Um backup por dia, os 14 mais
-  recentes. Também ficam ali os `pre-restore-*.db`, gravados antes de cada restore e nunca
+- **Backups:** `~/Jarvis-backups` (mude em `JARVIS_BACKUP_HOST_DIR`). Um backup por dia, os dos últimos
+  14 dias e um por mês. Também ficam ali os `pre-restore-*.db`, gravados antes de cada restore e nunca
   apagados sozinhos.
 - **Desenvolvimento** (`make dev`, `make start`) usa a pasta `JARVIS_DATA_DIR` do `.env` (`~/.jarvis-app-dev`), separada da produção.
 
