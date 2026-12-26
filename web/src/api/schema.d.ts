@@ -195,6 +195,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarefas/entender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra o que uma frase diz: título, dia, hora e repetição. Não grava nada */
+        post: operations["tarefas_entender"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarefas/anotar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adiciona uma tarefa a partir de uma frase, como “pagar o boleto sexta às 10h” */
+        post: operations["tarefas_anotar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarefas/listar": {
         parameters: {
             query?: never;
@@ -255,7 +289,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Muda título, prazo, hora ou prioridade de uma tarefa */
+        /** Muda título, prazo, hora, prioridade ou repetição de uma tarefa */
         post: operations["tarefas_editar"];
         delete?: never;
         options?: never;
@@ -1470,6 +1504,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entrada/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Faturas que esperam conferência na pasta de entrada */
+        post: operations["entrada_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entrada/abrir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lê um arquivo da pasta de entrada, sem mudar nada */
+        post: operations["entrada_abrir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entrada/guardar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tira um arquivo da entrada e o guarda na pasta Lidos */
+        post: operations["entrada_guardar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sugestoes/listar": {
         parameters: {
             query?: never;
@@ -1759,6 +1844,11 @@ export interface components {
              * @default medium
              */
             priority: components["schemas"]["Priority"];
+            /**
+             * Repetição
+             * @description Só se a tarefa VOLTA: “toda segunda”, “todo dia útil”, “todo dia 5”, “a cada 10 dias”
+             */
+            repeat?: string | null;
         };
         /** AddTransactionArgs */
         AddTransactionArgs: {
@@ -2317,7 +2407,7 @@ export interface components {
         };
         /**
          * EditTaskArgs
-         * @description Só os campos enviados mudam. `due_date: null` apaga o prazo e a hora.
+         * @description Só os campos enviados mudam. `due_date: null` apaga o prazo, a hora e a repetição.
          */
         EditTaskArgs: {
             /** Id */
@@ -2333,6 +2423,11 @@ export interface components {
             due_time?: string | null;
             /** Prioridade */
             priority?: components["schemas"]["Priority"] | null;
+            /**
+             * Repetição
+             * @description Só se a tarefa VOLTA: “toda segunda”, “todo dia útil”, “todo dia 5”, “a cada 10 dias”
+             */
+            repeat?: string | null;
         };
         /**
          * EditTransactionArgs
@@ -2410,6 +2505,11 @@ export interface components {
             fetched_at: string | null;
             /** Error */
             error: string | null;
+        };
+        /** FileArgs */
+        FileArgs: {
+            /** Arquivo */
+            name: string;
         };
         /** FindArgs */
         FindArgs: {
@@ -2580,6 +2680,25 @@ export interface components {
              * @default false
              */
             remind: boolean;
+        };
+        /** InboxContent */
+        InboxContent: {
+            /** Name */
+            name: string;
+            /** Content */
+            content: string;
+        };
+        /** InboxFile */
+        InboxFile: {
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Arrived At
+             * Format: date-time
+             */
+            arrived_at: string;
         };
         /** Insight */
         Insight: {
@@ -3144,6 +3263,11 @@ export interface components {
              */
             month?: string | null;
         };
+        /** PhraseArgs */
+        PhraseArgs: {
+            /** Frase */
+            text: string;
+        };
         /** Plan */
         Plan: {
             /**
@@ -3347,6 +3471,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Event"] | null;
         };
+        /** Response[InboxContent] */
+        Response_InboxContent_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["InboxContent"] | null;
+        };
         /** Response[Library] */
         Response_Library_: {
             /**
@@ -3535,6 +3670,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Turn"] | null;
         };
+        /** Response[Understood] */
+        Response_Understood_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Understood"] | null;
+        };
         /** Response[Volume] */
         Response_Volume_: {
             /**
@@ -3591,6 +3737,18 @@ export interface components {
             message: string;
             /** Data */
             data?: components["schemas"]["Hit"][] | null;
+        };
+        /** Response[list[InboxFile]] */
+        Response_list_InboxFile__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["InboxFile"][] | null;
         };
         /** Response[list[ModuleInfo]] */
         Response_list_ModuleInfo__: {
@@ -3981,6 +4139,8 @@ export interface components {
             created_at: string;
             /** Done At */
             done_at: string | null;
+            /** Repeat */
+            repeat: string | null;
         };
         /**
          * TaskFilter
@@ -4093,6 +4253,20 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * Understood
+         * @description O que o Jarvis entendeu de uma frase, para a pessoa conferir.
+         */
+        Understood: {
+            /** Title */
+            title: string;
+            /** Due Date */
+            due_date?: string | null;
+            /** Due Time */
+            due_time?: string | null;
+            /** Repeat */
+            repeat?: string | null;
         };
         /**
          * Unit
@@ -4640,6 +4814,90 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AddTaskArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Task_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tarefas_entender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhraseArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Understood_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tarefas_anotar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhraseArgs"];
             };
         };
         responses: {
@@ -7800,6 +8058,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_Hit__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_InboxFile__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_abrir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_InboxContent_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_guardar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_InboxFile__"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

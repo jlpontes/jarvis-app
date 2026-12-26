@@ -9,10 +9,12 @@ import { Select } from '@/components/ui/select'
 import { CategoryBars } from '@/features/finance/CategoryBars'
 import { formatMonth } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
+import { useLinkRequest } from '@/lib/useLinkRequest'
 import { ACCEPTED, clearWaiting, waitingFile } from './incoming'
 import { PlaceSheet } from './PlaceSheet'
 import { PreviewSheet } from './PreviewSheet'
 import { useCards, useRemoveStatement } from './useCards'
+import { useInboxFile } from './useInboxFile'
 
 const HEADING = 'mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
 const PLACES = 8
@@ -24,6 +26,11 @@ export function CardsPage() {
   const [chosen, setChosen] = useState<number | null>(null)
   const [file, setFile] = useState<File | null>(waitingFile)
   useEffect(clearWaiting, [])
+  const inbox = useInboxFile()
+  useLinkRequest((params) => {
+    const name = params.get('entrada')
+    if (name) inbox.open.mutate(name, { onSuccess: setFile })
+  })
   const input = useRef<HTMLInputElement>(null)
   const cards = useCards(chosen)
   const data = cards.data
@@ -67,6 +74,7 @@ export function CardsPage() {
         file={file}
         onClose={() => setFile(null)}
         onSaved={(id) => {
+          if (file) inbox.putAway(file)
           setFile(null)
           setChosen(id)
         }}

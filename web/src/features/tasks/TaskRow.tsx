@@ -1,3 +1,4 @@
+import { Repeat } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { Priority, Task } from '@/api/client'
 import { formatDue } from '@/lib/dates'
@@ -66,6 +67,12 @@ export function TaskRow({ task, today, onToggle, onOpen }: Props) {
             )}
           >
             {formatDue(task.due_date, today, task.due_time)}
+          </span>
+        )}
+        {task.repeat && !task.done && (
+          <span title={task.repeat} className="shrink-0 text-muted-foreground">
+            <Repeat className="size-3.5" aria-hidden />
+            <span className="sr-only">Repete {task.repeat}</span>
           </span>
         )}
         {!task.done && <PriorityDot priority={task.priority} />}

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, type ActionArgs, type Task } from '@/api/client'
 import { useToast } from '@/components/Toast'
 
@@ -59,10 +59,22 @@ export function useAddTask() {
         done: false,
         created_at: nowISO(),
         done_at: null,
+        repeat: args.repeat ?? null,
       },
       ...tasks,
     ],
   )
+}
+
+/** O que o Jarvis entende da frase, sem gravar: dia, hora e repetição. */
+export function understandOptions(text: string) {
+  return queryOptions({
+    queryKey: ['entender', text],
+    queryFn: async () => (await call('/api/tarefas/entender', { text })).data,
+    staleTime: 60_000, // "daqui a 20 minutos" envelhece
+    gcTime: 60_000,
+    retry: false,
+  })
 }
 
 export function useCompleteTask() {
@@ -91,6 +103,7 @@ export function useEditTask() {
               ...(args.due_date !== undefined && { due_date: args.due_date }),
               ...(args.due_time !== undefined && { due_time: args.due_time }),
               ...(args.priority != null && { priority: args.priority }),
+              ...(args.repeat !== undefined && { repeat: args.repeat }),
             }
           : t,
       ),
@@ -116,7 +129,7 @@ export function useToggleTask() {
     }
     complete.mutate(task)
     toast({
-      message: `Concluída: ${task.title}`,
+      message: task.repeat ? `Concluída: ${task.title}. Volta ${task.repeat}.` : `Concluída: ${task.title}`,
       action: { label: 'Desfazer', onClick: () => reopen.mutate(task) },
     })
   }

@@ -1,3 +1,6 @@
+import { utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 // Senha definida em e2e/serve.sh (banco temporário, só para este teste).
@@ -46,6 +49,30 @@ test('login → adicionar → concluir → recarregar → continua lá', async (
   await expect(page.getByRole('heading', { name: 'Tarefas' })).toBeVisible()
   await page.getByRole('button', { name: /Concluídas/ }).click()
   await expect(page.getByRole('checkbox', { name: `Reabrir “${title}”` })).toBeChecked()
+})
+
+test('tarefas: entende a frase, volta ao concluir e some ao desfazer', async ({ page }) => {
+  await login(page)
+  await open(page, 'Tarefas')
+  const box = page.getByLabel('Nova tarefa')
+  await box.fill('regar a horta amanhã às 9h')
+  await expect(page.getByRole('status')).toContainText('Regar a horta · amanhã 09:00')
+  await page.getByRole('button', { name: /Deixar sem data/ }).click()
+  await expect(page.getByRole('status')).toBeHidden()
+  await box.fill('')
+
+  await box.fill('regar a horta a cada 3 dias') // Enter antes de a ficha aparecer
+  await page.keyboard.press('Enter')
+  const done = page.getByRole('checkbox', { name: 'Concluir “Regar a horta”' })
+  const row = page.getByRole('button', { name: /Regar a horta/ })
+  await expect(done).toBeEnabled()
+  await expect(row).toContainText('hoje')
+  await done.click()
+  await expect(row).not.toContainText('hoje')
+  await expect(done).toBeEnabled()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(row).toContainText('hoje')
+  await expect(done).toHaveCount(1)
 })
 
 test('conversa: registra um gasto direto e só apaga com o ok', async ({ page }) => {
@@ -494,4 +521,25 @@ test('investimentos: cadastra, põe a empresa na previdência e corrige com o sa
   await page.getByRole('link', { name: 'Voltar para Finanças' }).click()
   await expect(page.getByRole('link', { name: /^Investimentos/ })).toContainText('R$ 6.012,30 hoje')
   await expect(page.getByRole('region', { name: 'Liberdade' })).toContainText('Atualizar')
+})
+
+test('entrada: a fatura deixada na pasta espera a conferência', async ({ page }) => {
+  const file = join(process.env.TMPDIR ?? tmpdir(), `jarvis-e2e-entrada-${process.env.E2E_PORT ?? '8765'}`, 'Cartão Lua.csv')
+  await writeFile(file, `date,title,amount\n${saoPauloDate(3)},Livraria Sol,"41,00"\n`)
+  const before = new Date(Date.now() - 60_000)
+  await utimes(file, before, before) // já terminou de ser copiado
+
+  await login(page)
+  const card = page.getByRole('region', { name: 'Sugestão' })
+  await expect(card).toContainText('Chegou “Cartão Lua.csv”')
+  await card.getByRole('button', { name: 'Conferir' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet).toContainText('Livraria Sol')
+  await sheet.getByLabel('Vencimento', { exact: true }).fill(saoPauloDate(-10))
+  await sheet.getByRole('button', { name: 'Gravar a fatura' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('Livraria Sol')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
+  await expect(page.getByText('Chegou “Cartão Lua.csv”')).toBeHidden()
 })

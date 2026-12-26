@@ -46,6 +46,16 @@ export function weekdayOf(iso: string): number {
 
 export const WEEKDAYS_FROM_MONDAY = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
 
+const LONG_WEEKDAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo']
+
+/** As repetições mais comuns para uma tarefa desse dia, e a atual. O servidor entende outras. */
+export function repeatChoices(due: string, current: string | null): string[] {
+  const weekday = weekdayOf(due)
+  const weekly = `${weekday > 4 ? 'todo' : 'toda'} ${LONG_WEEKDAYS[weekday]}`
+  const usual = ['todo dia', 'todo dia útil', weekly, `todo dia ${Number(due.slice(8))}`]
+  return current && !usual.includes(current) ? [current, ...usual] : usual
+}
+
 /** `17/11/2026` */
 export function formatFullDate(iso: string): string {
   return iso.split('-').toReversed().join('/')
