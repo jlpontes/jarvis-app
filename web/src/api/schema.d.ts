@@ -1711,6 +1711,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inicio/passos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** O que falta configurar no Jarvis: rotina, renda, contas, aulas, reserva, fatura e investimentos */
+        post: operations["inicio_passos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inicio/pular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diz que um passo não interessa, ou traz ele de volta */
+        post: operations["inicio_pular"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inicio/esconder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tira os primeiros passos de Hoje, ou traz de volta */
+        post: operations["inicio_esconder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inicio/montar_rotina": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Monta a primeira rotina: horários e hábitos, em todos os modos */
+        post: operations["inicio_montar_rotina"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avisos/resumo": {
         parameters: {
             query?: never;
@@ -2116,6 +2184,25 @@ export interface components {
              * @description null = sem limite
              */
             limit: (number | string) | null;
+        };
+        /** BuildRoutineArgs */
+        BuildRoutineArgs: {
+            /**
+             * Acorda
+             * @description HH:MM
+             */
+            wake?: string | null;
+            /**
+             * Dorme
+             * @description HH:MM
+             */
+            sleep?: string | null;
+            /** Trabalho começa */
+            work_start?: string | null;
+            /** Trabalho termina */
+            work_end?: string | null;
+            /** Hábitos */
+            habits: components["schemas"]["HabitIn"][];
         };
         /** CardItem */
         CardItem: {
@@ -2724,6 +2811,26 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** HabitIn */
+        HabitIn: {
+            /** Nome */
+            name: string;
+            /** @default check */
+            unit: components["schemas"]["Unit"];
+            /** Meta do dia */
+            target?: number | null;
+            /** Mínimo */
+            min_target?: number | null;
+            /** Vezes por semana */
+            weekly_target?: number | null;
+            /**
+             * North
+             * @default false
+             */
+            north: boolean;
+            /** @default all */
+            where: components["schemas"]["Where"];
+        };
         /** HabitWeek */
         HabitWeek: {
             /** Habit Id */
@@ -2746,6 +2853,14 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+        };
+        /** HideArgs */
+        HideArgs: {
+            /**
+             * Hide
+             * @default true
+             */
+            hide: boolean;
         };
         /**
          * Hit
@@ -3893,6 +4008,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["RoutineConfig"] | null;
         };
+        /** Response[Setup] */
+        Response_Setup_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Setup"] | null;
+        };
         /** Response[SuggestionResult] */
         Response_SuggestionResult_: {
             /**
@@ -4328,6 +4454,15 @@ export interface components {
             /** Hora do aviso da revisão de domingo */
             review_time?: components["schemas"]["_Clock"];
         };
+        /** Setup */
+        Setup: {
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /** Left */
+            left: number;
+            /** Hidden */
+            hidden: boolean;
+        };
         /** SkipArgs */
         SkipArgs: {
             /** Id */
@@ -4337,6 +4472,15 @@ export interface components {
              * Format: date
              */
             date: string;
+        };
+        /** SkipStepArgs */
+        SkipStepArgs: {
+            key: components["schemas"]["StepKey"];
+            /**
+             * Skip
+             * @default true
+             */
+            skip: boolean;
         };
         /** Slot */
         Slot: {
@@ -4418,6 +4562,25 @@ export interface components {
             /** Spent Cents */
             spent_cents: number;
         };
+        /** Step */
+        Step: {
+            key: components["schemas"]["StepKey"];
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            state: components["schemas"]["StepState"];
+        };
+        /**
+         * StepKey
+         * @enum {string}
+         */
+        StepKey: "routine" | "income" | "bills" | "classes" | "reserve" | "statement" | "investments";
+        /**
+         * StepState
+         * @enum {string}
+         */
+        StepState: "todo" | "done" | "skipped";
         /**
          * Suggestion
          * @description Algo que o Jarvis percebeu. Nada acontece antes do toque.
@@ -4698,6 +4861,11 @@ export interface components {
             /** Done At */
             done_at: string | null;
         };
+        /**
+         * Where
+         * @enum {string}
+         */
+        Where: "all" | "weekdays" | "weekend";
         _Clock: string | null;
         /** WriteArgs */
         jarvis__modules__learning__models__WriteArgs: {
@@ -8893,6 +9061,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_SuggestionResult_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    inicio_passos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Setup_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    inicio_pular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipStepArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Setup_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    inicio_esconder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Setup_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    inicio_montar_rotina: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildRoutineArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Setup_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

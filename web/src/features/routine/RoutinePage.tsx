@@ -60,6 +60,7 @@ export function RoutinePage() {
         <MoreLink to="/agenda" title="Agenda" hint="Compromissos, aulas e provas" />
         <MoreLink to="/aprendizado" title="Aprendizado" hint="O que você descobriu, com busca" />
         <MoreLink to="/treino" title="Treino" hint="Os treinos do GymApp" />
+        <MoreLink to="/comecar" title="Primeiros passos" hint="O que falta contar ao Jarvis" />
       </nav>
     </section>
   )

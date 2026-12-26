@@ -19,6 +19,7 @@ const pages = {
   ReviewPage: () => import('@/features/review/ReviewPage').then((m) => m.ReviewPage),
   RoutinePage: () => import('@/features/routine/RoutinePage').then((m) => m.RoutinePage),
   RoutineSettingsPage: () => import('@/features/routine/RoutineSettingsPage').then((m) => m.RoutineSettingsPage),
+  SetupPage: () => import('@/features/setup/SetupPage').then((m) => m.SetupPage),
   TasksPage: () => import('@/features/tasks/TasksPage').then((m) => m.TasksPage),
   TrainingPage: () => import('@/features/training/TrainingPage').then((m) => m.TrainingPage),
 }
@@ -32,6 +33,7 @@ const LearningPage = load(pages.LearningPage)
 const ReviewPage = load(pages.ReviewPage)
 const RoutinePage = load(pages.RoutinePage)
 const RoutineSettingsPage = load(pages.RoutineSettingsPage)
+const SetupPage = load(pages.SetupPage)
 const TasksPage = load(pages.TasksPage)
 const TrainingPage = load(pages.TrainingPage)
 
@@ -45,9 +47,9 @@ function usePreloadPages() {
 }
 
 const queryClient: QueryClient = new QueryClient({
-  // Qualquer mudança pode resolver uma sugestão: ela não fica na tela depois de perder o sentido.
+  // Qualquer mudança pode resolver uma sugestão ou um primeiro passo: nada fica na tela depois de perder o sentido.
   mutationCache: new MutationCache({
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['sugestoes'] }),
+    onSuccess: () => void queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] === 'sugestoes' || queryKey[0] === 'inicio' }),
   }),
   defaultOptions: {
     queries: {
@@ -77,6 +79,7 @@ export default function App() {
               <Route path="/treino" element={<TrainingPage />} />
               <Route path="/agenda" element={<AgendaPage />} />
               <Route path="/aprendizado" element={<LearningPage />} />
+              <Route path="/comecar" element={<SetupPage />} />
               <Route path="/tarefas" element={<TasksPage />} />
               <Route path="/financas" element={<FinancePage />} />
               <Route path="/faturas" element={<CardsPage />} />
