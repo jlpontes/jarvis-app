@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.21 (2026-12-26)
+
+Desfazer com um toque.
+
+- **Desfazer na Conversa:** o Jarvis cria e registra sozinho; se entendeu errado, um toque em "Desfazer" volta atrás. Vale
+  para gasto, tarefa, compromisso, falta, hábito, modo do dia, conta fixa, pagamento, aprendizado, memória e investimento.
+- **Ou escreva "desfaz"** logo depois da resposta. Pela voz, ele pede o toque.
+- **Só o que ele fez:** o que já existia fica, um hábito volta ao que estava antes, e o botão some depois de um dia.
+- A conversa não mostra mais uma consulta como se fosse uma mudança.
+
 ## 1.0.20 (2026-12-26)
 
 O extrato da conta.

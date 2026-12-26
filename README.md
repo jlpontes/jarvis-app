@@ -20,7 +20,7 @@ escreve ou fala sai dele. A única consulta automática à internet é a taxa do
 | **No domingo** | revisão da semana: o que você manteve, aprendeu e quer para a próxima |
 | **A qualquer hora** | `⌘K` abre, procura e pede; `⌘J` ouve você |
 
-Três regras do projeto: a IA cria e consulta sozinha, mas **pede o seu ok para mudar ou apagar**; o que é
+Três regras do projeto: a IA cria e consulta sozinha, mas **pede o seu ok para mudar ou apagar**, e o que ela criou se desfaz com um toque; o que é
 previsão nunca se mistura com o que aconteceu; e nada cobra, pune ou aparece em vermelho por atraso.
 
 É uma API em Python (FastAPI + SQLite) e um app web em TypeScript (React + Vite), para uma pessoa só. A

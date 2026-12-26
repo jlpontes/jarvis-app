@@ -20,6 +20,7 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
 | `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
+| `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
 | `POST /api/assistant/receipt` | sim | ✅ 1.0.9 | corpo com a imagem (JPEG, PNG ou WebP, até 8 MB) → `Receipt`: rascunho de lançamento; nada é gravado. `null` = não deu para ler; `sideways` = a foto está de lado, nada foi aproveitado |
 | `POST /api/voice/transcribe` | sim | ✅ 0.4.0 | corpo `audio/wav` (mono, 16 bits, 16 kHz, até 60 s) → `{text}` |
@@ -156,6 +157,7 @@ período, o modo padrão.
 | `semana` | `{date?}` | `Week`: os 7 dias (de segunda a domingo), os hábitos e o Norte |
 | `registrar` | `{habit, amount?, minimum? = false, date?}` | `DayPlan`; **soma** ao que já havia |
 | `corrigir` | `{habit, amount, date?}` | `DayPlan`; define o total do dia, `0` apaga |
+| `desfazer_registro` | `{habit_id, date, before, after}` | `DayPlan`; volta a `before` só se o dia ainda está em `after` (400 se mudou). Fora da IA |
 | `modo` | `{mode, date?, until?}` | `DayPlan` do primeiro dia |
 | `modo_automatico` | `{date?, until?}` | `DayPlan`; desfaz a escolha à mão |
 | `configuracao` | `{}` | `RoutineConfig`: `{north, modes, habits, rules, links: [{name, mode_id}], holiday_mode_id}` |
