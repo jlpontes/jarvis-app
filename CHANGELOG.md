@@ -2,6 +2,15 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.29 (2026-12-26)
+
+Um cartão que funciona depois do ok.
+
+- **A prova agora aprova todos os cartões** e reclama se algum der erro.
+- **Um hábito novo, um cartão só,** e sem uma meta por semana que você não disse.
+- **"Corri 5 km" sem um hábito de corrida:** o Jarvis pergunta se você quer criar um.
+- **"Faltei no inglês essa segunda"** acha a segunda que passou.
+
 ## 1.0.28 (2026-12-26)
 
 Corrigir o que você acabou de dizer.
