@@ -55,7 +55,7 @@ function AppShell() {
       {/* Desktop: sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r bg-sidebar px-3 py-5 md:flex">
         <div className="flex items-center gap-2.5 px-2">
-          <Logo className="size-7 text-sm" />
+          <Logo className="size-8" />
           <span className="font-semibold tracking-tight">Jarvis</span>
         </div>
         <button
@@ -98,7 +98,7 @@ function AppShell() {
         {/* Celular: cabeçalho fino com a marca e o "Sair" */}
         <header className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-1 md:hidden">
           <div className="flex items-center gap-2">
-            <Logo className="size-6 text-xs" />
+            <Logo className="size-7" />
             <span className="text-sm font-semibold tracking-tight">Jarvis</span>
           </div>
           <div className="flex items-center gap-1">

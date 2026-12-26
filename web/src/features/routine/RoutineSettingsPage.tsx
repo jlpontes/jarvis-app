@@ -5,6 +5,8 @@ import type { Habit, Mode, RoutineConfig, RoutineRule } from '@/api/client'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { formatFullDate, WEEKDAYS_FROM_MONDAY } from '@/lib/dates'
 import { HabitSheet } from './HabitSheet'
 import { ModeSheet } from './ModeSheet'
@@ -105,6 +107,8 @@ function Settings({ config }: { config: RoutineConfig }) {
         ))}
       </Group>
 
+      <FromAgenda config={config} modeName={modeName} />
+
       <HabitSheet open={open?.kind === 'habit'} habit={open?.kind === 'habit' ? open.value : null} onClose={close} />
       <ModeSheet
         open={open?.kind === 'mode'}
@@ -119,6 +123,58 @@ function Settings({ config }: { config: RoutineConfig }) {
         onClose={close}
       />
     </>
+  )
+}
+
+/** O modo que muda sozinho pela agenda: feriados e compromissos ligados a um modo. */
+function FromAgenda({ config, modeName }: { config: RoutineConfig; modeName: (id: number) => string }) {
+  const holiday = useSaveConfig('/api/rotina/modo_feriado')
+  const link = useSaveConfig('/api/rotina/ligar_agenda')
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-base font-semibold">Pela agenda</h2>
+        <p className="text-sm text-muted-foreground">
+          O dia muda de modo sozinho. O modo que você escolhe à mão continua valendo mais.
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="holiday-mode">Nos feriados nacionais</Label>
+        <Select
+          id="holiday-mode"
+          value={String(config.holiday_mode_id ?? '')}
+          disabled={holiday.isPending}
+          onChange={(e) => holiday.mutate({ mode_id: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">Não muda</option>
+          {config.modes.map((mode) => (
+            <option key={mode.id} value={mode.id}>
+              {mode.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {config.links.length > 0 && (
+        <ul aria-label="Compromissos que mudam o modo" className="divide-y rounded-[var(--radius)] border bg-card">
+          {config.links.map((item) => (
+            <li key={item.name} className="flex min-h-14 items-center gap-3 py-1 pr-1 pl-4">
+              <span className="min-w-0 flex-1 text-sm break-words">
+                {item.name}: modo {modeName(item.mode_id)}
+              </span>
+              <Button
+                variant="ghost"
+                className="h-11 px-3 text-muted-foreground"
+                aria-label={`Parar de mudar o modo por “${item.name}”`}
+                disabled={link.isPending}
+                onClick={() => link.mutate({ title: item.name, mode_id: null })}
+              >
+                Parar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

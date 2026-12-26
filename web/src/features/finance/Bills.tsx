@@ -32,7 +32,9 @@ export function Bills({ bills, today, label, onOpen }: Props) {
             ) : (
               <span className="min-w-0 flex-1">{text}</span>
             )}
-            {paid ? (
+            {!paid && bill.on_card ? (
+              <span className="text-sm text-muted-foreground">No cartão</span>
+            ) : paid ? (
               <span className="flex items-center gap-1.5 text-sm text-primary">
                 <Check className="size-4" aria-hidden />
                 {bill.kind === 'income' ? 'Recebida' : 'Paga'}

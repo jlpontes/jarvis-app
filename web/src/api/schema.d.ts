@@ -195,6 +195,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tarefas/entender": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra o que uma frase diz: título, dia, hora e repetição. Não grava nada */
+        post: operations["tarefas_entender"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tarefas/anotar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adiciona uma tarefa a partir de uma frase, como “pagar o boleto sexta às 10h” */
+        post: operations["tarefas_anotar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarefas/listar": {
         parameters: {
             query?: never;
@@ -255,7 +289,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Muda título, prazo, hora ou prioridade de uma tarefa */
+        /** Muda título, prazo, hora, prioridade ou repetição de uma tarefa */
         post: operations["tarefas_editar"];
         delete?: never;
         options?: never;
@@ -342,6 +376,40 @@ export interface paths {
         put?: never;
         /** Apaga um compromisso da agenda. Um que se repete some de todas as semanas */
         post: operations["agenda_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/pular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diz que um compromisso semanal não vai acontecer num dia só: sem aula, feriado, cancelado */
+        post: operations["agenda_pular"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/voltar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desfaz o pular: o compromisso semanal volta a acontecer naquele dia */
+        post: operations["agenda_voltar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -586,6 +654,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planejamento/ligar_pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diz que um lançamento que já existe pagou uma conta fixa. Vale para os próximos meses */
+        post: operations["planejamento_ligar_pagamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/desfazer_pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reabre uma conta fixa do mês. Um lançamento que já existia antes continua nas finanças */
+        post: operations["planejamento_desfazer_pagamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/planejamento/atualizar_liberdade": {
         parameters: {
             query?: never;
@@ -597,6 +699,244 @@ export interface paths {
         put?: never;
         /** Atualiza quanto a pessoa tem guardado, a meta em meses de vida ou o custo de um mês */
         post: operations["planejamento_atualizar_liberdade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fatura do cartão: gasto por categoria e lugar, o que vale cortar e as parcelas dos próximos meses. month = mês do vencimento (padrão: a última fatura) */
+        post: operations["faturas_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/ler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra o que a fatura tem, sem gravar nada */
+        post: operations["faturas_ler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grava a fatura e lança as compras em Finanças */
+        post: operations["faturas_importar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/classificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muda a categoria de um lugar em todas as faturas, ou diz que não é gasto. Vale para as próximas */
+        post: operations["faturas_classificar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga uma fatura e os lançamentos que ela criou. O que foi lançado à mão fica */
+        post: operations["faturas_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Investimentos: valor de cada um, rendimento, previdência, CDI de hoje e projeção */
+        post: operations["investimentos_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/novo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastra um investimento que a pessoa JÁ TEM ou acabou de abrir, com o saldo de hoje */
+        post: operations["investimentos_novo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/movimentar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra dinheiro que a pessoa COLOCOU (own) ou RETIROU (withdraw) de um investimento */
+        post: operations["investimentos_movimentar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/atualizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grava o número REAL de um investimento: o saldo que aparece no banco (balance) ou quanto rendeu desde o último saldo (earned) */
+        post: operations["investimentos_atualizar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/editar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corrige nome, tipo, taxa ou observação de um investimento */
+        post: operations["investimentos_editar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/aporte_automatico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Define o aporte de todo mês, da pessoa e da empresa. Vale de amanhã em diante */
+        post: operations["investimentos_aporte_automatico"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/remover_movimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um movimento lançado errado */
+        post: operations["investimentos_remover_movimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um investimento e todo o histórico dele */
+        post: operations["investimentos_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/definir_cdi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Informa o CDI de hoje à mão, para quando o Banco Central não responde */
+        post: operations["investimentos_definir_cdi"];
         delete?: never;
         options?: never;
         head?: never;
@@ -943,6 +1283,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rotina/ligar_agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escolhe o modo dos dias em que um compromisso está na agenda, ex.: Cálculo → Aula */
+        post: operations["rotina_ligar_agenda"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rotina/modo_feriado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escolhe o modo dos feriados nacionais */
+        post: operations["rotina_modo_feriado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/revisao/hoje": {
         parameters: {
             query?: never;
@@ -988,6 +1362,23 @@ export interface paths {
         put?: never;
         /** Troca a nota de um dia. Vazio apaga */
         post: operations["revisao_salvar_dia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/revisao/fechar_dia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra de uma vez os hábitos escolhidos e a nota do dia */
+        post: operations["revisao_fechar_dia"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1107,6 +1498,125 @@ export interface paths {
         put?: never;
         /** Procura em tarefas, agenda, finanças, aprendizado e diário */
         post: operations["busca_tudo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entrada/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Faturas que esperam conferência na pasta de entrada */
+        post: operations["entrada_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entrada/abrir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lê um arquivo da pasta de entrada, sem mudar nada */
+        post: operations["entrada_abrir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entrada/guardar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tira um arquivo da entrada e o guarda na pasta Lidos */
+        post: operations["entrada_guardar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sugestões do Jarvis: o que ele percebeu e pode resolver com um toque */
+        post: operations["sugestoes_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/aceitar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aceita uma sugestão */
+        post: operations["sugestoes_aceitar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/desfazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desfaz uma sugestão aceita */
+        post: operations["sugestoes_desfazer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/dispensar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deixa uma sugestão para depois, ou para nunca mais */
+        post: operations["sugestoes_dispensar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1334,6 +1844,11 @@ export interface components {
              * @default medium
              */
             priority: components["schemas"]["Priority"];
+            /**
+             * Repetição
+             * @description Só se a tarefa VOLTA: “toda segunda”, “todo dia útil”, “todo dia 5”, “a cada 10 dias”
+             */
+            repeat?: string | null;
         };
         /** AddTransactionArgs */
         AddTransactionArgs: {
@@ -1352,9 +1867,9 @@ export interface components {
             kind: components["schemas"]["Kind"];
             /**
              * Categoria
-             * @default outros
+             * @description Vazio = o Jarvis escolhe pelo nome do lugar
              */
-            category: string;
+            category?: string | null;
             /**
              * Data
              * @description Vazio = hoje
@@ -1375,6 +1890,8 @@ export interface components {
             end: string;
             /** Events */
             events: components["schemas"]["Event"][];
+            /** Holidays */
+            holidays: components["schemas"]["Holiday"][];
             /** Feeds */
             feeds: components["schemas"]["Feed"][];
         };
@@ -1431,6 +1948,10 @@ export interface components {
             due_date: string;
             /** Paid Cents */
             paid_cents: number | null;
+            /** On Card */
+            on_card: boolean;
+            /** Transaction Id */
+            transaction_id: number | null;
         };
         /** BillArgs */
         BillArgs: {
@@ -1439,6 +1960,19 @@ export interface components {
              * @description Nome ou número
              */
             bill: string;
+        };
+        /** BillMonthArgs */
+        BillMonthArgs: {
+            /**
+             * Conta
+             * @description Nome ou número
+             */
+            bill: string;
+            /**
+             * Mês da conta
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
         };
         /** Budget */
         Budget: {
@@ -1459,12 +1993,80 @@ export interface components {
              */
             limit: (number | string) | null;
         };
+        /** CardItem */
+        CardItem: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Title */
+            title: string;
+            /** Merchant */
+            merchant: string;
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+            kind: components["schemas"]["ItemKind"];
+            /** Category */
+            category: string;
+            /** Installment */
+            installment?: number | null;
+            /** Installments */
+            installments?: number | null;
+        };
+        /**
+         * CardPreview
+         * @description O que o arquivo tem, antes de gravar qualquer coisa.
+         */
+        CardPreview: {
+            /** Card */
+            card: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Items */
+            items: components["schemas"]["CardItem"][];
+            /** Spent Cents */
+            spent_cents: number;
+            /** Repeated */
+            repeated: string[];
+            /** Skipped */
+            skipped: string[];
+        };
+        /** CardsArgs */
+        CardsArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+            /** Id da fatura */
+            statement?: number | null;
+        };
+        /** CardsOverview */
+        CardsOverview: {
+            /** Statements */
+            statements: components["schemas"]["StatementRef"][];
+            current: components["schemas"]["Statement"] | null;
+            /** Upcoming */
+            upcoming: components["schemas"]["UpcomingMonth"][];
+            /** Plans */
+            plans: components["schemas"]["InstallmentPlan"][];
+            /** Insights */
+            insights: components["schemas"]["Insight"][];
+        };
         /** CategoryTotal */
         CategoryTotal: {
             /** Category */
             category: string;
             /** Total Cents */
             total_cents: number;
+        };
+        /** CdiArgs */
+        CdiArgs: {
+            /** CDI por ano */
+            rate: number | string;
         };
         /** CheckinArgs */
         CheckinArgs: {
@@ -1507,6 +2109,26 @@ export interface components {
              * @description O nome do modo do dia
              */
             mode: string;
+        };
+        /** ClassifyArgs */
+        ClassifyArgs: {
+            /** Estabelecimento */
+            merchant: string;
+            /**
+             * Categoria
+             * @description Vazio = não é gasto
+             */
+            category: string | null;
+        };
+        /**
+         * CloseDayArgs
+         * @description `text` ausente não mexe na nota do dia.
+         */
+        CloseDayArgs: {
+            /** Como foi o dia */
+            text?: string | null;
+            /** Hábitos feitos */
+            habits?: number[];
         };
         /** CorrectArgs */
         CorrectArgs: {
@@ -1685,6 +2307,16 @@ export interface components {
             /** Approve */
             approve: boolean;
         };
+        /** DismissArgs */
+        DismissArgs: {
+            /** Sugestão */
+            key: string;
+            /**
+             * Não sugerir mais
+             * @default false
+             */
+            forever: boolean;
+        };
         /**
          * EditArgs
          * @description Só os campos enviados mudam. Um que se repete muda em todas as semanas.
@@ -1732,15 +2364,50 @@ export interface components {
             kind: components["schemas"]["Kind"];
             /**
              * Categoria
-             * @default outros
+             * @description Vazio = o Jarvis escolhe pelo nome do lugar
              */
-            category: string;
+            category?: string | null;
+            /**
+             * No cartão
+             * @description true só se é cobrada sozinha no cartão
+             * @default false
+             */
+            on_card: boolean;
+            /** Id */
+            id: number;
+        };
+        /** EditInvestmentArgs */
+        EditInvestmentArgs: {
+            /** Nome do investimento */
+            name: string;
+            /**
+             * Tipo
+             * @description pension=previdência, other=sem taxa
+             * @default cdi
+             */
+            kind: components["schemas"]["InvestmentKind"];
+            /**
+             * Taxa
+             * @description cdi: % do CDI, ex.: 110. fixed: % por ano, ex.: 12.5
+             */
+            rate?: (number | string) | null;
+            /**
+             * Paga imposto
+             * @description LCI e LCA: false
+             * @default true
+             */
+            taxed: boolean;
+            /**
+             * Observação
+             * @default
+             */
+            note: string;
             /** Id */
             id: number;
         };
         /**
          * EditTaskArgs
-         * @description Só os campos enviados mudam. `due_date: null` apaga o prazo e a hora.
+         * @description Só os campos enviados mudam. `due_date: null` apaga o prazo, a hora e a repetição.
          */
         EditTaskArgs: {
             /** Id */
@@ -1756,6 +2423,11 @@ export interface components {
             due_time?: string | null;
             /** Prioridade */
             priority?: components["schemas"]["Priority"] | null;
+            /**
+             * Repetição
+             * @description Só se a tarefa VOLTA: “toda segunda”, “todo dia útil”, “todo dia 5”, “a cada 10 dias”
+             */
+            repeat?: string | null;
         };
         /**
          * EditTransactionArgs
@@ -1819,6 +2491,11 @@ export interface components {
             until: string | null;
             /** Source */
             source: string | null;
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped: boolean;
         };
         /** Feed */
         Feed: {
@@ -1828,6 +2505,11 @@ export interface components {
             fetched_at: string | null;
             /** Error */
             error: string | null;
+        };
+        /** FileArgs */
+        FileArgs: {
+            /** Arquivo */
+            name: string;
         };
         /** FindArgs */
         FindArgs: {
@@ -1950,6 +2632,24 @@ export interface components {
          * @enum {string}
          */
         HitKind: "task" | "event" | "money" | "note" | "day" | "week";
+        /** Holiday */
+        Holiday: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Name */
+            name: string;
+        };
+        /** HolidayModeArgs */
+        HolidayModeArgs: {
+            /**
+             * Modo
+             * @description null = nenhum
+             */
+            mode_id: number | null;
+        };
         /** IdArgs */
         IdArgs: {
             /** Id */
@@ -1961,6 +2661,183 @@ export interface components {
             backup: {
                 [key: string]: unknown;
             };
+        };
+        /** ImportStatementArgs */
+        ImportStatementArgs: {
+            /** Nome do arquivo */
+            name: string;
+            /** Arquivo em base64 */
+            content: string;
+            /** Cartão */
+            card: string;
+            /**
+             * Vencimento
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Criar tarefa para pagar
+             * @default false
+             */
+            remind: boolean;
+        };
+        /** InboxContent */
+        InboxContent: {
+            /** Name */
+            name: string;
+            /** Content */
+            content: string;
+        };
+        /** InboxFile */
+        InboxFile: {
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Arrived At
+             * Format: date-time
+             */
+            arrived_at: string;
+        };
+        /** Insight */
+        Insight: {
+            group: components["schemas"]["InsightGroup"];
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /**
+         * InsightGroup
+         * @enum {string}
+         */
+        InsightGroup: "attention" | "review";
+        /** InstallmentPlan */
+        InstallmentPlan: {
+            /** Name */
+            name: string;
+            /** Card */
+            card: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Installment */
+            installment: number;
+            /** Installments */
+            installments: number;
+            /** Remaining Cents */
+            remaining_cents: number;
+            /** Last Month */
+            last_month: string;
+        };
+        /** Investment */
+        Investment: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["InvestmentKind"];
+            /** Rate */
+            rate: number | null;
+            /** Taxed */
+            taxed: boolean;
+            /** Note */
+            note: string;
+            plan: components["schemas"]["Plan"] | null;
+            /** Value Cents */
+            value_cents: number;
+            /** Estimated */
+            estimated: boolean;
+            /** Has Estimate */
+            has_estimate: boolean;
+            /** Confirmed Cents */
+            confirmed_cents: number | null;
+            /** Confirmed Date */
+            confirmed_date: string | null;
+            /** Own Cents */
+            own_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Withdrawn Cents */
+            withdrawn_cents: number;
+            /** Earned Cents */
+            earned_cents: number;
+            /** Net Cents */
+            net_cents: number | null;
+            /** Real Rate */
+            real_rate: number | null;
+            /** Moves */
+            moves: components["schemas"]["Move"][];
+        };
+        /** InvestmentIdArgs */
+        InvestmentIdArgs: {
+            /** Id */
+            id: number;
+        };
+        /**
+         * InvestmentKind
+         * @enum {string}
+         */
+        InvestmentKind: "cdi" | "fixed" | "pension" | "other";
+        /** InvestmentMoveArgs */
+        InvestmentMoveArgs: {
+            /**
+             * Investimento
+             * @description Nome ou número
+             */
+            investment: string;
+            /**
+             * Valor
+             * @description Valor em reais, ex.: 32.50
+             */
+            amount: number | string;
+            /**
+             * Tipo
+             * @description own=coloquei, withdraw=retirei
+             * @default own
+             */
+            kind: components["schemas"]["MoveKind"];
+            /**
+             * Data
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+        };
+        /** InvestmentPlanArgs */
+        InvestmentPlanArgs: {
+            /** Id */
+            id: number;
+            /** Meu aporte por mês */
+            own: number | string;
+            /**
+             * Aporte da empresa por mês
+             * @default 0
+             */
+            company: number | string;
+            /** Dia do mês */
+            day: number;
+        };
+        /**
+         * InvestmentUpdateArgs
+         * @description O número de verdade: o saldo de agora ou quanto rendeu desde o último.
+         */
+        InvestmentUpdateArgs: {
+            /**
+             * Investimento
+             * @description Nome ou número
+             */
+            investment: string;
+            /** Saldo atual */
+            balance?: number | string | null;
+            /** Quanto rendeu desde o último saldo */
+            earned?: (number | string) | null;
+            /**
+             * Data
+             * @description Vazio = hoje
+             */
+            date?: string | null;
         };
         /** ItemIn */
         ItemIn: {
@@ -1979,7 +2856,17 @@ export interface components {
             /** Min Target */
             min_target?: number | null;
         };
+        /**
+         * ItemKind
+         * @enum {string}
+         */
+        ItemKind: "purchase" | "refund" | "fee" | "loan" | "aside" | "previous" | "payment";
         JsonValue: unknown;
+        /** KeyArgs */
+        KeyArgs: {
+            /** Sugestão */
+            key: string;
+        };
         /**
          * Kind
          * @enum {string}
@@ -2000,10 +2887,30 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** LinkAgendaArgs */
+        LinkAgendaArgs: {
+            /** Title */
+            title: string;
+            /**
+             * Modo
+             * @description null = desligar
+             */
+            mode_id: number | null;
+        };
         /** LinkArgs */
         LinkArgs: {
             /** Hábito */
             habit_id: number | null;
+        };
+        /** LinkBillArgs */
+        LinkBillArgs: {
+            /**
+             * Conta
+             * @description Nome ou número
+             */
+            bill: string;
+            /** Lançamento */
+            transaction_id: number;
         };
         /** ListTasksArgs */
         ListTasksArgs: {
@@ -2025,6 +2932,20 @@ export interface components {
              * @enum {string}
              */
             method: "session" | "token";
+        };
+        /** MerchantTotal */
+        MerchantTotal: {
+            /** Merchant */
+            merchant: string;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Category */
+            category: string;
+            /** Count */
+            count: number;
+            /** Total Cents */
+            total_cents: number;
         };
         /** Mode */
         Mode: {
@@ -2060,10 +2981,20 @@ export interface components {
             min_target: number | null;
         };
         /**
+         * ModeLink
+         * @description Com este compromisso na agenda, o dia fica neste modo.
+         */
+        ModeLink: {
+            /** Name */
+            name: string;
+            /** Mode Id */
+            mode_id: number;
+        };
+        /**
          * ModeSource
          * @enum {string}
          */
-        ModeSource: "chosen" | "rule" | "default";
+        ModeSource: "chosen" | "agenda" | "rule" | "default";
         /** ModuleInfo */
         ModuleInfo: {
             /** Name */
@@ -2103,6 +3034,24 @@ export interface components {
             /** Categories */
             categories: components["schemas"]["CategoryTotal"][];
         };
+        /** Move */
+        Move: {
+            /** Id */
+            id: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            kind: components["schemas"]["MoveKind"];
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /**
+         * MoveKind
+         * @enum {string}
+         */
+        MoveKind: "own" | "company" | "withdraw" | "balance";
         /** NewBillArgs */
         NewBillArgs: {
             /** Nome da conta */
@@ -2122,9 +3071,52 @@ export interface components {
             kind: components["schemas"]["Kind"];
             /**
              * Categoria
-             * @default outros
+             * @description Vazio = o Jarvis escolhe pelo nome do lugar
              */
-            category: string;
+            category?: string | null;
+            /**
+             * No cartão
+             * @description true só se é cobrada sozinha no cartão
+             * @default false
+             */
+            on_card: boolean;
+        };
+        /** NewInvestmentArgs */
+        NewInvestmentArgs: {
+            /** Nome do investimento */
+            name: string;
+            /**
+             * Tipo
+             * @description pension=previdência, other=sem taxa
+             * @default cdi
+             */
+            kind: components["schemas"]["InvestmentKind"];
+            /**
+             * Taxa
+             * @description cdi: % do CDI, ex.: 110. fixed: % por ano, ex.: 12.5
+             */
+            rate?: (number | string) | null;
+            /**
+             * Paga imposto
+             * @description LCI e LCA: false
+             * @default true
+             */
+            taxed: boolean;
+            /**
+             * Observação
+             * @default
+             */
+            note: string;
+            /**
+             * Saldo de hoje
+             * @description Em reais
+             */
+            balance: number | string;
+            /**
+             * Quanto já foi aplicado
+             * @description Só se a pessoa disser
+             */
+            invested?: number | string | null;
         };
         /** NoArgs */
         NoArgs: Record<string, never>;
@@ -2271,11 +3263,69 @@ export interface components {
              */
             month?: string | null;
         };
+        /** PhraseArgs */
+        PhraseArgs: {
+            /** Frase */
+            text: string;
+        };
+        /** Plan */
+        Plan: {
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /** Own Cents */
+            own_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Day */
+            day: number;
+        };
+        /** Portfolio */
+        Portfolio: {
+            /** Investments */
+            investments: components["schemas"]["Investment"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Pension Cents */
+            pension_cents: number;
+            /** Own Cents */
+            own_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Withdrawn Cents */
+            withdrawn_cents: number;
+            /** Earned Cents */
+            earned_cents: number;
+            /** Monthly Own Cents */
+            monthly_own_cents: number;
+            /** Monthly Company Cents */
+            monthly_company_cents: number;
+            /** Cdi */
+            cdi: number | null;
+            /** Cdi Date */
+            cdi_date: string | null;
+            /** Projections */
+            projections: components["schemas"]["Projection"][];
+        };
         /**
          * Priority
          * @enum {string}
          */
         Priority: "low" | "medium" | "high";
+        /**
+         * Projection
+         * @description PROJEÇÃO, se a taxa de hoje e os aportes continuarem iguais. Sem descontar imposto.
+         */
+        Projection: {
+            /** Years */
+            years: number;
+            /** Total Cents */
+            total_cents: number;
+            /** Put Cents */
+            put_cents: number;
+        };
         /** Proposal */
         Proposal: {
             /** Id */
@@ -2299,12 +3349,28 @@ export interface components {
          * @enum {string}
          */
         ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired";
+        /** ReadStatementArgs */
+        ReadStatementArgs: {
+            /** Nome do arquivo */
+            name: string;
+            /** Arquivo em base64 */
+            content: string;
+            /** Card */
+            card?: string | null;
+            /** Vencimento */
+            due_date?: string | null;
+        };
         /** RecallArgs */
         RecallArgs: {
             /** Id */
             id: number;
             /** Lembrou */
             remembered: boolean;
+        };
+        /** RemoveMoveArgs */
+        RemoveMoveArgs: {
+            /** Id do movimento */
+            id: number;
         };
         /** Response[Agenda] */
         Response_Agenda_: {
@@ -2338,6 +3404,28 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Battery"] | null;
+        };
+        /** Response[CardPreview] */
+        Response_CardPreview_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["CardPreview"] | null;
+        };
+        /** Response[CardsOverview] */
+        Response_CardsOverview_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["CardsOverview"] | null;
         };
         /** Response[DayNote] */
         Response_DayNote_: {
@@ -2382,6 +3470,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Event"] | null;
+        };
+        /** Response[InboxContent] */
+        Response_InboxContent_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["InboxContent"] | null;
         };
         /** Response[Library] */
         Response_Library_: {
@@ -2472,6 +3571,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Overview"] | null;
         };
+        /** Response[Portfolio] */
+        Response_Portfolio_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Portfolio"] | null;
+        };
         /** Response[Rituals] */
         Response_Rituals_: {
             /**
@@ -2493,6 +3603,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["RoutineConfig"] | null;
+        };
+        /** Response[SuggestionResult] */
+        Response_SuggestionResult_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["SuggestionResult"] | null;
         };
         /** Response[Task] */
         Response_Task_: {
@@ -2548,6 +3669,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Turn"] | null;
+        };
+        /** Response[Understood] */
+        Response_Understood_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Understood"] | null;
         };
         /** Response[Volume] */
         Response_Volume_: {
@@ -2606,6 +3738,18 @@ export interface components {
             /** Data */
             data?: components["schemas"]["Hit"][] | null;
         };
+        /** Response[list[InboxFile]] */
+        Response_list_InboxFile__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["InboxFile"][] | null;
+        };
         /** Response[list[ModuleInfo]] */
         Response_list_ModuleInfo__: {
             /**
@@ -2654,6 +3798,18 @@ export interface components {
             /** Data */
             data?: components["schemas"]["PastReview"][] | null;
         };
+        /** Response[list[Suggestion]] */
+        Response_list_Suggestion__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Suggestion"][] | null;
+        };
         /** Response[list[Task]] */
         Response_list_Task__: {
             /**
@@ -2701,6 +3857,8 @@ export interface components {
             focus: string | null;
             /** Review Week */
             review_week: string | null;
+            /** Usual */
+            usual: number[];
         };
         /** RoutineConfig */
         RoutineConfig: {
@@ -2712,6 +3870,10 @@ export interface components {
             habits: components["schemas"]["Habit"][];
             /** Rules */
             rules: components["schemas"]["Rule"][];
+            /** Links */
+            links: components["schemas"]["ModeLink"][];
+            /** Holiday Mode Id */
+            holiday_mode_id: number | null;
         };
         /** Rule */
         Rule: {
@@ -2865,6 +4027,98 @@ export interface components {
             /** Hora do aviso da revisão de domingo */
             review_time?: components["schemas"]["_Clock"];
         };
+        /** SkipArgs */
+        SkipArgs: {
+            /** Id */
+            id: number;
+            /**
+             * Dia
+             * Format: date
+             */
+            date: string;
+        };
+        /** Statement */
+        Statement: {
+            /** Id */
+            id: number;
+            /** Card */
+            card: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Spent Cents */
+            spent_cents: number;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Fees Cents */
+            fees_cents: number;
+            /** Refunds Cents */
+            refunds_cents: number;
+            /** Loan Cents */
+            loan_cents: number;
+            /** Aside Cents */
+            aside_cents: number;
+            /** Previous Cents */
+            previous_cents: number;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Categories */
+            categories: components["schemas"]["CategoryTotal"][];
+            /** Merchants */
+            merchants: components["schemas"]["MerchantTotal"][];
+        };
+        /** StatementIdArgs */
+        StatementIdArgs: {
+            /** Id */
+            id: number;
+        };
+        /** StatementRef */
+        StatementRef: {
+            /** Id */
+            id: number;
+            /** Card */
+            card: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Spent Cents */
+            spent_cents: number;
+        };
+        /**
+         * Suggestion
+         * @description Algo que o Jarvis percebeu. Nada acontece antes do toque.
+         */
+        Suggestion: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Accept */
+            accept: string;
+            /** Link */
+            link: string | null;
+        };
+        /** SuggestionResult */
+        SuggestionResult: {
+            /** Left */
+            left: components["schemas"]["Suggestion"][];
+            /** Can Undo */
+            can_undo: boolean;
+        };
         /** Task */
         Task: {
             /** Id */
@@ -2885,6 +4139,8 @@ export interface components {
             created_at: string;
             /** Done At */
             done_at: string | null;
+            /** Repeat */
+            repeat: string | null;
         };
         /**
          * TaskFilter
@@ -2999,10 +4255,40 @@ export interface components {
             created_at: string;
         };
         /**
+         * Understood
+         * @description O que o Jarvis entendeu de uma frase, para a pessoa conferir.
+         */
+        Understood: {
+            /** Title */
+            title: string;
+            /** Due Date */
+            due_date?: string | null;
+            /** Due Time */
+            due_time?: string | null;
+            /** Repeat */
+            repeat?: string | null;
+        };
+        /**
          * Unit
          * @enum {string}
          */
         Unit: "check" | "minutes" | "pages";
+        /**
+         * UpcomingMonth
+         * @description PREVISÃO: só as parcelas que já existem. Compras novas entram por cima.
+         */
+        UpcomingMonth: {
+            /** Month */
+            month: string;
+            /** Purchases Cents */
+            purchases_cents: number;
+            /** Loan Cents */
+            loan_cents: number;
+            /** Total Cents */
+            total_cents: number;
+            /** Count */
+            count: number;
+        };
         /** ViewArgs */
         ViewArgs: {
             /**
@@ -3560,6 +4846,90 @@ export interface operations {
             };
         };
     };
+    tarefas_entender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhraseArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Understood_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tarefas_anotar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhraseArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Task_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     tarefas_listar: {
         parameters: {
             query?: never;
@@ -3906,6 +5276,90 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["IdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_pular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_voltar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipArgs"];
             };
         };
         responses: {
@@ -4526,6 +5980,90 @@ export interface operations {
             };
         };
     };
+    planejamento_ligar_pagamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_desfazer_pagamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillMonthArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     planejamento_atualizar_liberdade: {
         parameters: {
             query?: never;
@@ -4546,6 +6084,594 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardsArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_ler: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadStatementArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardPreview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_importar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportStatementArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_classificar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementIdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_novo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvestmentArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_movimentar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentMoveArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_atualizar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentUpdateArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_editar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditInvestmentArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_aporte_automatico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentPlanArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_remover_movimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveMoveArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentIdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_definir_cdi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdiArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
@@ -5408,6 +7534,90 @@ export interface operations {
             };
         };
     };
+    rotina_ligar_agenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkAgendaArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rotina_modo_feriado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolidayModeArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     revisao_hoje: {
         parameters: {
             query?: never;
@@ -5502,6 +7712,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveDayArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Rituals_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_fechar_dia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseDayArgs"];
             };
         };
         responses: {
@@ -5806,6 +8058,300 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_Hit__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_InboxFile__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_abrir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_InboxContent_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_guardar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_InboxFile__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Suggestion__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_aceitar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_SuggestionResult_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_desfazer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_SuggestionResult_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_dispensar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_SuggestionResult_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

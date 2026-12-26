@@ -1,4 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#007a7b"/>
-  <text x="32" y="45" text-anchor="middle" font-family="Geist, ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="40" font-weight="600" fill="#fcfcfc">J</text>
+  <defs>
+    <radialGradient id="body" cx=".5" cy=".45" r=".55">
+      <stop offset="0" stop-color="#1b2a63"/><stop offset=".65" stop-color="#0d1238"/><stop offset="1" stop-color="#070818"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="42" y1="12" x2="19" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e9ffff"/><stop offset=".3" stop-color="#9fe9ff"/><stop offset=".62" stop-color="#d9c8ff"/><stop offset="1" stop-color="#ffc4ec"/>
+    </linearGradient>
+    <linearGradient id="cool" x1="44" y1="10" x2="26" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#27f0e6"/><stop offset=".6" stop-color="#2f86ff"/><stop offset="1" stop-color="#7a4bff"/>
+    </linearGradient>
+    <linearGradient id="warm" x1="12" y1="36" x2="46" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff5aa8"/><stop offset=".55" stop-color="#c04bff"/><stop offset="1" stop-color="#5b5bff"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="50" y1="8" x2="12" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5ff5f0"/><stop offset=".5" stop-color="#4a6cff"/><stop offset="1" stop-color="#ff5fb8"/>
+    </linearGradient>
+    <filter id="b7" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="b3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.6"/></filter>
+    <filter id="b1" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".9"/></filter>
+    <clipPath id="ball"><circle cx="32" cy="32" r="31"/></clipPath>
+  </defs>
+  <g clip-path="url(#ball)" fill="none" stroke-linecap="round">
+    <rect width="64" height="64" fill="url(#body)"/>
+    <circle cx="32" cy="32" r="30" stroke="url(#rim)" stroke-width="7" opacity=".9" filter="url(#b3)"/>
+    <ellipse cx="46" cy="20" rx="13" ry="15" fill="#12b9d6" opacity=".5" filter="url(#b7)"/>
+    <ellipse cx="19" cy="46" rx="15" ry="12" fill="#e13fb4" opacity=".55" filter="url(#b7)"/>
+    <ellipse cx="43" cy="49" rx="13" ry="10" fill="#5a3cff" opacity=".6" filter="url(#b7)"/>
+    <path d="M42 11 C48 26 45 43 34 49 C27 53 19 49 16 40" stroke="url(#cool)" stroke-width="9" opacity=".75" filter="url(#b3)"/>
+    <path d="M37 12 C38 28 43 38 36 47 C29 55 15 50 14 36" stroke="url(#warm)" stroke-width="7" opacity=".7" filter="url(#b3)"/>
+    <path d="M40 14.5 C41.5 24 42 32 39.5 40 C37 48 29.5 51 23.5 47.5 C20 45.5 18.3 42.5 18 39" stroke="url(#beam)" stroke-width="7" opacity=".8" filter="url(#b1)"/>
+    <path d="M40 14.5 C41.5 24 42 32 39.5 40 C37 48 29.5 51 23.5 47.5 C20 45.5 18.3 42.5 18 39" stroke="#fff" stroke-width="4.2" opacity=".92" filter="url(#b1)"/>
+  </g>
 </svg>

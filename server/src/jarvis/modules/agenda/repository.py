@@ -90,6 +90,21 @@ class AgendaRepository:
         )
         return int(cursor.lastrowid or 0)
 
+    def skips(self, start: date, end: date) -> set[tuple[int, date]]:
+        rows = self._db.query(
+            "SELECT event_id, date FROM agenda_skips WHERE date BETWEEN ? AND ?",
+            (start.isoformat(), end.isoformat()),
+        )
+        return {(row["event_id"], date.fromisoformat(row["date"])) for row in rows}
+
+    def set_skip(self, event_id: int, day: date, skipped: bool) -> None:
+        sql = (
+            "INSERT OR IGNORE INTO agenda_skips (event_id, date) VALUES (?, ?)"
+            if skipped
+            else "DELETE FROM agenda_skips WHERE event_id = ? AND date = ?"
+        )
+        self._db.execute(sql, (event_id, day.isoformat()))
+
     def remove(self, event_id: int) -> None:
         self._db.execute("DELETE FROM agenda_events WHERE id = ?", (event_id,))
 

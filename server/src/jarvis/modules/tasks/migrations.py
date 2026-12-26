@@ -29,4 +29,13 @@ ALTER TABLE tasks ADD COLUMN due_time TEXT
     CHECK (due_time IS NULL OR strftime('%H:%M', due_time) = due_time);
 """
 
-ALL = [V1, V2]  # versão N = ALL[N - 1]
+# Quando o prazo foi escolhido: marcar uma hora que já passou não é um aviso perdido.
+V3 = "ALTER TABLE tasks ADD COLUMN due_set_at TEXT;"
+
+# A repetição, em português ("toda segunda"), e a tarefa concluída que deu origem a esta.
+V4 = """
+ALTER TABLE tasks ADD COLUMN repeat TEXT;
+ALTER TABLE tasks ADD COLUMN after_id INTEGER REFERENCES tasks (id) ON DELETE SET NULL;
+"""
+
+ALL = [V1, V2, V3, V4]  # versão N = ALL[N - 1]

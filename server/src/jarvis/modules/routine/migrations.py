@@ -75,4 +75,15 @@ INSERT INTO routine_modes (id, name, is_default) VALUES
 INSERT INTO routine_rules (mode_id, weekdays) VALUES (5, '5,6');
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+V2 = """
+-- Quando um compromisso com este nome está na agenda, o dia fica neste modo ("Cálculo" → Aula).
+CREATE TABLE routine_links (
+    title   TEXT    PRIMARY KEY,           -- sem acento e em minúsculas
+    name    TEXT    NOT NULL,              -- como a pessoa escreveu
+    mode_id INTEGER NOT NULL REFERENCES routine_modes (id) ON DELETE CASCADE
+);
+ALTER TABLE routine_settings ADD COLUMN holiday_mode_id INTEGER
+    REFERENCES routine_modes (id) ON DELETE SET NULL;
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

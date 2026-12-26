@@ -1,11 +1,14 @@
+import { utimes, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 // Senha definida em e2e/serve.sh (banco temporário, só para este teste).
 const PASSWORD = 'senha-do-teste-e2e'
 
 /** O dia no fuso do servidor e do navegador do teste. A máquina do CI vive em UTC. */
-function saoPauloDate(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+function saoPauloDate(daysAgo = 0): string {
+  return new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 }
 
 async function login(page: Page) {
@@ -46,6 +49,30 @@ test('login → adicionar → concluir → recarregar → continua lá', async (
   await expect(page.getByRole('heading', { name: 'Tarefas' })).toBeVisible()
   await page.getByRole('button', { name: /Concluídas/ }).click()
   await expect(page.getByRole('checkbox', { name: `Reabrir “${title}”` })).toBeChecked()
+})
+
+test('tarefas: entende a frase, volta ao concluir e some ao desfazer', async ({ page }) => {
+  await login(page)
+  await open(page, 'Tarefas')
+  const box = page.getByLabel('Nova tarefa')
+  await box.fill('regar a horta amanhã às 9h')
+  await expect(page.getByRole('status')).toContainText('Regar a horta · amanhã 09:00')
+  await page.getByRole('button', { name: /Deixar sem data/ }).click()
+  await expect(page.getByRole('status')).toBeHidden()
+  await box.fill('')
+
+  await box.fill('regar a horta a cada 3 dias') // Enter antes de a ficha aparecer
+  await page.keyboard.press('Enter')
+  const done = page.getByRole('checkbox', { name: 'Concluir “Regar a horta”' })
+  const row = page.getByRole('button', { name: /Regar a horta/ })
+  await expect(done).toBeEnabled()
+  await expect(row).toContainText('hoje')
+  await done.click()
+  await expect(row).not.toContainText('hoje')
+  await expect(done).toBeEnabled()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(row).toContainText('hoje')
+  await expect(done).toHaveCount(1)
 })
 
 test('conversa: registra um gasto direto e só apaga com o ok', async ({ page }) => {
@@ -334,10 +361,42 @@ test('agenda: marca, repete, edita e aparece em Hoje', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(event).toContainText('18:30–22:00')
 
+  // Só nesta semana não tem; o modo Aula vale nas outras.
+  await event.click()
+  await page.getByLabel('Modo da rotina nesses dias').selectOption({ label: 'Aula' })
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await event.click()
+  await expect(page.getByLabel('Modo da rotina nesses dias')).toHaveValue('2')
+  await page.getByRole('button', { name: /^Não tem em/ }).click()
+  await expect(event).toContainText('neste dia não tem')
+  await event.click()
+  await page.getByRole('button', { name: /^Vai ter, sim, em/ }).click()
+  await expect(event).not.toContainText('neste dia não tem')
+
   // A série mudou inteira, sem perder o dia de hoje.
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
   await expect(page.getByText('Aula de cálculo').first()).toBeVisible()
   await expect(page.getByText('18:30–22:00').first()).toBeVisible()
+})
+
+test('sugestão: aceita com um toque, desfaz e dispensa', async ({ page }) => {
+  await login(page)
+  for (const days of [2, 3, 4]) {
+    await page.request.post('/api/tarefas/add', { data: { title: `Atrasada ${days}`, due_date: saoPauloDate(days) } })
+  }
+  await page.reload()
+  const card = page.getByRole('region', { name: 'Sugestão' })
+  // Perto de um feriado há outras na frente.
+  await expect(card).toBeVisible()
+  while (!(await card.textContent())?.includes('ficaram para trás')) {
+    const before = await card.textContent()
+    await card.getByRole('button', { name: 'Não sugerir mais isso' }).click()
+    await expect(card).not.toHaveText(before ?? '')
+  }
+  await card.getByRole('button', { name: 'Trazer' }).click()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(page.getByText('Desfeito.')).toBeVisible()
+  await expect(card).toBeHidden()
 })
 
 test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', async ({ page }) => {
@@ -378,4 +437,109 @@ test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', asy
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/conversa$/)
   await expect(page.getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
+})
+
+test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ page }) => {
+  await login(page)
+  await open(page, 'Conversa')
+  const day = saoPauloDate()
+  const file = [
+    'date,title,amount',
+    `${day},Loja Azul - Parcela 1/3,"50,00"`,
+    `${day},Quitanda Sol,"12,50"`,
+    `${day},Multa por fatura atrasada,"8,00"`,
+    `${day},Pagamento recebido,"- 1.300,00"`,
+  ].join('\n')
+  const statement = { name: 'Banco_2030-01-06.csv', mimeType: 'text/csv', buffer: Buffer.from(file) }
+  await page.getByLabel('Fatura para o Jarvis').setInputFiles(statement)
+
+  // Confere antes de gravar: nome e vencimento saem do arquivo.
+  const preview = page.getByRole('dialog', { name: 'Conferir a fatura' })
+  await expect(preview.getByLabel('Cartão')).toHaveValue('Banco')
+  await expect(preview.getByLabel('Vencimento', { exact: true })).toHaveValue('2030-01-06')
+  await expect(preview).toContainText('R$ 70,50')
+  await preview.getByRole('button', { name: 'Gravar a fatura' }).click()
+  await expect(preview).toBeHidden()
+
+  await expect(page.getByRole('list', { name: 'Vale atenção' })).toContainText('Atraso custou R$ 8,00')
+  const next = page.getByRole('list', { name: 'Próximas faturas' }).getByRole('listitem')
+  await expect(next).toHaveCount(2)
+  await expect(next.first()).toContainText('R$ 50,00')
+
+  // Corrigir a categoria vale também em Finanças.
+  await page.getByRole('list', { name: 'Onde foi' }).getByRole('button', { name: /Quitanda Sol/ }).click()
+  await page.getByLabel('Categoria').fill('feira')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await open(page, 'Finanças')
+  await expect(page.getByRole('button', { name: /Quitanda Sol/ })).toContainText('feira')
+  await expect(page.getByRole('link', { name: /Faturas do cartão/ })).toContainText('R$ 50,00 em parcelas')
+
+  // O lembrete de pagar, e o erro claro para o arquivo errado.
+  await page.getByRole('link', { name: /Faturas do cartão/ }).click()
+  await page.getByLabel('Arquivo da fatura').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') })
+  await expect(page.getByRole('alert')).toContainText('PDF ainda não leio')
+  await page.keyboard.press('Escape')
+  await open(page, 'Tarefas')
+  await expect(page.getByRole('checkbox', { name: 'Concluir “Pagar a fatura Banco”' })).toBeVisible()
+})
+
+test('investimentos: cadastra, põe a empresa na previdência e corrige com o saldo real', async ({ page }) => {
+  await login(page)
+  await open(page, 'Finanças')
+  await page.getByRole('link', { name: /^Investimentos/ }).click()
+  await page.getByRole('button', { name: 'Adicionar' }).click()
+  await page.getByLabel('Nome').fill('CDB Azul')
+  await page.getByLabel('Quanto do CDI (%)').fill('110')
+  await page.getByLabel('Saldo de hoje (R$)').fill('1.000,00')
+  await page.getByLabel('Já aplicado (opcional)').fill('900')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await page.getByLabel('CDI por ano (%)').fill('13,65')
+  await page.getByRole('button', { name: 'Usar', exact: true }).click()
+  await expect(page.getByText('CDI de hoje: 13,65% ao ano')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Adicionar' }).click()
+  await page.getByLabel('Nome').fill('Previdência')
+  await page.getByLabel('Tipo').selectOption('pension')
+  await page.getByLabel('Saldo de hoje (R$)').fill('5000')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  const list = page.getByRole('list', { name: 'Investimentos' })
+  await list.getByRole('button', { name: /Previdência/ }).click()
+  await page.getByText('Aporte automático').click()
+  await page.getByLabel('Eu, por mês (R$)').fill('300')
+  await page.getByLabel('A empresa, por mês (R$)').fill('300')
+  await page.getByRole('button', { name: 'Salvar o aporte' }).click()
+  await expect(list.getByRole('button', { name: /Previdência/ })).toContainText('Entram R$ 600,00 todo dia 5, R$ 300,00 da empresa')
+  await expect(page.getByRole('list', { name: 'Projeção' }).getByRole('listitem')).toHaveCount(3)
+
+  // O saldo real corrige, e a previdência fica fora da meta de liberdade.
+  await list.getByRole('button', { name: /CDB Azul/ }).click()
+  await page.getByLabel('Saldo que aparece (R$)').fill('1.012,30')
+  await page.getByRole('button', { name: 'Atualizar com o valor real' }).click()
+  await expect(list.getByRole('button', { name: /CDB Azul/ })).toContainText('+R$ 112,30')
+  await page.getByRole('button', { name: 'Usar R$ 1.012,30 na meta de liberdade' }).click()
+  await page.getByRole('link', { name: 'Voltar para Finanças' }).click()
+  await expect(page.getByRole('link', { name: /^Investimentos/ })).toContainText('R$ 6.012,30 hoje')
+  await expect(page.getByRole('region', { name: 'Liberdade' })).toContainText('Atualizar')
+})
+
+test('entrada: a fatura deixada na pasta espera a conferência', async ({ page }) => {
+  const file = join(process.env.TMPDIR ?? tmpdir(), `jarvis-e2e-entrada-${process.env.E2E_PORT ?? '8765'}`, 'Cartão Lua.csv')
+  await writeFile(file, `date,title,amount\n${saoPauloDate(3)},Livraria Sol,"41,00"\n`)
+  const before = new Date(Date.now() - 60_000)
+  await utimes(file, before, before) // já terminou de ser copiado
+
+  await login(page)
+  const card = page.getByRole('region', { name: 'Sugestão' })
+  await expect(card).toContainText('Chegou “Cartão Lua.csv”')
+  await card.getByRole('button', { name: 'Conferir' }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet).toContainText('Livraria Sol')
+  await sheet.getByLabel('Vencimento', { exact: true }).fill(saoPauloDate(-10))
+  await sheet.getByRole('button', { name: 'Gravar a fatura' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('Livraria Sol')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
+  await expect(page.getByText('Chegou “Cartão Lua.csv”')).toBeHidden()
 })

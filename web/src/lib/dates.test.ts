@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, formatDue, formatMoment, groupTasks, todayISO } from './dates'
+import { addDays, formatDue, formatMoment, groupTasks, repeatChoices, todayISO } from './dates'
 
 describe('formatDue', () => {
   const today = '2026-11-17' // terça
@@ -13,6 +13,14 @@ describe('formatDue', () => {
     ['2027-01-04', 'seg 04/01/2027'],
   ])('%s → %s', (iso, expected) => {
     expect(formatDue(iso, today)).toBe(expected)
+  })
+})
+
+describe('repeatChoices', () => {
+  it('oferece as do dia e guarda a atual', () => {
+    expect(repeatChoices('2026-11-21', null)).toEqual(['todo dia', 'todo dia útil', 'todo sábado', 'todo dia 21'])
+    expect(repeatChoices('2026-11-17', 'a cada 10 dias')[0]).toBe('a cada 10 dias')
+    expect(repeatChoices('2026-11-17', 'toda terça')).toHaveLength(4)
   })
 })
 

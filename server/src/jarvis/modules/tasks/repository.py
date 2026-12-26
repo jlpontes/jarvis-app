@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from jarvis.core.database import Database, has_words
 from jarvis.modules.tasks.models import Priority, Task, TaskFilter
 
-_COLUMNS = "id, title, due_date, due_time, priority, done, created_at, done_at"
+_COLUMNS = "id, title, due_date, due_time, priority, done, created_at, done_at, repeat"
 
 # Ordem da lista: pendentes antes de concluídas; atrasadas primeiro; prioridade alta → baixa;
 # prazo mais próximo primeiro (sem prazo por último); hora; depois a ordem de criação.
@@ -43,6 +43,7 @@ def _from_row(row: sqlite3.Row) -> Task:
         done=bool(row["done"]),
         created_at=created_at,
         done_at=_from_db_timestamp(row["done_at"]),
+        repeat=row["repeat"],
     )
 
 
@@ -57,17 +58,22 @@ class TaskRepository:
         priority: Priority,
         now: datetime,
         due_time: str | None = None,
+        repeat: str | None = None,
+        after_id: int | None = None,
     ) -> Task:
         with self._db.transaction():
             cursor = self._db.execute(
-                "INSERT INTO tasks (title, due_date, due_time, priority, created_at)"
-                " VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO tasks (title, due_date, due_time, priority, created_at, due_set_at,"
+                " repeat, after_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     title,
                     due_date.isoformat() if due_date else None,
                     due_time,
                     priority,
                     to_db_timestamp(now),
+                    to_db_timestamp(now),
+                    repeat,
+                    after_id,
                 ),
             )
         task = self.find(int(cursor.lastrowid or 0))
@@ -93,14 +99,15 @@ class TaskRepository:
             )
         return [_from_row(row) for row in rows]
 
-    def with_time(self, first: date, last: date) -> list[Task]:
-        """Pendentes com hora marcada, com prazo entre os dois dias (inclusive)."""
+    def with_time(self, first: date, last: date) -> list[tuple[Task, datetime]]:
+        """Pendentes com hora marcada entre os dois dias, e quando essa hora foi escolhida."""
         rows = self._db.query(
-            f"SELECT {_COLUMNS} FROM tasks WHERE done = 0 AND due_time IS NOT NULL"
+            f"SELECT {_COLUMNS}, COALESCE(due_set_at, created_at) AS chosen_at FROM tasks"
+            " WHERE done = 0 AND due_time IS NOT NULL"
             " AND due_date BETWEEN ? AND ? ORDER BY due_date, due_time, id",
             (first.isoformat(), last.isoformat()),
         )
-        return [_from_row(row) for row in rows]
+        return [(_from_row(row), datetime.fromisoformat(row["chosen_at"])) for row in rows]
 
     def search(self, words: Sequence[str], limit: int) -> Sequence[Task]:
         """As que têm todas as palavras: pendentes antes, depois as mais novas."""
@@ -123,6 +130,16 @@ class TaskRepository:
                 ),
             )
 
+    def born_from(self, task_id: int) -> Task | None:
+        """A tarefa que nasceu quando esta, que se repete, foi concluída."""
+        row = self._db.query_one(
+            f"SELECT {_COLUMNS} FROM tasks WHERE after_id = ? ORDER BY id DESC LIMIT 1", (task_id,)
+        )
+        return _from_row(row) if row is not None else None
+
+    def set_repeat(self, task_id: int, repeat: str | None) -> None:
+        self._db.execute("UPDATE tasks SET repeat = ? WHERE id = ?", (repeat, task_id))
+
     def update(
         self,
         task_id: int,
@@ -131,9 +148,9 @@ class TaskRepository:
         due_date: date | None = None,
         priority: Priority | None = None,
         due_time: str | None = None,
-        set_due: bool = False,
+        set_due: datetime | None = None,
     ) -> None:
-        """Atualiza só o que foi passado. `set_due=True` grava prazo e hora mesmo se forem None."""
+        """Atualiza só o que foi passado. Com `set_due` (agora), grava prazo e hora, até None."""
         with self._db.transaction():
             if title is not None:
                 self._db.execute("UPDATE tasks SET title = ? WHERE id = ?", (title, task_id))
@@ -141,8 +158,13 @@ class TaskRepository:
                 self._db.execute("UPDATE tasks SET priority = ? WHERE id = ?", (priority, task_id))
             if set_due:
                 self._db.execute(
-                    "UPDATE tasks SET due_date = ?, due_time = ? WHERE id = ?",
-                    (due_date.isoformat() if due_date else None, due_time, task_id),
+                    "UPDATE tasks SET due_date = ?, due_time = ?, due_set_at = ? WHERE id = ?",
+                    (
+                        due_date.isoformat() if due_date else None,
+                        due_time,
+                        to_db_timestamp(set_due),
+                        task_id,
+                    ),
                 )
 
     def remove(self, task_id: int) -> bool:

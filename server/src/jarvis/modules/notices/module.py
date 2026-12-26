@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 
 # Mostra (título, texto) na tela ou lança JarvisError.
 type Notify = Callable[[str, str], None]
+type Due = tuple[str, str, str]  # (chave, título, texto)
 
 # O Mac pode estar dormindo na hora certa. Ao acordar, ainda vale avisar dentro destes prazos.
 TASK_GRACE = timedelta(hours=12)
@@ -83,19 +84,32 @@ class NoticesModule(Module):
 
     # --- Na hora certa ---
 
-    def _due(self, ctx: Context) -> Iterator[tuple[str, str, str]]:
-        """(chave, título, texto) de tudo que já deveria ter sido avisado."""
+    def _due(self, ctx: Context) -> list[Due]:
+        """Tudo que já deveria ter sido avisado. Um erro num tipo de aviso não cala os outros."""
+        found: list[Due] = []
+        for source in (self._tasks, self._events, self._rituals):
+            try:
+                found += source(ctx)
+            except Exception:
+                log.exception("Falha ao preparar avisos: %s", source.__name__)
+        return found
+
+    def _tasks(self, ctx: Context) -> Iterator[Due]:
         now = ctx.now.astimezone(UTC)
-        for task in TaskRepository(ctx.db).with_time(ctx.today - timedelta(days=1), ctx.today):
+        waiting = TaskRepository(ctx.db).with_time(ctx.today - timedelta(days=1), ctx.today)
+        for task, chosen_at in waiting:
             assert task.due_date is not None and task.due_time is not None
             at = _moment(task.due_date, task.due_time, ctx)
-            # Tarefa criada depois da hora marcada não é um aviso perdido.
-            if at <= now <= at + TASK_GRACE and task.created_at <= at:
+            # Uma hora que já tinha passado quando foi escolhida não é um aviso perdido.
+            if at <= now <= at + TASK_GRACE and chosen_at <= at:
                 late = f" (era às {task.due_time})" if now - at > LATE else ""
                 key = f"task:{task.id}:{task.due_date.isoformat()}T{task.due_time}"
                 yield key, f"Lembrete das {task.due_time}", task.title[:300] + late
 
-        for event in events_between(ctx, ctx.today, ctx.today):
+    def _events(self, ctx: Context) -> Iterator[Due]:
+        now = ctx.now.astimezone(UTC)
+        # Até amanhã: o de 00:05 avisa antes da meia-noite.
+        for event in events_between(ctx, ctx.today, ctx.today + timedelta(days=1)):
             if event.start_time is None:
                 continue
             at = _moment(event.date, event.start_time, ctx)
@@ -103,6 +117,7 @@ class NoticesModule(Module):
                 key = f"event:{event.key}T{event.start_time}"
                 yield key, f"Às {event.start_time}", event_line(event)[:300]
 
+    def _rituals(self, ctx: Context) -> Iterator[Due]:
         settings = NoticeRepository(ctx.db).settings()
         if key := self._arrived(ctx, "summary", settings.summary_time, SUMMARY_GRACE):
             yield key, "Resumo do dia", summary.short_text(summary.build(ctx))
@@ -130,7 +145,7 @@ class NoticesModule(Module):
     def deliver_due(self, ctx: Context) -> int:
         """Grava e mostra os avisos que chegaram na hora. Devolve quantos apareceram na tela."""
         repo = NoticeRepository(ctx.db)
-        for key, title, text in list(self._due(ctx)):
+        for key, title, text in self._due(ctx):
             repo.create(key, title, text, ctx.now)
         sent = 0
         for notice in repo.unsent(ctx.now - RETRY_FOR, MAX_ATTEMPTS):

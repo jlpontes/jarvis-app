@@ -4,6 +4,7 @@ import json
 import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socketserver import TCPServer
@@ -13,7 +14,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.api.app import create_app
-from jarvis.assistant.dates import date_notes
 from jarvis.assistant.guards import amounts_in, false_claim, plain_answer
 from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool, ToolCall
 from jarvis.assistant.models import ProposalStatus
@@ -23,6 +23,7 @@ from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import tool_map, tool_schema
 from jarvis.core.config import Settings
 from jarvis.core.database import Database
+from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
@@ -387,6 +388,11 @@ def test_plain_answer(text: str, answer: bool | None) -> None:
 def test_amounts_in_text() -> None:
     text = "gastei R$ 1.234,56, 3 mil de aluguel, 20k no carro e 15."
     assert {int(a * 100) for a in amounts_in(text)} == {123456, 300000, 2000000, 1500}
+
+
+def test_the_value_of_one_installment_was_said() -> None:
+    assert amounts_in("tênis de 300 em 3 vezes") >= {Decimal(300), Decimal(100)}
+    assert Decimal(8) not in amounts_in("fone em 5x de 40")
 
 
 @pytest.mark.parametrize(

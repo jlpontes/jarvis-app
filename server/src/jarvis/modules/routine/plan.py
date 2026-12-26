@@ -8,7 +8,11 @@ from collections import defaultdict
 from collections.abc import Iterable
 from datetime import date, timedelta
 
+from jarvis.core.errors import JarvisError
+from jarvis.core.holidays import holiday
 from jarvis.core.module import Context
+from jarvis.core.text import plain
+from jarvis.modules.agenda.module import all_events
 from jarvis.modules.routine.models import (
     DayDot,
     DayItem,
@@ -21,6 +25,7 @@ from jarvis.modules.routine.models import (
     ModeSource,
     North,
     Rule,
+    Unit,
     Week,
 )
 from jarvis.modules.routine.repository import Checkin, RoutineRepository
@@ -73,6 +78,12 @@ class Planner:
         self._default = next(m for m in self._modes.values() if m.is_default)
         self._rules = repo.rules()
         self._chosen = repo.chosen(start, end)
+        self._holiday_mode = repo.holiday_mode()
+        self._by_agenda: dict[date, tuple[int, str]] = {}
+        if links := {plain(link.name): link.mode_id for link in repo.links()}:
+            for event in all_events(repo.db, start, end):
+                if not event.skipped and (mode_id := links.get(plain(event.title))):
+                    self._by_agenda.setdefault(event.date, (mode_id, event.title))
         self.habits: dict[int, Habit] = {h.id: h for h in repo.habits()}
         self._checkins: dict[date, dict[int, Checkin]] = defaultdict(dict)
         for checkin in repo.checkins(monday_of(start), end):
@@ -81,6 +92,11 @@ class Planner:
     def mode_on(self, day: date) -> tuple[Mode, ModeSource, str | None]:
         if day in self._chosen:
             return self._modes[self._chosen[day]], ModeSource.chosen, None
+        if self._holiday_mode and (name := holiday(day)):
+            return self._modes[self._holiday_mode], ModeSource.agenda, name
+        if day in self._by_agenda:
+            mode_id, title = self._by_agenda[day]
+            return self._modes[mode_id], ModeSource.agenda, title
         if rule := rule_for(day, self._rules):
             return self._modes[rule.mode_id], ModeSource.rule, rule.label
         return self._default, ModeSource.default, None
@@ -197,3 +213,35 @@ def week(ctx: Context, day: date) -> Week:
             total_minutes=repo.north_minutes(date.min, date.max),
         ),
     )
+
+
+ASKED, USUAL = 7, 5  # das últimas 7 vezes que o modo pediu, em pelo menos 5 foi feito
+
+
+def usual_habits(ctx: Context, day: date) -> list[int]:
+    """Hábitos de feito ou não feito que a pessoa quase sempre faz. Só serve para sugerir."""
+    planner = Planner(RoutineRepository(ctx.db), day - timedelta(days=28), day - timedelta(days=1))
+    asked: dict[int, list[bool]] = defaultdict(list)
+    for back in range(1, 29):
+        before = day - timedelta(days=back)
+        for item in planner.mode_on(before)[0].items:
+            habit = planner.habits.get(item.habit_id) if item.habit_id is not None else None
+            if habit and habit.unit is Unit.check and len(asked[habit.id]) < ASKED:
+                asked[habit.id].append(planner.level(before, habit.id) in KEPT)
+    return [habit_id for habit_id, kept in asked.items() if sum(kept) >= USUAL]
+
+
+def complete_habits(ctx: Context, habit_ids: Iterable[int], day: date) -> list[str]:
+    """Registra a meta do dia em cada hábito, sem diminuir o que já havia. Devolve os nomes."""
+    repo = RoutineRepository(ctx.db)
+    planner = Planner(repo, day, day)
+    names: list[str] = []
+    for habit_id in dict.fromkeys(habit_ids):
+        habit = planner.habits.get(habit_id)
+        target, minimum = planner.goal(day, habit_id)
+        if habit is None or target is None:
+            raise JarvisError("Um dos hábitos não faz parte do dia. Abra a tela de novo.")
+        amount = max(target, planner.amount(day, habit_id))
+        repo.put_checkin(Checkin(habit_id, day, amount, target, minimum), ctx.now)
+        names.append(habit.name)
+    return names

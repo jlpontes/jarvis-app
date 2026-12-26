@@ -138,3 +138,19 @@ def test_archived_habit_is_no_longer_linked(dispatch: Dispatch) -> None:
     assert (
         ok(dispatch, "treino", "importar", backup=backup(session("s1", 16))).data.habit_id is None
     )
+
+
+def test_import_again_keeps_what_the_person_corrected(dispatch: Dispatch) -> None:
+    ok(dispatch, "rotina", "salvar_habito", name="Academia", unit="minutes")
+    ok(dispatch, "treino", "ligar_habito", habit_id=1)
+    ok(dispatch, "treino", "importar", backup=backup(session("s1", 13)))
+    ok(dispatch, "rotina", "corrigir", habit="Academia", amount=20, date="2026-11-13")
+    older = backup(session("s1", 13), session("s2", 16), exportedAt="2026-11-01T12:00:00.000Z")
+    data = ok(dispatch, "treino", "importar", backup=older).data
+    assert data.exported_at.day == 17  # um arquivo antigo não volta o relógio
+
+    def minutes(day: str) -> int:
+        items = ok(dispatch, "rotina", "dia", date=day).data.items
+        return sum(i.amount for i in items)
+
+    assert (minutes("2026-11-13"), minutes("2026-11-16")) == (20, 60)

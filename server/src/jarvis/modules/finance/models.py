@@ -86,6 +86,11 @@ Category = Annotated[
     StringConstraints(min_length=1, max_length=40),
     Field(title="Categoria"),
 ]
+# Vazia: o Jarvis escolhe, pela última vez no mesmo lugar ou pelo nome.
+CategoryOrGuess = Annotated[
+    Category | None,
+    Field(title="Categoria", description="Vazio = o Jarvis escolhe pelo nome do lugar"),
+]
 Month = Annotated[
     str | None,
     Field(title="Mês", description="AAAA-MM; vazio = mês atual"),
@@ -128,7 +133,7 @@ class AddTransactionArgs(_Args):
     description: Description
     amount: Amount
     kind: KindIn = Kind.expense
-    category: Category = DEFAULT_CATEGORY
+    category: CategoryOrGuess = None
     date: DayOrToday = None
 
 

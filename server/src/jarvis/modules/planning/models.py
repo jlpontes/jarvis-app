@@ -7,9 +7,9 @@ from typing import Annotated
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 from jarvis.modules.finance.models import (
-    DEFAULT_CATEGORY,
     Amount,
     Category,
+    CategoryOrGuess,
     DayOrToday,
     Kind,
     KindIn,
@@ -36,6 +36,8 @@ class Bill(BaseModel):
     month: str
     due_date: Date
     paid_cents: int | None  # None = em aberto
+    on_card: bool  # cobrada sozinha no cartão
+    transaction_id: int | None  # o lançamento que paga esta conta
 
 
 class MonthFlow(BaseModel):
@@ -106,7 +108,10 @@ class NewBillArgs(_Args):
     amount: Amount
     day: Day
     kind: KindIn = Kind.expense
-    category: Category = DEFAULT_CATEGORY
+    category: CategoryOrGuess = None
+    on_card: Annotated[
+        bool, Field(title="No cartão", description="true só se é cobrada sozinha no cartão")
+    ] = False
 
 
 class EditBillArgs(NewBillArgs):
@@ -121,6 +126,14 @@ class PayBillArgs(BillArgs):
     amount: Annotated[Amount | None, Field(title="Valor pago", description="Só se mudou")] = None
     date: DayOrToday = None
     month: Annotated[Month, Field(title="Mês da conta", description="Só se a pessoa disser")] = None
+
+
+class BillMonthArgs(BillArgs):
+    month: Annotated[Month, Field(title="Mês da conta")] = None
+
+
+class LinkBillArgs(BillArgs):
+    transaction_id: Annotated[int, Field(title="Lançamento", gt=0)]
 
 
 class FreedomArgs(_Args):

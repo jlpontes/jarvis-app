@@ -6,7 +6,7 @@ from typing import Any
 import httpx2 as httpx
 import pytest
 
-ACTIONS = ["add", "listar", "feito", "reabrir", "editar", "remover"]
+ACTIONS = ["add", "entender", "anotar", "listar", "feito", "reabrir", "editar", "remover"]
 
 
 def assert_response_shape(body: dict[str, Any], ok: bool) -> None:

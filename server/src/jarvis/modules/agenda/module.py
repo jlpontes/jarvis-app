@@ -11,6 +11,7 @@ from pydantic import SecretStr, ValidationError
 from jarvis.core.command import Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
+from jarvis.core.holidays import holiday
 from jarvis.core.module import Context, Module, action
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda import feeds, migrations
@@ -19,8 +20,10 @@ from jarvis.modules.agenda.models import (
     CreateArgs,
     EditArgs,
     Event,
+    Holiday,
     IdArgs,
     NoArgs,
+    SkipArgs,
     ViewArgs,
 )
 from jarvis.modules.agenda.repository import AgendaRepository, EventRow
@@ -59,12 +62,27 @@ def _occurrences(row: EventRow, start: date, end: date) -> list[Event]:
     ]
 
 
-def events_between(ctx: Context, start: date, end: date) -> list[Event]:
-    """Em ordem de dia e hora; o que dura o dia todo vem primeiro."""
-    repo = AgendaRepository(ctx.db)
-    own = [e for row in repo.own(start, end) for e in _occurrences(row, start, end)]
+def all_events(db: Database, start: date, end: date) -> list[Event]:
+    """Em ordem de dia e hora; o que dura o dia todo vem primeiro. Inclui os `skipped`."""
+    repo = AgendaRepository(db)
+    skips = repo.skips(start, end)
+    own = [
+        e.model_copy(update={"skipped": (row.id, e.date) in skips})
+        for row in repo.own(start, end)
+        for e in _occurrences(row, start, end)
+    ]
     events = [*own, *repo.external(start, end)]
     return sorted(events, key=lambda e: (e.date, e.start_time or "", e.title))
+
+
+def events_between(ctx: Context, start: date, end: date) -> list[Event]:
+    """Só o que vai acontecer."""
+    return [e for e in all_events(ctx.db, start, end) if not e.skipped]
+
+
+def holidays_between(start: date, end: date) -> list[Holiday]:
+    days = (start + timedelta(days=i) for i in range((end - start).days + 1))
+    return [Holiday(date=day, name=name) for day in days if (name := holiday(day))]
 
 
 def _nearest(row: EventRow, today: date) -> Event:
@@ -105,6 +123,7 @@ def event_line(event: Event) -> str:
 def _dated_line(event: Event) -> str:
     owner = f"#{event.id}" if event.id else f"[{event.source}, só leitura]"
     weekly = ", toda semana" if event.weekly else ""
+    weekly += ", mas neste dia NÃO tem" if event.skipped else ""
     return (
         f"{WEEKDAYS[event.date.weekday()]} {event.date:%d/%m} {event_line(event)}{weekly} {owner}"
     )
@@ -124,12 +143,17 @@ class AgendaModule(Module):
             db.migrate(self.name, version, sql)
 
     def ai_context(self, ctx: Context) -> str | None:
-        events = events_between(ctx, ctx.today, ctx.today + timedelta(days=7))[:20]
-        if not events:
-            return None
-        return "Agenda dos próximos 7 dias: " + "; ".join(_dated_line(e) for e in events)
+        end = ctx.today + timedelta(days=7)
+        lines = [_dated_line(e) for e in events_between(ctx, ctx.today, end)[:20]]
+        lines += [
+            f"{WEEKDAYS[h.date.weekday()]} {h.date:%d/%m} é feriado ({h.name})"
+            for h in holidays_between(ctx.today, end)
+        ]
+        return "Agenda dos próximos 7 dias: " + "; ".join(lines) if lines else None
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
+        if isinstance(args, SkipArgs):
+            return _dated_line(self._occurrence(ctx, args))
         if isinstance(args, EditArgs | IdArgs):
             row = self._get(ctx, args.id)
             return _dated_line(_occurrences(row, row.date, row.date)[0])
@@ -174,10 +198,21 @@ class AgendaModule(Module):
     def ver(self, ctx: Context, args: ViewArgs) -> Response[Agenda]:
         start = args.start or ctx.today
         end = start + timedelta(days=args.days - 1)
-        events = events_between(ctx, start, end)
-        text = "\n".join(_dated_line(e) for e in events)
+        events, holidays = all_events(ctx.db, start, end), holidays_between(start, end)
+        text = "\n".join(
+            [
+                *(f"Feriado em {h.date:%d/%m}: {h.name}" for h in holidays),
+                *(_dated_line(e) for e in events),
+            ]
+        )
         empty = f"Nada na agenda de {start:%d/%m} a {end:%d/%m}."
-        data = Agenda(start=start, end=end, events=events, feeds=AgendaRepository(ctx.db).feeds())
+        data = Agenda(
+            start=start,
+            end=end,
+            events=events,
+            holidays=holidays,
+            feeds=AgendaRepository(ctx.db).feeds(),
+        )
         return Response.success(text or empty, data)
 
     @action(
@@ -246,6 +281,43 @@ class AgendaModule(Module):
         AgendaRepository(ctx.db).remove(row.id)
         event = _occurrences(row, row.date, row.date)[0]
         return Response.success(f"Saiu da agenda: {row.title}", event)
+
+    def _occurrence(self, ctx: Context, args: SkipArgs) -> Event:
+        row = self._get(ctx, args.id)
+        if not row.weekly:
+            raise JarvisError(f"{row.title} não se repete. Se não vai ter, apague o compromisso.")
+        found = _occurrences(row, args.date, args.date)
+        if not found:
+            raise JarvisError(f"{row.title} não acontece em {args.date:%d/%m}.")
+        return found[0]
+
+    def _skip(self, ctx: Context, args: SkipArgs, skipped: bool) -> Response[Event]:
+        event = self._occurrence(ctx, args)
+        AgendaRepository(ctx.db).set_skip(args.id, args.date, skipped)
+        verb = "Não tem" if skipped else "Voltou a ter"
+        return Response.success(
+            f"{verb} {event.title} em {args.date:%d/%m}. As outras semanas continuam iguais.",
+            event.model_copy(update={"skipped": skipped}),
+        )
+
+    @action(
+        "pular",
+        "Diz que um compromisso semanal não vai acontecer num dia só: sem aula, feriado, cancelado",
+        args=SkipArgs,
+        result=Event,
+    )
+    def pular(self, ctx: Context, args: SkipArgs) -> Response[Event]:
+        return self._skip(ctx, args, True)
+
+    @action(
+        "voltar",
+        "Desfaz o pular: o compromisso semanal volta a acontecer naquele dia",
+        args=SkipArgs,
+        result=Event,
+        for_ai=False,
+    )
+    def voltar(self, ctx: Context, args: SkipArgs) -> Response[Event]:
+        return self._skip(ctx, args, False)
 
     @action(
         "atualizar",

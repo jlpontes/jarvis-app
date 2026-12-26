@@ -17,6 +17,7 @@ class BillRow:
     category: str
     day: int
     first_month: str
+    on_card: bool = False
 
 
 def _bill(row: sqlite3.Row) -> BillRow:
@@ -28,6 +29,7 @@ def _bill(row: sqlite3.Row) -> BillRow:
         category=row["category"],
         day=row["day"],
         first_month=row["first_month"],
+        on_card=bool(row["on_card"]),
     )
 
 
@@ -60,17 +62,34 @@ class PlanningRepository:
     def add_bill(self, bill: BillRow) -> int:
         """O id de `bill` é ignorado."""
         cursor = self._db.execute(
-            "INSERT INTO planning_bills (name, kind, amount_cents, category, day, first_month)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (bill.name, bill.kind, bill.amount_cents, bill.category, bill.day, bill.first_month),
+            "INSERT INTO planning_bills"
+            " (name, kind, amount_cents, category, day, first_month, on_card)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                bill.name,
+                bill.kind,
+                bill.amount_cents,
+                bill.category,
+                bill.day,
+                bill.first_month,
+                bill.on_card,
+            ),
         )
         return int(cursor.lastrowid or 0)
 
     def replace_bill(self, bill: BillRow) -> None:
         self._db.execute(
-            "UPDATE planning_bills SET name = ?, kind = ?, amount_cents = ?, category = ?, day = ?"
-            " WHERE id = ?",
-            (bill.name, bill.kind, bill.amount_cents, bill.category, bill.day, bill.id),
+            "UPDATE planning_bills SET name = ?, kind = ?, amount_cents = ?, category = ?, day = ?,"
+            " on_card = ? WHERE id = ?",
+            (
+                bill.name,
+                bill.kind,
+                bill.amount_cents,
+                bill.category,
+                bill.day,
+                bill.on_card,
+                bill.id,
+            ),
         )
 
     def archive_bill(self, bill_id: int) -> None:
@@ -90,11 +109,60 @@ class PlanningRepository:
         rows = self._db.query("SELECT transaction_id FROM planning_payments")
         return {row["transaction_id"] for row in rows}
 
-    def pay(self, bill_id: int, month: str, transaction_id: int) -> None:
+    def pay(self, bill_id: int, month: str, transaction_id: int, *, owned: bool) -> None:
         self._db.execute(
-            "INSERT INTO planning_payments (bill_id, month, transaction_id) VALUES (?, ?, ?)",
-            (bill_id, month, transaction_id),
+            "INSERT INTO planning_payments (bill_id, month, transaction_id, owned)"
+            " VALUES (?, ?, ?, ?)",
+            (bill_id, month, transaction_id, owned),
         )
+
+    def disown(self, transaction_id: int) -> None:
+        """A fatura também trouxe este lançamento: reabrir a conta não pode mais apagá-lo."""
+        self._db.execute(
+            "UPDATE planning_payments SET owned = 0 WHERE transaction_id = ?", (transaction_id,)
+        )
+
+    def payment(self, bill_id: int, month: str) -> tuple[int, bool] | None:
+        """(id do lançamento, se ele foi criado pelo pagamento)."""
+        row = self._db.query_one(
+            "SELECT transaction_id, owned FROM planning_payments WHERE bill_id = ? AND month = ?",
+            (bill_id, month),
+        )
+        return (row["transaction_id"], bool(row["owned"])) if row is not None else None
+
+    def unpay(self, bill_id: int, month: str) -> None:
+        self._db.execute(
+            "DELETE FROM planning_payments WHERE bill_id = ? AND month = ?", (bill_id, month)
+        )
+
+    # --- Que lançamento é de que conta ---
+
+    def aliases(self) -> dict[str, int]:
+        rows = self._db.query("SELECT place, bill_id FROM planning_aliases")
+        return {row["place"]: row["bill_id"] for row in rows}
+
+    def set_alias(self, place: str, bill_id: int) -> None:
+        self._db.execute(
+            "INSERT OR REPLACE INTO planning_aliases (place, bill_id) VALUES (?, ?)",
+            (place, bill_id),
+        )
+
+    def forget_alias(self, place: str, bill_id: int) -> None:
+        self._db.execute(
+            "DELETE FROM planning_aliases WHERE place = ? AND bill_id = ?", (place, bill_id)
+        )
+
+    def refusals(self) -> set[tuple[int, int]]:
+        rows = self._db.query("SELECT bill_id, transaction_id FROM planning_refusals")
+        return {(row["bill_id"], row["transaction_id"]) for row in rows}
+
+    def refuse(self, bill_id: int, transaction_id: int, refused: bool = True) -> None:
+        sql = (
+            "INSERT OR IGNORE INTO planning_refusals (bill_id, transaction_id) VALUES (?, ?)"
+            if refused
+            else "DELETE FROM planning_refusals WHERE bill_id = ? AND transaction_id = ?"
+        )
+        self._db.execute(sql, (bill_id, transaction_id))
 
     # --- Liberdade ---
 

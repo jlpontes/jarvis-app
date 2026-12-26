@@ -1,0 +1,74 @@
+"""O que cada linha é, onde foi e em que categoria entra. Regras gerais; as correções da pessoa
+valem mais que elas."""
+
+import re
+
+from jarvis.core.text import plain
+from jarvis.modules.cards.models import CardItem, ItemKind
+from jarvis.modules.cards.reader import Line
+from jarvis.modules.finance.models import DEFAULT_CATEGORY
+from jarvis.modules.finance.places import guess_category, merchant_of
+
+FEES_CATEGORY = "juros e multas"
+
+_FEE = re.compile(r"\b(multa|juros|iof|encargos?|rotativo)\b")
+_LATE = re.compile(r"atras|\b(multa|juros|rotativo|mora)\b")
+_PAYMENT = re.compile(r"\bpag(amento|to)\b")
+_PREVIOUS = re.compile(
+    r"\b(saldo|valor|fatura) (pendente|anterior|em atraso|restante|financiad[oa])|mes anterior"
+)
+_LOAN = re.compile(
+    r"limite convertido|convers\w+ (de |do )?limite|emprestimo|pix no credito|\bsaque\b"
+    r"|parcelamento (de|da) fatura|fatura parcelada"
+)
+_DELIVERY = re.compile(r"^(ifd|ifood|rappi|zedelivery|ubereats|99food|aiqfome)")
+type Learned = dict[str, tuple[ItemKind, str]]
+
+# O que a pessoa pode trocar entre si; multa, estorno e pagamento são o que são.
+CHOOSABLE = {ItemKind.purchase, ItemKind.loan, ItemKind.aside}
+SPENDING = {ItemKind.purchase, ItemKind.refund, ItemKind.fee}
+
+
+def is_delivery(merchant: str) -> bool:
+    return bool(_DELIVERY.match(merchant))
+
+
+def is_late_fee(item: CardItem) -> bool:
+    return item.kind is ItemKind.fee and bool(_LATE.search(plain(item.title)))
+
+
+def _kind(line: Line) -> ItemKind:
+    text = plain(line.raw_title)
+    if line.cents < 0 and _PAYMENT.search(text):
+        return ItemKind.payment
+    if _PREVIOUS.search(text):
+        return ItemKind.previous
+    if line.cents < 0:
+        return ItemKind.refund
+    if _FEE.search(text):
+        return ItemKind.fee
+    return ItemKind.loan if _LOAN.search(text) else ItemKind.purchase
+
+
+def sort_line(line: Line, learned: Learned) -> CardItem:
+    kind = _kind(line)
+    merchant, name = merchant_of(line.title)
+    category = FEES_CATEGORY if kind is ItemKind.fee else guess_category(line.title, line.hint)
+    if known := learned.get(merchant):
+        if kind in CHOOSABLE:
+            kind = known[0]
+        if kind is not ItemKind.fee and known[1] != DEFAULT_CATEGORY:
+            category = known[1]
+    # "Juros da conversão - 1/2" fala da parcela que atrasou, e não de juros a vir.
+    pair = line.installment if kind in CHOOSABLE else None
+    return CardItem(
+        date=line.date,
+        title=line.raw_title,
+        merchant=merchant,
+        name=name,
+        amount_cents=line.cents,
+        kind=kind,
+        category=category,
+        installment=pair[0] if pair else None,
+        installments=pair[1] if pair else None,
+    )

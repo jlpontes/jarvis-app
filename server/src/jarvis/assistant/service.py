@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
-from jarvis.assistant.dates import date_notes
 from jarvis.assistant.guards import (
     doubt_about,
     false_claim,
@@ -27,6 +26,7 @@ from jarvis.assistant.tools import (
     tool_schema,
 )
 from jarvis.core.command import Command
+from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError, friendly_validation_message
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry

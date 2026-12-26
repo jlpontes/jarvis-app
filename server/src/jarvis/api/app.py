@@ -29,6 +29,8 @@ from jarvis.core.module import ActionInfo, Context
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
 from jarvis.modules.agenda.module import AgendaModule
+from jarvis.modules.inbox.module import InboxModule
+from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.routine.repository import RoutineRepository
 from jarvis.voice.audio import MAX_BYTES
@@ -155,7 +157,7 @@ def create_app(
 ) -> FastAPI:
     settings = settings or get_settings()
     registry = registry or build_registry(
-        settings.mac_bin, settings.notifier_app, settings.calendar_feeds
+        settings.mac_bin, settings.notifier_app, settings.calendar_feeds, settings.inbox_path
     )
     if model is None and settings.ai_model:
         model = OllamaModel(settings.ai_url, settings.ai_model)
@@ -173,6 +175,7 @@ def create_app(
             registry.init_all(db)  # migrations, uma vez na subida
             ConversationStore.init(db)
         notices, agenda = registry.get("avisos"), registry.get("agenda")
+        investments = registry.get("investimentos")
         loops: list[Loop] = []
         if settings.use_notices and isinstance(notices, NoticesModule):
             loops.append(
@@ -181,6 +184,13 @@ def create_app(
         if settings.calendar_feeds and isinstance(agenda, AgendaModule):
             loops.append(
                 Loop("agenda", agenda.sync, settings.db_path, settings.zone, every=15 * 60)
+            )
+        if settings.use_cdi and isinstance(investments, InvestmentsModule):
+            # Quase sempre só olha o banco: a rede entra uma vez por dia útil.
+            loops.append(Loop("cdi", investments.sync, settings.db_path, settings.zone, every=60))
+        if isinstance(entrance := registry.get("entrada"), InboxModule):
+            loops.append(
+                Loop("entrada", entrance.collect, settings.db_path, settings.zone, every=20)
             )
         for loop in loops:
             loop.start()

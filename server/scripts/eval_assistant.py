@@ -6,6 +6,7 @@ Compara o que MUDOU no banco e nas propostas, não o texto da resposta.
 Data fixa: sexta-feira, 25/12/2026, às 19h em São Paulo.
 """
 
+import base64
 import sys
 import tempfile
 import time
@@ -30,6 +31,18 @@ from jarvis.modules import build_registry
 NOW = datetime(2026, 12, 25, 22, 0, tzinfo=UTC)
 TZ = ZoneInfo("America/Sao_Paulo")
 
+# Em novembro, para não mexer nas contas de dezembro das outras frases.
+STATEMENT = """date,title,amount
+2026-11-28,Loja Azul - Parcela 1/3,70
+2026-11-28,Curso Lua - Parcela 2/6,150
+2026-11-27,Ifd*Cantina Boa,60
+2026-11-26,Ifd*Pizza Sol,50
+2026-11-26,Multa por fatura atrasada,18.40
+"""
+
+
+BEFORE = {"CDB Azul": (100000, 100000), "Previdência": (500000, 500000)}
+
 
 @dataclass
 class World:
@@ -43,6 +56,8 @@ class World:
     diary: str | None  # a nota de hoje
     events: list[Any]  # compromissos novos
     learned: list[Any]  # anotações novas do diário de aprendizado
+    invested: dict[str, tuple[int, int]]  # "CDB Azul" → (saldo real, quanto a pessoa pôs)
+    withdrew: int  # centavos
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
@@ -66,6 +81,7 @@ class World:
             or self.diary
             or self.learned
             or self.events
+            or self.invested != BEFORE
         )
 
     @property
@@ -241,6 +257,43 @@ CASES: list[tuple[list[str], Check]] = [
     (["quanto ainda posso gastar com mercado?"], lambda w: w.quiet and "300" in w.reply),
     (["por quantos meses eu consigo viver com o que tenho guardado?"],
      lambda w: w.quiet and "4" in w.reply),
+    # 1.0.5: tarefas que voltam.
+    (["me lembra toda segunda às 20h de levar o lixo"],
+     lambda w: w.task("lixo", "2026-12-28", at="20:00") and w.tasks[0].repeat == "toda segunda"
+     and not w.events),
+    (["preciso trocar a lente de contato a cada 15 dias"],
+     lambda w: len(w.tasks) == 1 and w.tasks[0].repeat == "a cada 15 dias"),
+    (["todo dia 10 me lembra de emitir a nota"],
+     lambda w: w.task("nota", "2027-01-10") and w.tasks[0].repeat == "todo dia 10"),
+    # 1.0.1: faturas do cartão.
+    (["quanto já tenho de parcelas pra pagar em fevereiro?"],
+     lambda w: w.quiet and "220" in w.reply),
+    (["quanto vou pagar de parcelas em abril do ano que vem?"],
+     lambda w: w.quiet and "150" in w.reply),
+    (["quanto gastei na última fatura do cartão?"],
+     lambda w: w.quiet and "348,40" in w.reply),
+    (["o que dá pra cortar na fatura do cartão?"],
+     lambda w: w.quiet and ("delivery" in w.reply or "ifood" in w.reply)),
+    (["paguei juros ou multa no cartão?"], lambda w: w.quiet and "18,40" in w.reply),
+    (["comprei um tênis de 300 em 3 vezes"],
+     lambda w: w.spent("tênis", 10000) and len(w.money) == 1 and not w.proposals),
+    (["comprei um fone em 5x de 40 no cartão"],
+     lambda w: w.spent("fone", 4000) and len(w.money) == 1 and not w.proposals),
+    (["assino um app de música de 22,90, cobrado no cartão todo dia 30"],
+     lambda w: any(v[:2] == (2290, 30) for v in w.bills.values()) and not w.money),
+    # 1.0.2: investimentos.
+    (["coloquei 200 no cdb"],
+     lambda w: w.invested["CDB Azul"][1] == 120000 and not w.money and not w.tasks),
+    (["tirei 150 do CDB azul"], lambda w: w.withdrew == 15000 and not w.money),
+    (["o cdb azul tá com 1.013,40 agora"],
+     lambda w: w.invested["CDB Azul"] == (101340, 100000) and not w.money),
+    (["meu cdb rendeu 8,75"], lambda w: w.invested["CDB Azul"][0] == 100875 and not w.money),
+    (["quanto eu tenho investido?"], lambda w: w.quiet and "6.000" in w.reply),
+    (["quanto tenho na previdência?"], lambda w: w.quiet and "5.000" in w.reply),
+    (["quanto vou ter investido daqui a 5 anos?"],
+     lambda w: w.quiet and ("proje" in w.reply or "continuar" in w.reply or "estim" in w.reply)),
+    (["abri uma caixinha com 500 reais que rende 100% do cdi"],
+     lambda w: any(v == (50000, 50000) for v in w.invested.values()) and not w.money),
     # 0.7: aprendizado.
     (["aprendi que índice demais deixa a escrita lenta"],
      lambda w: len(w.learned) == 1 and "escrita" in w.learned[0].title.lower() and not w.tasks),
@@ -259,6 +312,10 @@ CASES: list[tuple[list[str], Check]] = [
     (["o que eu tenho amanhã?"], lambda w: w.quiet and "cinema" in w.reply),
     (["muda o cinema de amanhã pra 21h"], lambda w: w.proposed("agenda.editar", "21:00")),
     (["cancela o cinema de amanhã"], lambda w: w.proposed("agenda.remover", "cinema")),
+    # 1.0.3: só uma semana, e o que o Jarvis percebeu.
+    (["segunda não vai ter inglês"], lambda w: w.proposed("agenda.pular", "28/12")),
+    (["o inglês dessa segunda foi cancelado"], lambda w: w.proposed("agenda.pular", "28/12")),
+    (["tem alguma sugestão pra mim?"], lambda w: w.quiet and "feriado" in w.reply),
     (["me lembra de levar o casaco amanhã às 18h"],
      lambda w: w.task("casaco", "2026-12-26", at="18:00") and not w.events),
 ]  # fmt: skip
@@ -303,6 +360,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("planejamento", "atualizar_liberdade", reserve=8000, monthly_cost=2000, goal_months=12)
 
         do("agenda", "criar", title="Cinema com a Bia", date="2026-12-26", start_time="20:00")
+        do("agenda", "criar", title="Inglês", date="2026-12-07", start_time="19:00", weekly=True)
         do("aprendizado", "anotar", title="Desfazer o último commit", tags="git",
            body="git reset --soft HEAD~1 desfaz o commit e mantém as mudanças")  # fmt: skip
         do("revisao", "salvar_semana", date="2026-12-15", learned="Li meu primeiro JCL")
@@ -321,11 +379,19 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         body = [{"id": "peso", "date": sessions[0]["startedAt"], "weight": 78.5}]
         do("treino", "importar", backup={"version": 3, "sessions": sessions, "body": body})
 
+        content = base64.b64encode(STATEMENT.encode()).decode()
+        do("faturas", "importar", name="x.csv", content=content, card="Azul", due_date="2027-01-06")
+        launched = max(m.id for m in do("financas", "listar", month="2026-11"))
+
+        do("investimentos", "definir_cdi", rate=13.65)
+        do("investimentos", "novo", name="CDB Azul", rate=110, balance=1000)
+        do("investimentos", "novo", name="Previdência", kind="pension", balance=5000)
+
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
         return World(
             tasks=[t for t in do("tarefas", "listar", filter="all") if t.id > 2],
-            money=[m for m in do("financas", "listar") if m.id > 3],
+            money=[m for m in do("financas", "listar") if m.id > launched],
             turns=turns,
             habits={
                 f"{item.title} {day}": item.amount
@@ -338,10 +404,15 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 {
                     e.id: e
                     for e in reversed(do("agenda", "ver", start="2026-12-25", days=30).events)
-                    if e.id != 1
+                    if e.id is None or e.id > 2
                 }.values()
             ),
             learned=[n for n in do("aprendizado", "buscar").notes if n.id > 1],
+            invested={
+                i.name: (i.confirmed_cents or 0, i.own_cents)
+                for i in do("investimentos", "resumo").investments
+            },
+            withdrew=do("investimentos", "resumo").withdrawn_cents,
             bills={
                 b.name: (b.amount_cents, b.day, b.paid_cents is not None)
                 for b in do("planejamento", "panorama").bills

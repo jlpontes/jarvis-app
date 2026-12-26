@@ -35,6 +35,7 @@ def test_add_returns_the_task(dispatch: Dispatch) -> None:
         "done": False,
         "created_at": "2026-11-17T15:00:00Z",
         "done_at": None,
+        "repeat": None,
     }
 
 
@@ -256,7 +257,7 @@ def test_time_follows_the_day_when_editing(dispatch: Dispatch) -> None:
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        ({}, "Nada para editar. Mande título, prazo, hora ou prioridade."),
+        ({}, "Nada para editar. Mande o que muda, como título ou prazo."),
         ({"title": None}, "Título não pode ficar vazio."),
         ({"title": "  "}, "Título não pode ficar vazio."),
         ({"priority": None}, "Prioridade não pode ficar vazia. Use low, medium ou high."),
@@ -279,4 +280,4 @@ def test_remove(dispatch: Dispatch) -> None:
 def test_init_is_idempotent(registry: ModuleRegistry, db: Database) -> None:
     registry.init_all(db)
     registry.init_all(db)
-    assert db.schema_version("tarefas") == 2
+    assert db.schema_version("tarefas") == 4

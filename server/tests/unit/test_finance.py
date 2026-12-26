@@ -64,7 +64,7 @@ def test_add_expense_defaults(dispatch: Dispatch) -> None:
     response = dispatch("financas", "add", description="  Almoço ", amount="32,50")
     item = data(response)
     assert (item.kind, item.amount_cents, item.description) == ("expense", 3250, "Almoço")
-    assert (item.category, item.date.isoformat()) == ("outros", "2026-11-17")
+    assert (item.category, item.date.isoformat()) == ("alimentação", "2026-11-17")
     assert "R$ 32,50" in response.message
 
 
@@ -157,6 +157,7 @@ def test_risky_actions_need_ok() -> None:
     }
     assert {n for n in free if not n.startswith("mac.")} == {
         "tarefas.add",
+        "tarefas.entender",
         "tarefas.listar",
         "financas.add",
         "financas.listar",
@@ -178,6 +179,12 @@ def test_risky_actions_need_ok() -> None:
         "planejamento.em_aberto",
         "planejamento.nova_conta",
         "planejamento.pagar_conta",
+        "faturas.resumo",
+        "faturas.ler",
+        "investimentos.resumo",
+        "investimentos.novo",
+        "investimentos.movimentar",
+        "investimentos.atualizar",
         "aprendizado.anotar",
         "aprendizado.buscar",
         "aprendizado.relembrar",
@@ -187,4 +194,19 @@ def test_risky_actions_need_ok() -> None:
         "revisao.historico",
         "treino.resumo",
         "busca.tudo",
+        "sugestoes.listar",
+        "entrada.listar",
+        "entrada.abrir",
     }
+
+
+def test_category_is_chosen_and_learned(dispatch: Dispatch) -> None:
+    def add(text: str, **more: str) -> str:
+        return data(dispatch("financas", "add", description=text, amount="10", **more)).category
+
+    assert add("Uber") == "transporte"
+    assert add("Presente da Ana") == "outros"
+    assert add("Presente da Ana", category="família") == "família"
+    assert add("presente da ana") == "família"
+    assert add("Uber", category="outros") == "outros"  # o que a pessoa diz vale
+    assert add("Uber", kind="income") == "outros"

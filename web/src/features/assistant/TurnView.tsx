@@ -1,5 +1,6 @@
 import { Check, TriangleAlert, X } from 'lucide-react'
 import type { Proposal, Turn } from '@/api/client'
+import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useDecide } from './useAssistant'
@@ -14,14 +15,8 @@ export function UserBubble({ children }: { children: string }) {
 
 export function Thinking() {
   return (
-    <output aria-label="O Jarvis está pensando" className="flex h-8 items-center gap-1.5">
-      {[0, 150, 300].map((delay) => (
-        <span
-          key={delay}
-          style={{ animationDelay: `${delay}ms` }}
-          className="size-2 animate-pulse rounded-full bg-primary motion-reduce:animate-none"
-        />
-      ))}
+    <output aria-label="O Jarvis está pensando" className="flex h-8 items-center">
+      <Logo className="size-7 animate-pulse motion-reduce:animate-none" />
     </output>
   )
 }

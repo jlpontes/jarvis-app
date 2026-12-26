@@ -16,6 +16,8 @@ type AgendaPath =
   | '/api/agenda/editar'
   | '/api/agenda/remover'
   | '/api/agenda/atualizar'
+  | '/api/agenda/pular'
+  | '/api/agenda/voltar'
 
 export function useAgendaAction<P extends AgendaPath>(path: P) {
   const queryClient = useQueryClient()
@@ -25,7 +27,8 @@ export function useAgendaAction<P extends AgendaPath>(path: P) {
     onSuccess: ({ message }) => {
       toast({ message })
       void queryClient.invalidateQueries({ queryKey: agendaKey })
-      void queryClient.invalidateQueries({ queryKey: ['rotina', 'revisao'] })
+      void queryClient.invalidateQueries({ queryKey: ['rotina'] }) // um compromisso pode mudar o modo do dia
+      void queryClient.invalidateQueries({ queryKey: ['sugestoes'] })
     },
     onError: (error) => toast({ message: error.message, tone: 'error' }),
   })

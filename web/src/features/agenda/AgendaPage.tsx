@@ -50,10 +50,10 @@ export function AgendaPage() {
       {agenda.isError && <ErrorState message={agenda.error.message} onRetry={() => void agenda.refetch()} />}
       {agenda.data && (
         <>
-          {agenda.data.events.length === 0 ? (
+          {agenda.data.events.length + agenda.data.holidays.length === 0 ? (
             <EmptyState title="Semana livre.">Toque em Marcar, ou diga ao Jarvis: “tenho dentista quinta às 14h”.</EmptyState>
           ) : (
-            <EventList events={agenda.data.events} today={today} onOpen={setTarget} />
+            <EventList events={agenda.data.events} holidays={agenda.data.holidays} today={today} onOpen={setTarget} />
           )}
           <Feeds feeds={agenda.data.feeds} />
         </>

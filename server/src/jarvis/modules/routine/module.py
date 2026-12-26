@@ -9,6 +9,8 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
 from jarvis.core.text import WEEKDAYS, plain
+from jarvis.modules.agenda.models import Event
+from jarvis.modules.agenda.module import event_line, events_between
 from jarvis.modules.routine import migrations
 from jarvis.modules.routine.models import (
     CheckinArgs,
@@ -20,8 +22,10 @@ from jarvis.modules.routine.models import (
     DayRangeArgs,
     Habit,
     HabitIdArgs,
+    HolidayModeArgs,
     ItemIn,
     Level,
+    LinkAgendaArgs,
     Mode,
     ModeIdArgs,
     NoArgs,
@@ -87,7 +91,7 @@ def _state_text(item: DayItem) -> str:
     return f": em aberto{started}{goal}{weekly}"
 
 
-def _day_text(plan: DayPlan) -> str:
+def _day_text(plan: DayPlan, events: Iterable[Event]) -> str:
     label = f" ({plan.mode_label})" if plan.mode_label else ""
     head = f"{WEEKDAYS[plan.date.weekday()]}, {plan.date:%d/%m}, modo {plan.mode_name}{label}."
     lines = [head[0].upper() + head[1:]]
@@ -97,6 +101,7 @@ def _day_text(plan: DayPlan) -> str:
         clock = f"{item.start_time}{f' às {item.end_time}' if item.end_time else ''} "
         note = f" [{item.note}]" if item.note else ""
         lines.append(f"- {clock if item.start_time else ''}{item.title}{note}{_state_text(item)}")
+    lines += [f"- Na agenda: {event_line(event)}" for event in events]
     return "\n".join(lines)
 
 
@@ -169,7 +174,7 @@ class RoutineModule(Module):
     )
     def dia(self, ctx: Context, args: DayArgs) -> Response[DayPlan]:
         plan = day_plan(ctx, args.date or ctx.today)
-        return Response.success(_day_text(plan), plan)
+        return Response.success(_day_text(plan, events_between(ctx, plan.date, plan.date)), plan)
 
     @action(
         "semana",
@@ -293,7 +298,12 @@ class RoutineModule(Module):
     def _config(self, ctx: Context, message: str) -> Response[RoutineConfig]:
         repo = RoutineRepository(ctx.db)
         data = RoutineConfig(
-            north=repo.north(), modes=repo.modes(), habits=repo.habits(), rules=repo.rules()
+            north=repo.north(),
+            modes=repo.modes(),
+            habits=repo.habits(),
+            rules=repo.rules(),
+            links=repo.links(),
+            holiday_mode_id=repo.holiday_mode(),
         )
         return Response.success(message, data)
 
@@ -469,3 +479,42 @@ class RoutineModule(Module):
                 raise JarvisError(f"Regra #{args.id} não encontrada.")
             self._refresh_goals(ctx, [ctx.today])
         return self._config(ctx, "Regra apagada.")
+
+    def _mode_name(self, ctx: Context, mode_id: int | None) -> str | None:
+        if mode_id is None:
+            return None
+        modes = {m.id: m.name for m in RoutineRepository(ctx.db).modes()}
+        if mode_id not in modes:
+            raise JarvisError(f"Modo #{mode_id} não encontrado.")
+        return modes[mode_id]
+
+    @action(
+        "ligar_agenda",
+        "Escolhe o modo dos dias em que um compromisso está na agenda, ex.: Cálculo → Aula",
+        args=LinkAgendaArgs,
+        result=RoutineConfig,
+        for_ai=False,
+    )
+    def ligar_agenda(self, ctx: Context, args: LinkAgendaArgs) -> Response[RoutineConfig]:
+        with ctx.db.transaction():
+            name = self._mode_name(ctx, args.mode_id)
+            RoutineRepository(ctx.db).set_link(args.title, args.mode_id)
+            self._refresh_goals(ctx, [ctx.today])
+        if name is None:
+            return self._config(ctx, f"“{args.title}” não muda mais o modo do dia.")
+        return self._config(ctx, f"Dias com “{args.title}”: modo {name}.")
+
+    @action(
+        "modo_feriado",
+        "Escolhe o modo dos feriados nacionais",
+        args=HolidayModeArgs,
+        result=RoutineConfig,
+        for_ai=False,
+    )
+    def modo_feriado(self, ctx: Context, args: HolidayModeArgs) -> Response[RoutineConfig]:
+        with ctx.db.transaction():
+            name = self._mode_name(ctx, args.mode_id)
+            RoutineRepository(ctx.db).set_holiday_mode(args.mode_id)
+            self._refresh_goals(ctx, [ctx.today])
+        text = f"Feriados: modo {name}." if name else "Feriados não mudam mais o modo do dia."
+        return self._config(ctx, text)

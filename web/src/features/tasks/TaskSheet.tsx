@@ -15,9 +15,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { addDays, todayISO } from '@/lib/dates'
+import { addDays, repeatChoices, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 
@@ -27,7 +28,7 @@ const PRIORITIES: { value: Priority; label: string }[] = [
   { value: 'high', label: 'Alta' },
 ]
 
-export type TaskChanges = { title?: string; due_date?: string | null; due_time?: string | null; priority?: Priority }
+export type TaskChanges = { title?: string; due_date?: string | null; due_time?: string | null; priority?: Priority; repeat?: string | null }
 
 type Props = {
   task: Task | null
@@ -49,7 +50,7 @@ export function TaskSheet({ task, onClose, onSave, onRemove }: Props) {
       >
         <SheetHeader className="px-5 pt-5">
           <SheetTitle className="text-base font-semibold">Editar tarefa</SheetTitle>
-          <SheetDescription className="sr-only">Título, prazo, hora e prioridade.</SheetDescription>
+          <SheetDescription className="sr-only">Título, prazo, hora, repetição e prioridade.</SheetDescription>
         </SheetHeader>
         {task && <TaskForm key={task.id} task={task} onSave={onSave} onRemove={onRemove} />}
       </SheetContent>
@@ -62,6 +63,7 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
   const [due, setDue] = useState(task.due_date ?? '')
   const [time, setTime] = useState(task.due_time ?? '')
   const [priority, setPriority] = useState<Priority>(task.priority)
+  const [repeat, setRepeat] = useState(task.repeat ?? '')
   const today = todayISO()
 
   const submit = (event: FormEvent) => {
@@ -73,6 +75,7 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
     const dueTime = due && time ? time : null
     if (dueTime !== task.due_time) changes.due_time = dueTime
     if (priority !== task.priority) changes.priority = priority
+    if (due && (repeat || null) !== task.repeat) changes.repeat = repeat || null
     onSave(task, changes)
   }
 
@@ -135,6 +138,19 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
             </Button>
           ))}
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="task-repeat">Repetir</Label>
+        <Select id="task-repeat" value={due ? repeat : ''} disabled={!due} onChange={(e) => setRepeat(e.target.value)}>
+          <option value="">Não repete</option>
+          {repeatChoices(due || today, task.repeat).map((choice) => (
+            <option key={choice} value={choice}>
+              {choice[0].toUpperCase() + choice.slice(1)}
+            </option>
+          ))}
+        </Select>
+        <p className="text-xs text-muted-foreground">Ao concluir, a próxima aparece sozinha.</p>
       </div>
 
       <fieldset className="flex flex-col gap-2">

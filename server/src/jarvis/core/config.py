@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # Pasta dos backups. Vazio = <data_dir>/backups. No Docker aponta para uma pasta do Mac.
     backup_dir: Path | None = None
 
+    # Pasta em que a pessoa deixa arquivos para o Jarvis. Vazio = ~/Jarvis-entrada em produção.
+    inbox_dir: Path | None = None
+
     password: SecretStr | None = None
     api_token: SecretStr | None = None
     secret_key: SecretStr | None = None
@@ -65,6 +68,9 @@ class Settings(BaseSettings):
     # Mandar avisos sozinho. Vazio = só em produção: o `make dev` não deve avisar em dobro.
     notices: bool | None = None
 
+    # Buscar o CDI no Banco Central quando houver investimentos. Vazio = só em produção.
+    cdi: bool | None = None
+
     # Cookie só por HTTPS. Vazio = ligado em produção. Desligue apenas quando o Jarvis é
     # aberto em http://localhost, no próprio computador (o Safari recusa o cookie seguro ali).
     cookie_secure: bool | None = None
@@ -74,6 +80,7 @@ class Settings(BaseSettings):
         "web_dir",
         "cpp_db_path",
         "backup_dir",
+        "inbox_dir",
         "mac_bin",
         "notifier_app",
         "voice_model",
@@ -111,8 +118,19 @@ class Settings(BaseSettings):
         return self.backup_dir or self.data_dir / "backups"
 
     @property
+    def inbox_path(self) -> Path:
+        if self.inbox_dir:
+            return self.inbox_dir
+        in_use = self.env is Environment.production
+        return Path.home() / "Jarvis-entrada" if in_use else self.data_dir / "entrada"
+
+    @property
     def use_notices(self) -> bool:
         return self.env is Environment.production if self.notices is None else self.notices
+
+    @property
+    def use_cdi(self) -> bool:
+        return self.env is Environment.production if self.cdi is None else self.cdi
 
     @property
     def use_secure_cookie(self) -> bool:

@@ -1,5 +1,6 @@
 """Módulo "planejamento": orçamentos, contas fixas e a meta de liberdade."""
 
+import re
 from typing import Any
 
 from jarvis.core.command import Response
@@ -7,17 +8,20 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
 from jarvis.core.text import plain
-from jarvis.modules.finance.models import Kind
+from jarvis.modules.finance.models import DEFAULT_CATEGORY, Kind
 from jarvis.modules.finance.money import format_brl, to_cents
+from jarvis.modules.finance.places import guess_category, place_key
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.planning import migrations
 from jarvis.modules.planning.models import (
     Bill,
     BillArgs,
+    BillMonthArgs,
     BudgetArgs,
     EditBillArgs,
     Freedom,
     FreedomArgs,
+    LinkBillArgs,
     NewBillArgs,
     NoArgs,
     Overview,
@@ -34,6 +38,8 @@ from jarvis.modules.planning.plan import (
     shift,
 )
 from jarvis.modules.planning.repository import BillRow, PlanningRepository
+
+INSTALLMENT = re.compile(r"parcela\s*\d|\b\d{1,2}\s*(/|de)\s*\d{1,2}\b", re.IGNORECASE)
 
 
 def _find(ctx: Context, wanted: str) -> BillRow:
@@ -57,6 +63,8 @@ def bill_line(bill: Bill) -> str:
     income = bill.kind is Kind.income
     if bill.paid_cents is not None:
         state = "recebida" if income else "paga"
+    elif bill.on_card:
+        state = f"vem no cartão perto do dia {bill.day}"
     else:
         state = f"{'entra' if income else 'vence'} dia {bill.due_date:%d/%m}, em aberto"
     return f"{bill.name}: {amount}, {state}"
@@ -189,6 +197,11 @@ class PlanningModule(Module):
         needs_ok=False,
     )
     def nova_conta(self, ctx: Context, args: NewBillArgs) -> Response[Overview]:
+        if INSTALLMENT.search(args.name):
+            raise JarvisError(
+                "Compra parcelada não é conta fixa: ela se repetiria todo mês, sem fim. Lance só a"
+                " primeira parcela; as outras chegam com a fatura do cartão."
+            )
         repo = PlanningRepository(ctx.db)
         month = month_of(ctx.today)
         name = args.name[0].upper() + args.name[1:]
@@ -197,7 +210,16 @@ class PlanningModule(Module):
         with ctx.db.transaction():
             self._refuse_repeated(repo, name, None)
             repo.add_bill(
-                BillRow(0, name, args.kind, to_cents(args.amount), args.category, args.day, first)
+                BillRow(
+                    0,
+                    name,
+                    args.kind,
+                    to_cents(args.amount),
+                    self._category(args),
+                    args.day,
+                    first,
+                    args.on_card and args.kind is Kind.expense,
+                )
             )
         what = "Receita fixa" if args.kind is Kind.income else "Conta fixa"
         return self._done(
@@ -205,6 +227,12 @@ class PlanningModule(Module):
             f"{what}: {name}, {format_brl(to_cents(args.amount))}, todo dia {args.day},"
             f" a partir de {first[5:]}/{first[:4]}.",
         )
+
+    @staticmethod
+    def _category(args: NewBillArgs) -> str:
+        if args.category or args.kind is Kind.income:
+            return args.category or DEFAULT_CATEGORY
+        return guess_category(args.name)
 
     @staticmethod
     def _refuse_repeated(repo: PlanningRepository, name: str, but: int | None) -> None:
@@ -229,9 +257,10 @@ class PlanningModule(Module):
                     args.name,
                     args.kind,
                     to_cents(args.amount),
-                    args.category,
+                    self._category(args),
                     args.day,
                     row.first_month,
+                    args.on_card and args.kind is Kind.expense,
                 )
             )
         return self._done(ctx, f"Conta corrigida: {args.name}.")
@@ -275,9 +304,57 @@ class PlanningModule(Module):
                 day,
                 ctx.now,
             )
-            PlanningRepository(ctx.db).pay(row.id, month, item.id)
+            PlanningRepository(ctx.db).pay(row.id, month, item.id, owned=True)
         verb = "recebida" if row.kind is Kind.income else "paga"
         return self._done(ctx, f"{row.name} {verb}: {format_brl(item.amount_cents)}.", month)
+
+    @action(
+        "ligar_pagamento",
+        "Diz que um lançamento que já existe pagou uma conta fixa. Vale para os próximos meses",
+        args=LinkBillArgs,
+        result=Overview,
+        for_ai=False,
+    )
+    def ligar_pagamento(self, ctx: Context, args: LinkBillArgs) -> Response[Overview]:
+        repo = PlanningRepository(ctx.db)
+        with ctx.db.transaction():
+            row = _find(ctx, args.bill)
+            item = TransactionRepository(ctx.db).find(args.transaction_id)
+            if item is None or item.kind is not row.kind:
+                raise JarvisError("Esse lançamento não serve para esta conta.")
+            month = month_of(item.date)
+            if repo.payment(row.id, month) or item.id in repo.linked():
+                raise JarvisError("Essa conta ou esse lançamento já está ligado a outro.")
+            repo.refuse(row.id, item.id, refused=False)
+            repo.pay(row.id, month, item.id, owned=False)
+            repo.set_alias(place_key(item.description), row.id)
+        return self._done(ctx, f"{row.name} paga: {format_brl(item.amount_cents)}.", month)
+
+    @action(
+        "desfazer_pagamento",
+        "Reabre uma conta fixa do mês. Um lançamento que já existia antes continua nas finanças",
+        args=BillMonthArgs,
+        result=Overview,
+        for_ai=False,
+    )
+    def desfazer_pagamento(self, ctx: Context, args: BillMonthArgs) -> Response[Overview]:
+        repo, money = PlanningRepository(ctx.db), TransactionRepository(ctx.db)
+        month = args.month or month_of(ctx.today)
+        with ctx.db.transaction():
+            row = _find(ctx, args.bill)
+            bill = next((b for b in bills_in(ctx, month) if b.id == row.id), None)
+            if bill is None or bill.transaction_id is None:
+                raise JarvisError(f"{row.name} não está paga em {month[5:]}/{month[:4]}.")
+            payment = repo.payment(row.id, month)
+            item = money.find(bill.transaction_id)
+            assert item is not None
+            if payment and payment[1]:
+                money.remove(item.id)
+                return self._done(ctx, f"{row.name} em aberto. O lançamento saiu.", month)
+            repo.unpay(row.id, month)
+            repo.forget_alias(place_key(item.description), row.id)
+            repo.refuse(row.id, item.id)
+        return self._done(ctx, f"{row.name} em aberto. O lançamento continua nas finanças.", month)
 
     @staticmethod
     def _month_to_pay(ctx: Context, row: BillRow) -> str:

@@ -65,10 +65,11 @@ function TransactionForm({ item, onClose }: { item: Transaction | null; onClose:
   const submit = (event: FormEvent) => {
     event.preventDefault()
     // O texto do valor vai como foi digitado ("1.234,56"): quem interpreta é o servidor.
-    const values = { kind, amount, description, category: category.trim() || 'outros', date }
+    const values = { kind, amount, description, date }
+    const chosen = category.trim()
     // Só fecha se der certo: com erro, nada do que foi digitado se perde.
-    if (item) edit.mutate({ id: item.id, ...values }, { onSuccess: onClose })
-    else add.mutate(values, { onSuccess: onClose })
+    if (item) edit.mutate({ id: item.id, ...values, category: chosen || 'outros' }, { onSuccess: onClose })
+    else add.mutate({ ...values, category: chosen || null }, { onSuccess: onClose })
   }
 
   return (
@@ -113,7 +114,7 @@ function TransactionForm({ item, onClose }: { item: Transaction | null; onClose:
           <Input
             id="tx-category"
             list="tx-categories"
-            placeholder="outros"
+            placeholder={item ? 'outros' : 'automática'}
             autoComplete="off"
             value={category}
             maxLength={40}

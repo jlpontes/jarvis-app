@@ -169,7 +169,10 @@ class TrainingModule(Module):
                     repo.put_weight(entry.id, day, round(entry.weight * 1000))
             repo.set_imported(ctx.now, backup.exported)
             if habit := self._habit(ctx):
-                self._register(ctx, habit, sessions)
+                # Só os dias com novidade: o que a pessoa corrigiu nos outros fica como está.
+                changed = {s.date for s in sessions if known.get(s.id) != s}
+                today = [s for d in changed for s in repo.between(d, d)]
+                self._register(ctx, habit, today)
         new = sum(s.id not in known for s in sessions)
         text = {0: "Tudo já estava aqui.", 1: "1 treino novo."}.get(new, f"{new} treinos novos.")
         return Response.success(text, self._state(ctx))

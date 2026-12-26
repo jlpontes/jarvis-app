@@ -1,16 +1,6 @@
 import { cn } from '@/lib/utils'
 
-/** Marca do Jarvis: um "J" sobre o acento. */
+/** Marca do Jarvis: uma esfera de luz com um "J". O mesmo desenho do ícone do app. */
 export function Logo({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'inline-grid shrink-0 place-items-center rounded-[var(--radius)] bg-primary font-semibold text-primary-foreground',
-        className,
-      )}
-    >
-      J
-    </span>
-  )
+  return <img src="/favicon.svg" alt="" className={cn('inline-block shrink-0 rounded-full', className)} />
 }

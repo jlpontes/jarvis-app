@@ -29,6 +29,7 @@ class Rituals(BaseModel):
     note: str | None  # a nota de hoje
     focus: str | None  # o tema desta semana, escolhido na revisão passada
     review_week: Date | None  # a semana que espera revisão, se houver
+    usual: list[int]  # hábitos que quase sempre são feitos: já vêm marcados ao fechar o dia
 
 
 class WeekReview(BaseModel):
@@ -74,6 +75,15 @@ class SaveDayArgs(_Args):
 
 class WeekArgs(_Args):
     date: Annotated[Date | None, Field(title="Dia", description="Qualquer dia da semana")] = None
+
+
+class CloseDayArgs(_Args):
+    """`text` ausente não mexe na nota do dia."""
+
+    text: Annotated[OptionalText, Field(title="Como foi o dia")] = None
+    habits: Annotated[list[int], Field(title="Hábitos feitos", max_length=40)] = Field(
+        default_factory=list[int]
+    )
 
 
 class SaveWeekArgs(WeekArgs):

@@ -7,7 +7,10 @@ from pydantic import SecretStr
 
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.agenda.module import AgendaModule
+from jarvis.modules.cards.module import CardsModule
 from jarvis.modules.finance.module import FinanceModule
+from jarvis.modules.inbox.module import InboxModule
+from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.mac.module import MacModule
 from jarvis.modules.notices.module import NoticesModule
@@ -15,6 +18,7 @@ from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
 from jarvis.modules.search.module import SearchModule
+from jarvis.modules.suggestions.module import SuggestionsModule
 from jarvis.modules.tasks.module import TasksModule
 from jarvis.modules.training.module import TrainingModule
 
@@ -23,17 +27,23 @@ def build_registry(
     mac_bin: Path | None = None,
     notifier_app: Path | None = None,
     calendars: Mapping[str, SecretStr] | None = None,
+    inbox: Path | None = None,
 ) -> ModuleRegistry:
     registry = ModuleRegistry()
     registry.add(TasksModule())
     registry.add(AgendaModule(calendars))
     registry.add(FinanceModule())
     registry.add(PlanningModule())
+    registry.add(CardsModule())
+    registry.add(InvestmentsModule())
     registry.add(LearningModule())
     registry.add(RoutineModule())
     registry.add(ReviewModule())
     registry.add(TrainingModule())
     registry.add(SearchModule())
+    entrance = InboxModule(inbox, registry.dispatch)
+    registry.add(entrance)
+    registry.add(SuggestionsModule(registry.dispatch, [entrance.offers]))
     mac = MacModule(mac_bin, notifier_app)
     registry.add(NoticesModule(mac.notify))
     registry.add(mac)

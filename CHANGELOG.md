@@ -2,6 +2,89 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.5 (2026-12-26)
+
+Entrada sem trabalho.
+
+- **A caixa de tarefas entende a frase:** "pagar o boleto sexta às 10h" vira título, dia e hora. O que ele
+  entendeu aparece embaixo antes de você adicionar, e um toque no X deixa o texto como está.
+- **Tarefas que voltam:** "levar o lixo toda segunda", "todo dia útil", "todo dia 5", "trocar a lente a cada
+  15 dias". Ao concluir, a próxima aparece sozinha. Atrasou? As que passaram não se acumulam.
+- **Pasta `Jarvis-entrada`**, na sua pasta de usuário: deixe ali a fatura do cartão, e Hoje oferece conferir.
+  O backup do GymApp entra sozinho. Depois de usado, o arquivo vai para a subpasta Lidos; nada é apagado.
+- **Pelo terminal ou pelos Atalhos do Mac:** `jarvis tarefas anotar "ligar pro banco amanhã às 9h"`.
+- **"Dia 5 de março"** agora é entendido como março, também na Conversa.
+
+## 1.0.4 (2026-12-26)
+
+O dinheiro se reconhece.
+
+- **Conta fixa e fatura se casam:** uma conta que você já marcou como paga não entra de novo quando chega
+  na fatura, mesmo com nome ou valor um pouco diferentes. E o que chega na fatura marca a conta como paga.
+- **"Cobrada no cartão":** para assinaturas. Elas contam no previsto do mês, mas não pedem "Paguei".
+- **Reabrir uma conta** marcada como paga por engano: toque nela e em Reabrir.
+- **Categoria automática:** deixe o campo vazio e o Jarvis escolhe, pela última vez no mesmo lugar ou pelo
+  nome ("Uber" → transporte).
+- **Sugestões novas em Hoje:**
+  - "“Smartfit Paulista” é Academia?", quando o valor bate com uma conta em aberto. Confirme uma vez e ele
+    reconhece nos próximos meses.
+  - Um gasto que se repete há três meses, ou uma assinatura na fatura, pode virar conta fixa.
+  - O salário (ou outra receita fixa) que já deveria ter entrado.
+  - A próxima fatura que já deve ter saído, investimentos sem novidade há um mês e a reserva desatualizada.
+
+## 1.0.3 (2026-12-26)
+
+O dia se monta sozinho.
+
+- **Sugestões em Hoje:** quando o Jarvis percebe algo, oferece resolver com um toque. Dá para desfazer,
+  deixar para depois ou pedir para nunca mais sugerir. Por enquanto ele nota feriados, aulas e viagens na
+  agenda, compromissos que caem em feriado e tarefas que ficaram para trás.
+- **Modo pela agenda:** um compromisso pode mudar o modo do dia ("Cálculo" → Aula). Acabou o semestre ou
+  não teve aula, o dia volta ao normal sozinho. Os feriados nacionais também podem ter um modo.
+- **"Não tem neste dia":** numa aula semanal, tire só uma data, sem apagar a série. Na conversa: "terça não
+  tem aula".
+- **"Agora" conhece a agenda:** mostra "Cálculo até 22:00", e não mais "tempo livre" durante a aula.
+- **Fechar o dia com um botão:** os hábitos em aberto viram fichas, e os que você quase sempre faz já vêm
+  marcados. Nada é gravado antes do botão, e dá para desfazer.
+- Feriados nacionais aparecem na Agenda, calculados aqui, sem internet.
+
+Consertos:
+
+- Um erro num tipo de aviso não cala mais os outros.
+- Um compromisso à meia-noite agora avisa, antes da virada do dia.
+- Escolher uma hora que já passou não dispara mais um lembrete na mesma hora.
+- Trazer o backup do GymApp de novo não desfaz mais uma correção sua no hábito.
+- Hoje aberto desde cedo passa a perceber que já é noite.
+
+## 1.0.2 (2026-12-26)
+
+- **Investimentos** (Finanças → Investimentos): diga quanto tem e a quantos % do CDI rende. O Jarvis
+  busca o CDI oficial no Banco Central e estima quanto você tem hoje, dia útil por dia útil.
+- **O número de verdade manda:** informe o saldo do banco ou quanto rendeu, e o que você colocou ou
+  retirou. A conta recomeça dali e mostra quantos % do CDI ele rendeu na prática.
+- **Previdência com aporte automático:** a sua parte e a da empresa entram sozinhas, todo mês, e aparecem
+  separadas.
+- **Projeção** para 1, 5 e 10 anos, se a taxa e os aportes continuarem iguais.
+- **Imposto de renda** estimado para quem resgatasse hoje (o IOF dos primeiros 30 dias não entra).
+- **Conversa:** "coloquei 200 no CDB", "o CDB está com 1.050", "quanto tenho na previdência?". Investir não
+  conta como gasto.
+- O único dado que sai do computador é um intervalo de datas: `docs/decisions/0008-cdi-do-banco-central.md`.
+
+## 1.0.1 (2026-12-26)
+
+- **Faturas do cartão:** traga o CSV ou o Excel (.xlsx) que o banco exporta, pela tela Faturas ou pelo
+  clipe da Conversa. O Jarvis separa o que é gasto do que é pagamento, dívida anterior e dinheiro
+  adiantado, e lança as compras em Finanças sem repetir o que você já tinha lançado.
+- **Próximas faturas:** quanto as parcelas já comprometem em cada mês, como previsão.
+- **Avisos:** o que vale atenção (atraso, dívida que rolou, parcelamentos novos, categoria acima do limite
+  ou do normal) e o que talvez dê para cortar (delivery, assinaturas, muitas compras pequenas).
+- **Ele aprende:** corrija a categoria de um lugar uma vez e ela vale para as próximas faturas.
+- **Lembrete:** uma tarefa para pagar a fatura no dia do vencimento, se você quiser.
+- **Conversa:** "quanto já tenho de parcelas em fevereiro?", "o que dá para cortar na fatura?". Compra
+  parcelada lança só a primeira parcela; as outras chegam com a fatura.
+- **Logo novo:** uma esfera de luz com um "J". Ela pulsa enquanto o Jarvis pensa.
+- Ligação direta com o banco ficou de fora, de propósito: `docs/decisions/0007-faturas-por-arquivo.md`.
+
 ## 1.0.0 (2026-12-26)
 
 Revisão geral: o que já existe ficou mais seguro.

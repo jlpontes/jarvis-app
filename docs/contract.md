@@ -74,20 +74,25 @@ A API **nunca** responde 422: erros de validação também vêm como 400 + `Resp
   "priority": "high",
   "done": false,
   "created_at": "2026-11-17T15:00:00Z",
-  "done_at": null
+  "done_at": null,
+  "repeat": "toda sexta"
 }
 ```
 
 `priority` ∈ `low | medium | high`; `due_date`, `due_time` e `done_at` podem ser `null`. `due_time` é `HH:MM`
 no fuso `JARVIS_TZ`, só existe junto de `due_date` e é a hora do aviso.
+`repeat` é `null` ou um texto que o servidor lê e escreve igual: `toda segunda e quarta`, `todo dia`,
+`todo dia útil`, `todo dia 5`, `a cada 10 dias` (contados da conclusão). Também exige `due_date`.
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `add` | `{title, due_date?, due_time?, priority? = "medium"}` | `Task` |
+| `add` | `{title, due_date?, due_time?, priority? = "medium", repeat?}` | `Task`; com hora ou repetição e sem dia, o servidor escolhe o primeiro |
+| `entender` | `{text}` | `{title, due_date, due_time, repeat}`: o que a frase diz, sem gravar |
+| `anotar` | `{text}` | `Task`: entende a frase e grava |
 | `listar` | `{filter? = "pending"}`, `filter` ∈ `pending \| all \| today` | `Task[]` |
-| `feito` | `{id}` | `Task` (concluída) |
-| `reabrir` | `{id}` | `Task` (pendente) |
-| `editar` | `{id, title?, due_date?, due_time?, priority?}` | `Task` (atualizada) |
+| `feito` | `{id}` | `Task` (concluída); se ela se repete, a próxima já nasce |
+| `reabrir` | `{id}` | `Task` (pendente); a próxima, se ainda aberta, sai |
+| `editar` | `{id, title?, due_date?, due_time?, priority?, repeat?}` | `Task` (atualizada) |
 | `remover` | `{id}` | `Task` (como estava antes de apagar) |
 
 Regras:
@@ -114,7 +119,7 @@ Regras:
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `add` | `{description, amount, kind? = "expense", category? = "outros", date? = hoje}` | `Transaction` |
+| `add` | `{description, amount, kind? = "expense", category?, date? = hoje}` | `Transaction`; sem `category`, vale a da última vez no mesmo lugar ou uma pelo nome |
 | `listar` | `{month?}` (`AAAA-MM`; vazio = mês atual) | `Transaction[]` |
 | `resumo` | `{month?}` | `{month, income_cents, expense_cents, balance_cents, categories: [{category, total_cents}]}` |
 | `categorias` | `{}` | `string[]` |
@@ -140,7 +145,8 @@ bloqueadas nos Ajustes, o servidor não tem como saber.
 ## Módulo `rotina`
 
 Um **modo** é um conjunto de linhas; cada linha é um hábito com meta ou um compromisso com título.
-O modo de um dia é, nesta ordem: o escolhido à mão, a regra de período mais curto, a regra sem
+O modo de um dia é, nesta ordem: o escolhido à mão, o dos feriados, o ligado a
+um compromisso da agenda, a regra de período mais curto, a regra sem
 período, o modo padrão.
 
 | Ação | Corpo | `data` |
@@ -151,7 +157,9 @@ período, o modo padrão.
 | `corrigir` | `{habit, amount, date?}` | `DayPlan`; define o total do dia, `0` apaga |
 | `modo` | `{mode, date?, until?}` | `DayPlan` do primeiro dia |
 | `modo_automatico` | `{date?, until?}` | `DayPlan`; desfaz a escolha à mão |
-| `configuracao` | `{}` | `RoutineConfig`: `{north, modes, habits, rules}` |
+| `configuracao` | `{}` | `RoutineConfig`: `{north, modes, habits, rules, links: [{name, mode_id}], holiday_mode_id}` |
+| `ligar_agenda` | `{title, mode_id}` (`null` desliga) | `RoutineConfig`; vale pelo nome do compromisso |
+| `modo_feriado` | `{mode_id}` (`null` desliga) | `RoutineConfig` |
 | `norte` | `{text}` | `RoutineConfig` |
 | `salvar_habito`, `salvar_modo`, `salvar_regra` | sem `id` cria; com `id` troca tudo | `RoutineConfig` |
 | `arquivar_habito`, `remover_modo`, `remover_regra` | `{id}` | `RoutineConfig` |
@@ -200,8 +208,9 @@ Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da sem
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `hoje` | `{}` | `{note, focus, review_week}`: `review_week` só existe no domingo e na segunda, até a revisão ser salva |
+| `hoje` | `{}` | `{note, focus, review_week, usual}`: `usual` são os hábitos que já vêm marcados ao fechar o dia; `review_week` só existe no domingo e na segunda, até a revisão ser salva |
 | `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
+| `fechar_dia` | `{text?, habits? = []}` | como `hoje`; registra a meta dos hábitos (ids) e a nota, tudo ou nada |
 | `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
 | `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
 | `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |
@@ -217,20 +226,82 @@ Só leitura do backup JSON do GymApp (formatos 1 a 3). O id do treino é o de l�
 | `importar` | `{backup}` (o arquivo inteiro) | como `resumo`; importar de novo não duplica |
 | `ligar_habito` | `{habit_id}` (`null` desliga) | como `resumo`; vale também para os treinos já importados |
 
+## Módulo `faturas`
+
+Lê o arquivo que o banco exporta. `content` é o arquivo em base64 (até 3 MB); nada dele fica guardado além
+das linhas. Uma fatura é única por cartão e vencimento.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `resumo` | `{month?, statement?}` (`month` = mês do vencimento; padrão: a mais nova) | faturas, a escolhida, próximos meses (previsão), parcelamentos e avisos |
+| `ler` | `{name, content, card?, due_date?}` | prévia, sem gravar nada |
+| `importar` | `{name, content, card, due_date, remind?}` | como `resumo`; repetir atualiza só a diferença |
+| `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
+| `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
+
+Tipos de linha (`kind`): `purchase`, `refund` e `fee` contam como gasto; `loan` (dinheiro adiantado),
+`aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora.
+
+## Módulo `investimentos`
+
+Taxas entram em por cento (`110`, `"12,5%"`) e saem em centésimos de por cento (`11000`, `1250`). `kind`:
+`cdi` (% do CDI), `fixed` (% por ano), `pension` (previdência), `other` (sem taxa combinada). `investment`
+aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`.
+
+| Ação | Args | O que faz |
+|---|---|---|
+| `resumo` | `{}` | `{investments, total_cents, pension_cents, own_cents, company_cents, withdrawn_cents, earned_cents, cdi, cdi_date, projections, ...}` |
+| `novo` | `{name, kind? = cdi, rate?, balance, invested?, taxed? = true, note?}` | `rate` é obrigatória em `cdi` e `fixed` |
+| `movimentar` | `{investment, amount, kind? = own, date?}` (`own`, `company`, `withdraw`) | registra o que entrou ou saiu |
+| `atualizar` | `{investment, balance` ou `earned, date?}` | o saldo real: a estimativa recomeça dele |
+| `editar` | `{id, name, kind, rate, taxed, note}` | |
+| `aporte_automatico` | `{id, own, company? = 0, day}` | vale daqui para a frente; zero nos dois desliga |
+| `remover_movimento`, `remover` | `{id}` | |
+| `definir_cdi` | `{rate}` | para quando o Banco Central não responde |
+
+`estimated` diz se parte do valor é estimativa; `real_rate` é quanto do CDI rendeu entre os saldos
+informados; `net_cents` desconta o imposto de renda, sem IOF. Investir não cria lançamento em `financas`.
+
+## Módulo `sugestoes`
+
+Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` (o dinheiro). Nada muda antes de `aceitar`.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `listar` | `{}` | até 3 `{key, title, detail, accept, link}`; `accept` é o texto do botão; com `link`, o botão só abre essa tela |
+| `aceitar` | `{key}` | `{left, can_undo}`; executa os mesmos comandos das telas, todos ou nenhum |
+| `desfazer` | `{key}` | `{left, can_undo}`; a sugestão só volta depois de 7 dias |
+| `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
+
+## Módulo `entrada`
+
+Uma pasta do computador (`JARVIS_INBOX_DIR`; em produção, `~/Jarvis-entrada`). Só arquivos comuns, sem atalhos
+e parados há 5 segundos. Backups do GymApp (`.json`) são importados sozinhos, em segundo plano.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas (`.csv`, `.xlsx`) que esperam |
+| `abrir` | `{name}` | `{name, content}`, com `content` em base64 |
+| `guardar` | `{name}` | como `listar`; move o arquivo para `Lidos` |
+
 ## Módulo `planejamento`
 
-`Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents}`; `paid_cents`
-`null` = em aberto. Um lançamento do mês com o mesmo nome da conta também conta como pagamento.
+`Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents, on_card,
+transaction_id}`; `paid_cents` `null` = em aberto. Também conta como pagamento um lançamento do mês com o
+mesmo nome, com um nome já confirmado por `ligar_pagamento` (entre metade e o dobro do valor) ou com um nome
+parecido e valor até 10% diferente. Cada lançamento paga uma conta só.
 Valores entram em reais e saem em centavos, como em `financas`.
 
 | Ação | Corpo | `data` |
 |---|---|---|
 | `panorama` | `{month?}` | `{month, expense_cents, before_cents, open_expense_cents, open_income_cents, budgets, bills, months, freedom}` |
 | `em_aberto` | `{}` | `Bill[]`: gastos que vencem em até 3 dias ou venceram há até 15 |
-| `nova_conta` | `{name, amount, day, kind? = "expense", category? = "outros"}` | como `panorama`; se o dia já passou, vale a partir do mês seguinte |
-| `editar_conta` | `{id, name, amount, day, kind?, category?}` | como `panorama` |
+| `nova_conta` | `{name, amount, day, kind? = "expense", category?, on_card? = false}` | como `panorama`; sem `category`, escolhe pelo nome; se o dia já passou, vale a partir do mês seguinte |
+| `editar_conta` | `{id, name, amount, day, kind?, category?, on_card?}` | como `panorama` |
 | `encerrar_conta` | `{bill}` (nome ou número) | como `panorama` |
 | `pagar_conta` | `{bill, amount?, date? = hoje, month?}` | como `panorama`; cria o lançamento |
+| `ligar_pagamento` | `{bill, transaction_id}` | como `panorama`; o lançamento que já existe paga a conta, e o nome dele fica lembrado |
+| `desfazer_pagamento` | `{bill, month? = atual}` | como `panorama`; só apaga o lançamento se ele nasceu de `pagar_conta` e não está em nenhuma fatura |
 | `definir_orcamento` | `{category, limit}` (`null` tira) | como `panorama` |
 | `atualizar_liberdade` | `{reserve?, goal_months?, monthly_cost?}` (só os enviados mudam) | como `panorama` |
 
@@ -254,16 +325,17 @@ Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `
 
 ## Módulo `agenda`
 
-`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source}`, uma entrada por
-dia. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
+`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source, skipped}`, uma entrada
+por dia; `skipped` = neste dia não acontece. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
 todo.
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `ver` | `{start? = hoje, days? = 7}` (até 62) | `{start, end, events, feeds: [{name, fetched_at, error}]}` |
+| `ver` | `{start? = hoje, days? = 7}` (até 62) | `{start, end, events, holidays: [{date, name}], feeds: [{name, fetched_at, error}]}` |
 | `criar` | `{title, date, start_time?, end_time?, place?, weekly? = false, until?}` | `Event` |
 | `editar` | `{id, ...}` (só os enviados mudam; numa repetição, muda todas as semanas) | `Event` |
 | `remover` | `{id}` | `Event` (como estava) |
+| `pular`, `voltar` | `{id, date}` (só para os semanais) | `Event`; as outras semanas não mudam |
 | `atualizar` | `{}` | como `ver`; busca os calendários agora |
 
 Os calendários vêm de `JARVIS_CALENDARS` e são buscados a cada 15 minutos. O endereço nunca aparece
