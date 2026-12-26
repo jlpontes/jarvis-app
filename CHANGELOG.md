@@ -2,6 +2,23 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.4 (2026-12-26)
+
+O dinheiro se reconhece.
+
+- **Conta fixa e fatura se casam:** uma conta que você já marcou como paga não entra de novo quando chega
+  na fatura, mesmo com nome ou valor um pouco diferentes. E o que chega na fatura marca a conta como paga.
+- **"Cobrada no cartão":** para assinaturas. Elas contam no previsto do mês, mas não pedem "Paguei".
+- **Reabrir uma conta** marcada como paga por engano: toque nela e em Reabrir.
+- **Categoria automática:** deixe o campo vazio e o Jarvis escolhe, pela última vez no mesmo lugar ou pelo
+  nome ("Uber" → transporte).
+- **Sugestões novas em Hoje:**
+  - "“Smartfit Paulista” é Academia?", quando o valor bate com uma conta em aberto. Confirme uma vez e ele
+    reconhece nos próximos meses.
+  - Um gasto que se repete há três meses, ou uma assinatura na fatura, pode virar conta fixa.
+  - O salário (ou outra receita fixa) que já deveria ter entrado.
+  - A próxima fatura que já deve ter saído, investimentos sem novidade há um mês e a reserva desatualizada.
+
 ## 1.0.3 (2026-12-26)
 
 O dia se monta sozinho.

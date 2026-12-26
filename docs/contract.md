@@ -114,7 +114,7 @@ Regras:
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `add` | `{description, amount, kind? = "expense", category? = "outros", date? = hoje}` | `Transaction` |
+| `add` | `{description, amount, kind? = "expense", category?, date? = hoje}` | `Transaction`; sem `category`, vale a da última vez no mesmo lugar ou uma pelo nome |
 | `listar` | `{month?}` (`AAAA-MM`; vazio = mês atual) | `Transaction[]` |
 | `resumo` | `{month?}` | `{month, income_cents, expense_cents, balance_cents, categories: [{category, total_cents}]}` |
 | `categorias` | `{}` | `string[]` |
@@ -259,29 +259,33 @@ informados; `net_cents` desconta o imposto de renda, sem IOF. Investir não cria
 
 ## Módulo `sugestoes`
 
-Regras simples, sem IA, em `modules/suggestions/offers.py`. Nada muda antes de `aceitar`.
+Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` (o dinheiro). Nada muda antes de `aceitar`.
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `listar` | `{}` | até 3 `{key, title, detail, accept}`; `accept` é o texto do botão |
+| `listar` | `{}` | até 3 `{key, title, detail, accept, link}`; `accept` é o texto do botão; com `link`, o botão só abre essa tela |
 | `aceitar` | `{key}` | `{left, can_undo}`; executa os mesmos comandos das telas, todos ou nenhum |
 | `desfazer` | `{key}` | `{left, can_undo}`; a sugestão só volta depois de 7 dias |
 | `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
 
 ## Módulo `planejamento`
 
-`Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents}`; `paid_cents`
-`null` = em aberto. Um lançamento do mês com o mesmo nome da conta também conta como pagamento.
+`Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents, on_card,
+transaction_id}`; `paid_cents` `null` = em aberto. Também conta como pagamento um lançamento do mês com o
+mesmo nome, com um nome já confirmado por `ligar_pagamento` (entre metade e o dobro do valor) ou com um nome
+parecido e valor até 10% diferente. Cada lançamento paga uma conta só.
 Valores entram em reais e saem em centavos, como em `financas`.
 
 | Ação | Corpo | `data` |
 |---|---|---|
 | `panorama` | `{month?}` | `{month, expense_cents, before_cents, open_expense_cents, open_income_cents, budgets, bills, months, freedom}` |
 | `em_aberto` | `{}` | `Bill[]`: gastos que vencem em até 3 dias ou venceram há até 15 |
-| `nova_conta` | `{name, amount, day, kind? = "expense", category? = "outros"}` | como `panorama`; se o dia já passou, vale a partir do mês seguinte |
-| `editar_conta` | `{id, name, amount, day, kind?, category?}` | como `panorama` |
+| `nova_conta` | `{name, amount, day, kind? = "expense", category?, on_card? = false}` | como `panorama`; sem `category`, escolhe pelo nome; se o dia já passou, vale a partir do mês seguinte |
+| `editar_conta` | `{id, name, amount, day, kind?, category?, on_card?}` | como `panorama` |
 | `encerrar_conta` | `{bill}` (nome ou número) | como `panorama` |
 | `pagar_conta` | `{bill, amount?, date? = hoje, month?}` | como `panorama`; cria o lançamento |
+| `ligar_pagamento` | `{bill, transaction_id}` | como `panorama`; o lançamento que já existe paga a conta, e o nome dele fica lembrado |
+| `desfazer_pagamento` | `{bill, month? = atual}` | como `panorama`; só apaga o lançamento se ele nasceu de `pagar_conta` e não está em nenhuma fatura |
 | `definir_orcamento` | `{category, limit}` (`null` tira) | como `panorama` |
 | `atualizar_liberdade` | `{reserve?, goal_months?, monthly_cost?}` (só os enviados mudam) | como `panorama` |
 
