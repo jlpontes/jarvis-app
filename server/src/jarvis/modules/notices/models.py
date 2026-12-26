@@ -24,6 +24,8 @@ class DaySummary(BaseModel):
     date: date
     overdue: list[Task]
     today: list[Task]
+    mode: str | None  # o modo do dia; None = rotina ainda vazia
+    habits: list[str]  # hábitos em aberto
     spent_yesterday_cents: int
     month_expense_cents: int
     month_balance_cents: int

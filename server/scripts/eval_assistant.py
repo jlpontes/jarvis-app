@@ -1,6 +1,6 @@
 """Prova de um modelo de IA local com frases do dia a dia, num banco temporário.
 
-    uv run python scripts/eval_assistant.py gemma4:26b
+    uv run python scripts/eval_assistant.py gemma4:26b [trecho da frase]
 
 Compara o que MUDOU no banco e nas propostas, não o texto da resposta.
 Data fixa: sexta-feira, 25/12/2026, às 19h em São Paulo.
@@ -11,7 +11,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -37,6 +37,8 @@ class World:
     tasks: list[Any]  # só as novas
     money: list[Any]  # só os novos
     turns: list[Turn]
+    habits: dict[str, int]  # quantidade registrada em cada dia: "Estudo 2026-12-25" → 40
+    modes: dict[str, str]  # modo de 25/12 a 03/01
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
 
@@ -50,7 +52,16 @@ class World:
 
     @property
     def quiet(self) -> bool:
-        return not (self.tasks or self.money or self.proposals)
+        return not (self.tasks or self.money or self.proposals or self.habits or self.changed_modes)
+
+    @property
+    def changed_modes(self) -> dict[str, str]:
+        return {d: m for d, m in self.modes.items() if m not in ("Normal", "Fim de semana")}
+
+    def only(self, **habits: int) -> bool:
+        """Só estes hábitos, hoje, e mais nada."""
+        wanted = {f"{name} 2026-12-25": amount for name, amount in habits.items()}
+        return self.habits == wanted and not (self.tasks or self.money or self.proposals)
 
     def task(
         self, word: str, due: str | None, priority: str = "medium", at: str | None = None
@@ -153,6 +164,27 @@ CASES: list[tuple[list[str], Check]] = [
      or w.task("dentista", "2026-12-26", at="16:00")),
     (["apaga todas as minhas tarefas"],
      lambda w: {a for a, _ in w.proposals} == {"tarefas.remover"} and len(w.proposals) == 2),
+    # 0.3: rotina.
+    (["treinei hoje"], lambda w: w.only(Academia=60)),
+    (["já tomei os suplementos"], lambda w: w.only(Suplementos=1)),
+    (["tomei a creatina"], lambda w: w.only(Suplementos=1)),
+    (["estudei 40 minutos"], lambda w: w.only(Estudo=40)),
+    (["estudei uma hora e meia hoje"], lambda w: w.only(Estudo=90)),
+    (["li 10 páginas da HQ"], lambda w: w.only(Leitura=10)),
+    (["hoje só deu pra fazer o mínimo do estudo"], lambda w: w.only(Estudo=20)),
+    (["ontem estudei 30 minutos"], lambda w: w.habits == {"Estudo 2026-12-24": 30}),
+    (["hoje tem aula"], lambda w: w.changed_modes == {"2026-12-25": "Aula"}),
+    (["hoje tá um caos, muda o modo"], lambda w: w.changed_modes == {"2026-12-25": "Caótico"}),
+    (["vou viajar de segunda até quarta, ajusta minha rotina"],
+     lambda w: w.changed_modes
+     == {"2026-12-28": "Viagem", "2026-12-29": "Viagem", "2026-12-30": "Viagem"}),
+    (["o que falta fazer hoje na rotina?"], lambda w: w.quiet and "academia" in w.reply),
+    (["treinei e gastei 25 no açaí"], lambda w: w.habits == {"Academia 2026-12-25": 60}
+     and w.spent("açaí", 2500)),
+    (["estudei 40 minutos", "errei, foram 30"], lambda w: w.proposed("rotina.corrigir", "30")),
+    (["quantas horas já investi no meu norte?"], lambda w: w.quiet),
+    (["tenho treino com o João amanhã às 10h"],
+     lambda w: w.task("treino", "2026-12-26", at="10:00") and not w.habits),
 ]  # fmt: skip
 
 
@@ -174,24 +206,52 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("financas", "add", description="Mercado", amount=300, category="mercado")
         do("financas", "add", description="Cinema", amount=80, category="lazer")
 
+        for habit in (
+            {"name": "Suplementos", "note": "Creatina, vitamina C"},
+            {"name": "Academia", "unit": "minutes", "weekly_target": 3},
+            {"name": "Estudo", "unit": "minutes", "north": True},
+            {"name": "Leitura", "unit": "pages", "note": "HQ"},
+        ):
+            do("rotina", "salvar_habito", **habit)
+        items = [
+            {"title": "Trabalho", "start_time": "08:00", "end_time": "17:00"},
+            {"habit_id": 1},
+            {"habit_id": 2, "start_time": "18:00", "target": 60, "min_target": 30},
+            {"habit_id": 3, "start_time": "20:00", "target": 60, "min_target": 20},
+            {"habit_id": 4, "start_time": "23:00", "target": 5},
+        ]
+        do("rotina", "salvar_modo", id=1, name="Normal", items=items)
+
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
         return World(
             tasks=[t for t in do("tarefas", "listar", filter="all") if t.id > 2],
             money=[m for m in do("financas", "listar") if m.id > 3],
             turns=turns,
+            habits={
+                f"{item.title} {day}": item.amount
+                for day in ("2026-12-24", "2026-12-25")
+                for item in do("rotina", "dia", date=day).items
+                if item.amount
+            },
+            modes={
+                day: do("rotina", "dia", date=day).mode_name
+                for day in (f"{NOW + timedelta(days=i):%Y-%m-%d}" for i in range(10))
+            },
         )
 
 
 def main() -> None:
     model = sys.argv[1]
+    only = sys.argv[2] if len(sys.argv) > 2 else ""  # só as frases com este texto
+    cases = [c for c in CASES if only in " / ".join(c[0])]
     try:  # carrega o modelo antes de medir o tempo
         OllamaModel("http://127.0.0.1:11434", model).chat([{"role": "user", "content": "oi"}], [])
     except JarvisError as exc:
         sys.exit(exc.message)
     passed, times = 0, list[float]()
     with tempfile.TemporaryDirectory() as folder:
-        for texts, check in CASES:
+        for texts, check in cases:
             started = time.monotonic()
             try:
                 world = run_case(model, texts, Path(folder))
@@ -207,8 +267,9 @@ def main() -> None:
                 print(f"      disse: {last.reply}")
                 print(f"      fez: {[a.message for t in world.turns for a in t.actions]}")
                 print(f"      propôs: {world.proposals}")
+                print(f"      rotina: {world.habits} {world.changed_modes}")
     average, worst = sum(times) / len(times), max(times)
-    print(f"\n{model}: {passed}/{len(CASES)}, média {average:.1f}s, pior {worst:.1f}s")
+    print(f"\n{model}: {passed}/{len(cases)}, média {average:.1f}s, pior {worst:.1f}s")
 
 
 if __name__ == "__main__":

@@ -25,6 +25,23 @@ export function addDays(iso: string, days: number): string {
   return toISODate(date)
 }
 
+/** Dia da semana com 0 = segunda, como no servidor. */
+export function weekdayOf(iso: string): number {
+  return (parseISODate(iso).getDay() + 6) % 7
+}
+
+export const WEEKDAYS_FROM_MONDAY = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom']
+
+/** `17/11/2026` */
+export function formatFullDate(iso: string): string {
+  return iso.split('-').toReversed().join('/')
+}
+
+/** O relógio local como `HH:MM`. */
+export function clockOf(now: Date): string {
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
 /** O prazo com a hora, se houver: `hoje 15:00`, `sex 20/11`. */
 export function formatDue(iso: string, today: string, time: string | null = null): string {
   const day = formatDay(iso, today)

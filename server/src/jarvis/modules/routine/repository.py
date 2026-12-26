@@ -1,0 +1,248 @@
+"""Todo o SQL do módulo de rotina mora aqui."""
+
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from jarvis.core.database import Database
+from jarvis.modules.routine.models import Habit, ItemIn, Mode, ModeItem, Rule, Unit
+from jarvis.modules.tasks.repository import to_db_timestamp
+
+
+@dataclass(frozen=True)
+class Checkin:
+    habit_id: int
+    date: date
+    amount: int
+    target: int | None
+    min_target: int | None
+
+
+def _day(value: str | None) -> date | None:
+    return date.fromisoformat(value) if value else None
+
+
+def _habit(row: sqlite3.Row) -> Habit:
+    return Habit(
+        id=row["id"],
+        name=row["name"],
+        unit=Unit(row["unit"]),
+        note=row["note"],
+        weekly_target=row["weekly_target"],
+        north=bool(row["north"]),
+    )
+
+
+class RoutineRepository:
+    def __init__(self, db: Database) -> None:
+        self._db = db
+
+    # --- Norte ---
+
+    def north(self) -> str | None:
+        row = self._db.query_one("SELECT north FROM routine_settings WHERE id = 1")
+        return row["north"] if row is not None else None
+
+    def set_north(self, text: str | None) -> None:
+        self._db.execute("UPDATE routine_settings SET north = ? WHERE id = 1", (text,))
+
+    def north_minutes(self, start: date, end: date) -> int:
+        """Inclui hábitos arquivados: o que foi investido não some."""
+        row = self._db.query_one(
+            "SELECT COALESCE(SUM(c.amount), 0) FROM routine_checkins c"
+            " JOIN routine_habits h ON h.id = c.habit_id"
+            " WHERE h.north = 1 AND h.unit = 'minutes' AND c.date BETWEEN ? AND ?",
+            (start.isoformat(), end.isoformat()),
+        )
+        return int(row[0]) if row is not None else 0
+
+    # --- Hábitos ---
+
+    def habits(self) -> list[Habit]:
+        rows = self._db.query("SELECT * FROM routine_habits WHERE archived = 0 ORDER BY id")
+        return [_habit(row) for row in rows]
+
+    def archived_habit(self, name: str, unit: Unit) -> int | None:
+        row = self._db.query_one(
+            "SELECT id FROM routine_habits WHERE archived = 1 AND name = ? AND unit = ?",
+            (name, unit.value),
+        )
+        return row["id"] if row is not None else None
+
+    def has_checkins(self, habit_id: int) -> bool:
+        sql = "SELECT 1 FROM routine_checkins WHERE habit_id = ? LIMIT 1"
+        return self._db.query_one(sql, (habit_id,)) is not None
+
+    def save_habit(self, habit_id: int | None, habit: Habit) -> None:
+        values = (habit.name, habit.unit.value, habit.note, habit.weekly_target, int(habit.north))
+        if habit_id is None:
+            self._db.execute(
+                "INSERT INTO routine_habits (name, unit, note, weekly_target, north)"
+                " VALUES (?, ?, ?, ?, ?)",
+                values,
+            )
+        else:
+            self._db.execute(
+                "UPDATE routine_habits SET name = ?, unit = ?, note = ?, weekly_target = ?,"
+                " north = ?, archived = 0 WHERE id = ?",
+                (*values, habit_id),
+            )
+
+    def archive_habit(self, habit_id: int) -> None:
+        self._db.execute("DELETE FROM routine_items WHERE habit_id = ?", (habit_id,))
+        self._db.execute("UPDATE routine_habits SET archived = 1 WHERE id = ?", (habit_id,))
+
+    # --- Modos ---
+
+    def modes(self) -> list[Mode]:
+        items: dict[int, list[ModeItem]] = {}
+        rows = self._db.query(
+            "SELECT i.*, COALESCE(i.title, h.name) AS shown FROM routine_items i"
+            " LEFT JOIN routine_habits h ON h.id = i.habit_id"
+            " ORDER BY i.start_time IS NULL, i.start_time, i.id"
+        )
+        for row in rows:
+            items.setdefault(row["mode_id"], []).append(
+                ModeItem(
+                    habit_id=row["habit_id"],
+                    title=row["shown"],
+                    note=row["note"],
+                    start_time=row["start_time"],
+                    end_time=row["end_time"],
+                    target=row["target"],
+                    min_target=row["min_target"],
+                )
+            )
+        return [
+            Mode(
+                id=row["id"],
+                name=row["name"],
+                is_default=bool(row["is_default"]),
+                items=items.get(row["id"], []),
+            )
+            for row in self._db.query("SELECT * FROM routine_modes ORDER BY id")
+        ]
+
+    def save_mode(self, mode_id: int | None, name: str, items: Sequence[ItemIn]) -> None:
+        if mode_id is None:
+            row = self._db.query_one(
+                "INSERT INTO routine_modes (name) VALUES (?) RETURNING id", (name,)
+            )
+            assert row is not None
+            mode_id = int(row["id"])
+        else:
+            self._db.execute("UPDATE routine_modes SET name = ? WHERE id = ?", (name, mode_id))
+            self._db.execute("DELETE FROM routine_items WHERE mode_id = ?", (mode_id,))
+        for item in items:
+            self._db.execute(
+                "INSERT INTO routine_items (mode_id, habit_id, title, note, start_time, end_time,"
+                " target, min_target) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    mode_id,
+                    item.habit_id,
+                    item.title,
+                    item.note,
+                    item.start_time,
+                    item.end_time,
+                    item.target,
+                    item.min_target,
+                ),
+            )
+
+    def remove_mode(self, mode_id: int) -> None:
+        self._db.execute("DELETE FROM routine_modes WHERE id = ?", (mode_id,))
+
+    # --- Quando cada modo vale ---
+
+    def rules(self) -> list[Rule]:
+        return [
+            Rule(
+                id=row["id"],
+                mode_id=row["mode_id"],
+                label=row["label"],
+                weekdays=[int(day) for day in row["weekdays"].split(",")],
+                start_date=_day(row["start_date"]),
+                end_date=_day(row["end_date"]),
+            )
+            for row in self._db.query("SELECT * FROM routine_rules ORDER BY id")
+        ]
+
+    def save_rule(self, rule_id: int | None, rule: Rule) -> None:
+        values = (
+            rule.mode_id,
+            rule.label,
+            ",".join(map(str, rule.weekdays)),
+            rule.start_date.isoformat() if rule.start_date else None,
+            rule.end_date.isoformat() if rule.end_date else None,
+        )
+        if rule_id is None:
+            self._db.execute(
+                "INSERT INTO routine_rules (mode_id, label, weekdays, start_date, end_date)"
+                " VALUES (?, ?, ?, ?, ?)",
+                values,
+            )
+        else:
+            self._db.execute(
+                "UPDATE routine_rules SET mode_id = ?, label = ?, weekdays = ?, start_date = ?,"
+                " end_date = ? WHERE id = ?",
+                (*values, rule_id),
+            )
+
+    def remove_rule(self, rule_id: int) -> bool:
+        cursor = self._db.execute("DELETE FROM routine_rules WHERE id = ?", (rule_id,))
+        return cursor.rowcount > 0
+
+    def chosen(self, start: date, end: date) -> dict[date, int]:
+        rows = self._db.query(
+            "SELECT date, mode_id FROM routine_days WHERE date BETWEEN ? AND ?",
+            (start.isoformat(), end.isoformat()),
+        )
+        return {date.fromisoformat(row["date"]): row["mode_id"] for row in rows}
+
+    def choose(self, day: date, mode_id: int) -> None:
+        self._db.execute(
+            "INSERT INTO routine_days (date, mode_id) VALUES (?, ?)"
+            " ON CONFLICT (date) DO UPDATE SET mode_id = excluded.mode_id",
+            (day.isoformat(), mode_id),
+        )
+
+    def unchoose(self, start: date, end: date) -> None:
+        self._db.execute(
+            "DELETE FROM routine_days WHERE date BETWEEN ? AND ?",
+            (start.isoformat(), end.isoformat()),
+        )
+
+    # --- Registros ---
+
+    def checkins(self, start: date, end: date) -> list[Checkin]:
+        rows = self._db.query(
+            "SELECT habit_id, date, amount, target, min_target FROM routine_checkins"
+            " WHERE date BETWEEN ? AND ? ORDER BY date, habit_id",
+            (start.isoformat(), end.isoformat()),
+        )
+        return [
+            Checkin(
+                habit_id=row["habit_id"],
+                date=date.fromisoformat(row["date"]),
+                amount=row["amount"],
+                target=row["target"],
+                min_target=row["min_target"],
+            )
+            for row in rows
+        ]
+
+    def put_checkin(self, checkin: Checkin, now: datetime) -> None:
+        """Quantidade 0 apaga o registro."""
+        key = (checkin.habit_id, checkin.date.isoformat())
+        if checkin.amount == 0:
+            self._db.execute("DELETE FROM routine_checkins WHERE habit_id = ? AND date = ?", key)
+            return
+        self._db.execute(
+            "INSERT INTO routine_checkins"
+            " (habit_id, date, amount, target, min_target, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT (habit_id, date) DO UPDATE SET amount = excluded.amount,"
+            " target = excluded.target, min_target = excluded.min_target,"
+            " updated_at = excluded.updated_at",
+            (*key, checkin.amount, checkin.target, checkin.min_target, to_db_timestamp(now)),
+        )

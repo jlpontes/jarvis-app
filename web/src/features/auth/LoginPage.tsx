@@ -13,7 +13,7 @@ export function LoginPage() {
   const location = useLocation()
   const [password, setPassword] = useState('')
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/tarefas'
+  const from = (location.state as { from?: string } | null)?.from ?? '/hoje'
   if (session.data === true) return <Navigate to={from} replace />
 
   const submit = (event: FormEvent) => {
@@ -28,7 +28,7 @@ export function LoginPage() {
         <Logo className="size-9" />
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Jarvis</h1>
-          <p className="text-sm text-muted-foreground">Entre para ver suas tarefas.</p>
+          <p className="text-sm text-muted-foreground">Entre para ver o seu dia.</p>
         </div>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>

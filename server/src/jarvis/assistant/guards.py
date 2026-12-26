@@ -1,25 +1,20 @@
 """Regras que conferem a IA. Elas não adivinham: na dúvida, pedem o ok da pessoa."""
 
 import re
-import unicodedata
 from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel
 
-from jarvis.assistant.clock import clocks_in
+from jarvis.assistant.clock import NUMBER_WORDS, clocks_in
+from jarvis.core.text import plain
 from jarvis.modules.finance.models import AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
+from jarvis.modules.routine.models import CheckinArgs
 from jarvis.modules.tasks.models import AddTaskArgs
 
 _NUMBER = re.compile(r"(\d[\d.,]*)\s*(mil\b|k\b)?", re.IGNORECASE)
-
-
-def _plain(text: str) -> str:
-    """Minúsculas e sem acento."""
-    split = unicodedata.normalize("NFD", text.lower())
-    return "".join(c for c in split if unicodedata.category(c) != "Mn")
 
 
 def amounts_in(text: str) -> set[Decimal]:
@@ -31,6 +26,31 @@ def amounts_in(text: str) -> set[Decimal]:
         except ValueError:
             continue
         found.add(amount * 1000 if thousand else amount)
+    return found
+
+
+_HOURS = {"uma": 1, "duas": 2, "tres": 3, "quatro": 4}
+_HOUR = re.compile(
+    r"\b(?P<n>\d{1,2}(?:[.,]5)?|" + "|".join(_HOURS) + r")\s*(?:h|horas?)\b\s*(?P<half>e meia)?"
+    r"|\b(?P<h>\d{1,2})h(?P<m>\d{2})\b"
+)
+
+
+def quantities_in(text: str) -> set[int]:
+    """Quantidades de um hábito, com as horas em minutos: "estudei 1h30" → contém 90."""
+    said = plain(text)
+    found = {int(n) for n in re.findall(r"\d+", said)}
+    found |= {n for word, n in NUMBER_WORDS.items() if re.search(rf"\b{word}\b", said)}
+    if "meia hora" in said:
+        found.add(30)
+    if "hora e meia" in said:
+        found.add(90)
+    for match in _HOUR.finditer(said):
+        if match["h"]:
+            found.add(int(match["h"]) * 60 + int(match["m"]))
+            continue
+        hours = _HOURS.get(match["n"]) or float(match["n"].replace(",", "."))
+        found.add(round(hours * 60) + (30 if match["half"] else 0))
     return found
 
 
@@ -48,6 +68,12 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
         heard = {o for text in user_texts for c in clocks_in(text, now) for o in c.options}
         if args.due_time not in heard:
             return "a hora não aparece na mensagem"
+    if (
+        isinstance(args, CheckinArgs)
+        and args.amount is not None
+        and args.amount not in {n for text in user_texts for n in quantities_in(text)}
+    ):
+        return "a quantidade não aparece na mensagem"
     return None
 
 
@@ -105,13 +131,13 @@ _EMPTY = {"para", "pelo", "pela", "como", "mais", "hoje", "amanha", "ontem"}
 
 def _stems(text: str) -> set[str]:
     """O começo das palavras que dizem algo: "Ligar" e "liguei" viram "lig"."""
-    return {w[:3] for w in re.findall(r"\w{4,}", _plain(text)) if w not in _EMPTY}
+    return {w[:3] for w in re.findall(r"\w{4,}", plain(text)) if w not in _EMPTY}
 
 
 def unrelated(target: str, user_texts: Iterable[str]) -> bool:
     """A pessoa não falou desse item? "Já almocei" não conclui "Ligar para o dentista"."""
     said = " ".join(user_texts)
-    return not _POINTS.search(_plain(said)) and not (_stems(said) & _stems(target))
+    return not _POINTS.search(plain(said)) and not (_stems(said) & _stems(target))
 
 
 _YES = {"sim", "ok", "pode", "pode sim", "sim pode", "confirmo", "confirma", "isso", "manda ver"}
@@ -123,9 +149,9 @@ def plain_answer(text: str) -> bool | None:
 
     Quem decide é uma lista fixa, nunca a IA: "sim, mas muda a data" não é um sim.
     """
-    plain = " ".join(re.sub(r"[^\w\s]", " ", _plain(text)).split())
-    if plain in _YES:
+    words = " ".join(re.sub(r"[^\w\s]", " ", plain(text)).split())
+    if words in _YES:
         return True
-    if plain in _NO:
+    if words in _NO:
         return False
     return None

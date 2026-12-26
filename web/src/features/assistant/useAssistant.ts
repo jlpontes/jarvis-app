@@ -26,6 +26,7 @@ function useAfterTurn() {
     queryClient.setQueryData<AssistantState>(assistantKey, (state) => upsertTurn(state, turn))
     void queryClient.invalidateQueries({ queryKey: ['tarefas'] })
     void queryClient.invalidateQueries({ queryKey: ['financas'] })
+    void queryClient.invalidateQueries({ queryKey: ['rotina'] })
   }
 }
 
