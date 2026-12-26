@@ -1051,6 +1051,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investimentos/corrigir_movimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca o valor do último aporte ou retirada, quando a pessoa corrige o que disse: “na verdade foi 300” */
+        post: operations["investimentos_corrigir_movimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investimentos/atualizar": {
         parameters: {
             query?: never;
@@ -2879,6 +2896,24 @@ export interface components {
              * @description Vazio = hoje
              */
             date?: string | null;
+        };
+        /** CorrectMoveArgs */
+        CorrectMoveArgs: {
+            /**
+             * Investimento
+             * @description Nome ou número
+             */
+            investment: string;
+            /**
+             * Valor certo
+             * @description Valor em reais, ex.: 32.50
+             */
+            amount: number | string;
+            /**
+             * Movimento
+             * @description Não preencha
+             */
+            move?: number | null;
         };
         /** CreateArgs */
         CreateArgs: {
@@ -8453,6 +8488,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InvestmentMoveArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_corrigir_movimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectMoveArgs"];
             };
         };
         responses: {
