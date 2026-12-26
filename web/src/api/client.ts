@@ -56,6 +56,7 @@ export type SetupStep = Schemas['Step']
 export type Suggestion = Schemas['Suggestion']
 export type Turn = Schemas['Turn']
 export type Proposal = Schemas['Proposal']
+export type ActionDone = Schemas['ActionDone']
 export type AssistantState = Schemas['AssistantState']
 
 /** Erro de chamada à API, com uma mensagem pronta para mostrar à pessoa. */

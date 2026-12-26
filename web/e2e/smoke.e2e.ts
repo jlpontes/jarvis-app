@@ -124,6 +124,32 @@ test('conversa: registra um gasto direto e só apaga com o ok', async ({ page })
   await expect(page.getByText('Nada lançado neste mês.')).toBeVisible()
 })
 
+test('conversa: desfaz com um toque o que o Jarvis fez', async ({ page }) => {
+  await login(page)
+  await open(page, 'Finanças')
+  const lunches = page.getByRole('button', { name: /almoço/ })
+  await expect(page.getByRole('heading', { name: 'Finanças' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const before = await lunches.count()
+
+  await open(page, 'Conversa')
+  await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const lists = page.getByRole('list', { name: 'O que foi feito' })
+  const answers = await lists.count()
+  await page.getByLabel('Falar com o Jarvis').fill('gastei 32,50 no almoço')
+  await page.keyboard.press('Enter')
+  await expect(lists).toHaveCount(answers + 1) // a resposta nova, e não a de antes
+  const last = lists.last()
+  await last.getByRole('button', { name: /^Desfazer/ }).click()
+  await expect(last).toContainText('Desfeito.')
+  await expect(last.getByRole('button', { name: /^Desfazer/ })).toBeHidden()
+
+  await open(page, 'Finanças')
+  await page.waitForLoadState('networkidle')
+  await expect(lunches).toHaveCount(before)
+})
+
 test('finanças: lança e corrige pela tela', async ({ page }, info) => {
   const name = `Mercado do mês ${info.repeatEachIndex}`
   await login(page)

@@ -1,9 +1,9 @@
-import { Check, TriangleAlert, X } from 'lucide-react'
-import type { Proposal, Turn } from '@/api/client'
+import { Check, TriangleAlert, Undo2, X } from 'lucide-react'
+import type { ActionDone, Proposal, Turn } from '@/api/client'
 import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useDecide } from './useAssistant'
+import { useDecide, useUndo } from './useAssistant'
 
 export function UserBubble({ children }: { children: string }) {
   return (
@@ -21,11 +21,14 @@ export function Thinking() {
   )
 }
 
-/** Consultas não aparecem: só o que o Jarvis de fato mudou, ou que deu errado. */
+/** Consultas das conversas antigas, de antes de o servidor dizer o que só consultou. */
 const READ_ONLY = new Set(['listar', 'resumo', 'categorias', 'apps', 'bateria', 'dia', 'semana', 'historico', 'panorama', 'buscar', 'ver'])
 
 export function TurnView({ turn }: { turn: Turn }) {
-  const visible = turn.actions.filter((a) => !a.ok || !READ_ONLY.has(a.action))
+  // Consultas não aparecem: só o que o Jarvis de fato mudou, ou que deu errado.
+  const visible = turn.actions
+    .map((action, position) => ({ action, position }))
+    .filter(({ action }) => !action.ok || !(action.reads || READ_ONLY.has(action.action)))
   return (
     <li className="flex flex-col gap-3">
       <UserBubble>{turn.user_text}</UserBubble>
@@ -33,15 +36,8 @@ export function TurnView({ turn }: { turn: Turn }) {
         <p className="text-sm break-words whitespace-pre-line">{turn.reply.replaceAll('**', '')}</p>
         {visible.length > 0 && (
           <ul aria-label="O que foi feito" className="flex flex-col gap-1.5">
-            {visible.map((action, i) => (
-              <li key={i} className={cn('flex items-start gap-2 text-xs', action.ok ? 'text-muted-foreground' : 'text-destructive')}>
-                {action.ok ? (
-                  <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
-                ) : (
-                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                )}
-                <span className="min-w-0 break-words">{action.message}</span>
-              </li>
+            {visible.map(({ action, position }) => (
+              <Done key={position} action={action} turnId={turn.id} position={position} />
             ))}
           </ul>
         )}
@@ -49,6 +45,38 @@ export function TurnView({ turn }: { turn: Turn }) {
           <ProposalCard key={proposal.id} proposal={proposal} />
         ))}
       </div>
+    </li>
+  )
+}
+
+/** Algo que o Jarvis fez sozinho. Por um dia, dá para desfazer com um toque. */
+function Done({ action, turnId, position }: { action: ActionDone; turnId: number; position: number }) {
+  const undo = useUndo()
+  const undone = action.undo === 'done'
+  return (
+    <li className={cn('flex items-start gap-2 text-xs', action.ok ? 'text-muted-foreground' : 'text-destructive')}>
+      {undone ? (
+        <Undo2 className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      ) : action.ok ? (
+        <Check className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+      ) : (
+        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      )}
+      <span className="min-w-0 break-words">
+        <span className={cn(undone && 'line-through')}>{action.message}</span>
+        {undone && ' Desfeito.'}
+      </span>
+      {action.undo === 'ready' && (
+        <button
+          type="button"
+          disabled={undo.isPending}
+          onClick={() => undo.mutate({ turn_id: turnId, position })}
+          aria-label={`Desfazer: ${action.message}`}
+          className="-my-3 shrink-0 rounded-md px-2 py-3 font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        >
+          Desfazer
+        </button>
+      )}
     </li>
   )
 }

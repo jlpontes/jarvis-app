@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assistant Undo
+         * @description Desfaz algo que o Jarvis fez sozinho nesta conversa, até um dia depois.
+         */
+        post: operations["assistant_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant/clear": {
         parameters: {
             query?: never;
@@ -1320,6 +1340,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rotina/desfazer_registro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Volta um hábito ao que estava antes de um registro, se nada mudou depois */
+        post: operations["rotina_desfazer_registro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rotina/modo": {
         parameters: {
             query?: never;
@@ -2312,6 +2349,12 @@ export interface components {
             ok: boolean;
             /** Message */
             message: string;
+            /**
+             * Reads
+             * @default false
+             */
+            reads: boolean;
+            undo?: components["schemas"]["UndoState"] | null;
         };
         /** ActionSchema */
         ActionSchema: {
@@ -5277,6 +5320,20 @@ export interface components {
             /** Can Undo */
             can_undo: boolean;
         };
+        /** TakeBackArgs */
+        TakeBackArgs: {
+            /** Hábito */
+            habit_id: number;
+            /**
+             * Dia
+             * Format: date
+             */
+            date: string;
+            /** Quanto havia antes */
+            before: number;
+            /** Quanto ficou depois */
+            after: number;
+        };
         /** Task */
         Task: {
             /** Id */
@@ -5428,6 +5485,21 @@ export interface components {
             /** Repeat */
             repeat?: string | null;
         };
+        /** UndoArgs */
+        UndoArgs: {
+            /** Turn Id */
+            turn_id: number;
+            /**
+             * Position
+             * @description A posição em `actions`
+             */
+            position: number;
+        };
+        /**
+         * UndoState
+         * @enum {string}
+         */
+        UndoState: "ready" | "done";
         /**
          * Unit
          * @enum {string}
@@ -5872,6 +5944,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DecideArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Turn_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoArgs"];
             };
         };
         responses: {
@@ -8804,6 +8918,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CorrectArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_DayPlan_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rotina_desfazer_registro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeBackArgs"];
             };
         };
         responses: {
