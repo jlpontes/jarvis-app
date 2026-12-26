@@ -2,6 +2,22 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.27 (2026-12-26)
+
+O Jarvis entende melhor a conversa do dia a dia.
+
+- **Criar um hábito conversando:** "quero começar a correr 2x por semana" ou "quero meditar 10 minutos todo dia". Com o seu ok, ele entra
+  no modo de todo dia.
+- **"Na verdade foi 35" corrige o gasto de antes,** em vez de lançar outro. Se o gasto não existe, nada muda.
+- **O total da fatura não vira gasto:** "a fatura veio 1890" somaria de novo as compras dela.
+- **"Corri 5 km" não conta como academia:** se você não citou o hábito, vem um cartão.
+- **"O dentista mudou pra terça"** marca o novo dia, sem concluir a tarefa de ligar.
+- **"Quase paguei", "acho que paguei" e "a internet caiu"** não marcam a conta como paga: na dúvida, vem um cartão.
+- **"Furei o treino" e "fiz tudo menos a academia"** não viram treino. "Corri", "meditei", "nadei" e "não fumei" contam no hábito certo.
+- **"Aula segunda e quarta" marca os dois dias.** Se a IA esquecer um, o Jarvis percebe.
+- **O dia é o que você disse:** se a IA usar outro, vem um cartão.
+- **Respostas mais limpas:** sem código, sem falar de "ferramenta" e sem prometer o que não fez.
+
 ## 1.0.26 (2026-12-26)
 
 Um pedido, um cartão.

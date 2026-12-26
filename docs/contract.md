@@ -171,6 +171,7 @@ período, o modo padrão.
 | `modo_feriado` | `{mode_id}` (`null` desliga) | `RoutineConfig` |
 | `norte` | `{text}` | `RoutineConfig` |
 | `salvar_habito`, `salvar_modo`, `salvar_regra` | sem `id` cria; com `id` troca tudo | `RoutineConfig` |
+| `novo_habito` | `{name, amount?, unit?, per_week?}` (`amount` sem `unit` são minutos; pede ok) | `RoutineConfig`; cria o hábito e o põe no modo padrão |
 | `meta` | `{habit, amount?, per_week?}` (só os enviados mudam; pede ok) | `RoutineConfig`; troca a meta de sempre, e deixa os modos em que ela é menor |
 | `lembrar` | `{habit, time?}` (vazio = parar) | `RoutineConfig`; avisa a essa hora, até 2 h depois, se o dia pede o hábito e ele não foi feito |
 | `arquivar_habito`, `remover_modo`, `remover_regra` | `{id}` | `RoutineConfig` |
