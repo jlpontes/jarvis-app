@@ -3,6 +3,7 @@
 São regras simples, sem IA: dá para explicar cada uma, e nenhuma muda nada antes do ok.
 """
 
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -13,6 +14,7 @@ from jarvis.core.module import Context
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.models import Event
 from jarvis.modules.agenda.module import events_between, holidays_between
+from jarvis.modules.dayplan.module import free_time
 from jarvis.modules.routine.models import Mode
 from jarvis.modules.routine.plan import Planner
 from jarvis.modules.routine.repository import RoutineRepository
@@ -23,6 +25,14 @@ SOON = timedelta(days=10)
 MANY_LATE = 3
 _CLASS_WORDS = ("aula", "disciplina", "faculdade", "laboratorio")
 _TRIP_WORDS = ("viagem", "voo")
+_EXAM = re.compile(r"\b(provas?|p[1-4]|vestibular|certificacao|avaliacao)\b")
+_NOT_EXAM = re.compile(r"\bprova de (roupa|vestido|terno|bolo|doces?)\b|\bavaliacao fisica\b")
+_DELIVERY = re.compile(r"\b(entreg(a|ar)|seminario)\b")
+_STUDY = re.compile(r"\b(estud(ar|o)|revisar|revisao|adiantar)\b")
+_GENERIC = {"prova", "provas", "avaliacao", "entrega", "entregar", "trabalho", "seminario"}
+STUDY_AHEAD = timedelta(days=10)
+STUDY_LENGTH = 50
+WORK_END, REST_START = 18 * 60, 9 * 60  # em minutos: nos dias úteis, só depois do expediente
 
 
 @dataclass(frozen=True)
@@ -33,6 +43,7 @@ class Offer:
     accept: str
     commands: list[Command] = field(default_factory=list[Command])
     undo: list[Command] = field(default_factory=list[Command])
+    undo_created: bool = False  # desfazer apaga as tarefas que os comandos criaram
     link: str | None = None  # em vez de fazer algo, abre a tela certa
     again: int = 1  # aberta a tela e não resolvido, em quantos dias volta
     renews: int | None = None  # aceita, em quantos dias a mesma situação pode voltar
@@ -134,6 +145,68 @@ def nothing_on_holiday(ctx: Context) -> Iterator[Offer]:
             )
 
 
+def _exams(ctx: Context) -> Iterator[tuple[str, date]]:
+    """As provas e entregas dos próximos dias, na agenda ou nas tarefas."""
+    last = ctx.today + STUDY_AHEAD
+    found = [(e.title, e.date) for e in events_between(ctx, ctx.today, last) if not e.weekly]
+    found += [
+        (t.title, t.due_date)
+        for t in TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
+        if t.due_date and t.due_date <= last and not t.repeat
+    ]
+    for title, day in sorted(found, key=lambda pair: pair[1]):
+        name = plain(title)
+        exam = _EXAM.search(name) and not _NOT_EXAM.search(name)
+        if day > ctx.today and (exam or _DELIVERY.search(name)) and not _STUDY.search(name):
+            yield title, day
+
+
+def study_before(ctx: Context) -> Iterator[Offer]:
+    """Uma prova ou entrega vem aí: separar tempo antes dela, em dias espaçados."""
+    waiting = [plain(t.title) for t in TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)]
+    for title, exam in _exams(ctx):
+        name = plain(title)
+        subject = {w for w in re.findall(r"\w+", name) if len(w) > 3} - _GENERIC
+        if any(_STUDY.search(t) and (name in t or subject & set(t.split())) for t in waiting):
+            continue  # já se organizou para esta
+        free: list[tuple[date, int]] = []
+        for i in range(1, (exam - ctx.today).days):
+            day = ctx.today + timedelta(days=i)
+            rest = day.weekday() > 4 or holiday(day)
+            start = free_time(ctx, day, REST_START if rest else WORK_END, STUDY_LENGTH)
+            if start is not None:
+                free.append((day, start))
+        if not free:
+            continue
+        # Espaçado fixa mais que tudo na véspera: o primeiro, o do meio e o último dia livre.
+        chosen = list(dict.fromkeys([free[0], free[len(free) // 2], free[-1]]))
+        verb = "Adiantar" if _DELIVERY.search(name) and not _EXAM.search(name) else "Estudar"
+        when = "; ".join(f"{_when(day)}, às {_clock(at)}" for day, at in chosen)
+        yield Offer(
+            key=f"study:{name}:{exam.isoformat()}",
+            title=f"“{title}” é {_when(exam)}",
+            detail=f"Separar {STUDY_LENGTH} minutos antes? {when[0].upper()}{when[1:]}.",
+            accept="Separar",
+            commands=[
+                Command(
+                    module="tarefas",
+                    action="add",
+                    args={
+                        "title": f"{verb}: {title}"[:200],
+                        "due_date": day.isoformat(),
+                        "due_time": _clock(at),
+                    },
+                )
+                for day, at in chosen
+            ],
+            undo_created=True,
+        )
+
+
+def _clock(minutes: int) -> str:
+    return f"{minutes // 60:02}:{minutes % 60:02}"
+
+
 def late_tasks(ctx: Context) -> Iterator[Offer]:
     """Várias tarefas com o prazo para trás: trazer todas para hoje de uma vez."""
     waiting = TaskRepository(ctx.db).list(TaskFilter.today, ctx.today)
@@ -158,4 +231,10 @@ def late_tasks(ctx: Context) -> Iterator[Offer]:
 
 
 # Na ordem em que aparecem.
-SOURCES: list[Source] = [nothing_on_holiday, holiday_mode, mode_from_agenda, late_tasks]
+SOURCES: list[Source] = [
+    nothing_on_holiday,
+    study_before,
+    holiday_mode,
+    mode_from_agenda,
+    late_tasks,
+]

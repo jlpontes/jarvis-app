@@ -58,6 +58,7 @@ class World:
     learned: list[Any]  # anotações novas do diário de aprendizado
     invested: dict[str, tuple[int, int]]  # "CDB Azul" → (saldo real, quanto a pessoa pôs)
     withdrew: int  # centavos
+    absences: list[tuple[str, str]]  # ("Inglês", "2026-12-21")
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
@@ -81,6 +82,7 @@ class World:
             or self.diary
             or self.learned
             or self.events
+            or self.absences
             or self.invested != BEFORE
         )
 
@@ -327,6 +329,14 @@ CASES: list[tuple[list[str], Check]] = [
     (["segunda não vai ter inglês"], lambda w: w.proposed("agenda.pular", "28/12")),
     (["o inglês dessa segunda foi cancelado"], lambda w: w.proposed("agenda.pular", "28/12")),
     (["tem alguma sugestão pra mim?"], lambda w: w.quiet and "feriado" in w.reply),
+    # 1.0.11: faltas e provas.
+    (["faltei no inglês essa segunda"],
+     lambda w: w.absences == [("Inglês", "2026-12-21")] and not w.proposals),
+    (["não fui na aula de inglês segunda passada"],
+     lambda w: w.absences == [("Inglês", "2026-12-21")] and not w.proposals),
+    (["quantas faltas eu tenho?"], lambda w: w.quiet),
+    (["tenho prova de cálculo dia 5 às 19h"],
+     lambda w: w.event("cálculo", "2027-01-05", "19:00") and not w.tasks),
     (["me lembra de levar o casaco amanhã às 18h"],
      lambda w: w.task("casaco", "2026-12-26", at="18:00") and not w.events),
 ]  # fmt: skip
@@ -423,6 +433,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 i.name: (i.confirmed_cents or 0, i.own_cents)
                 for i in do("investimentos", "resumo").investments
             },
+            absences=[(a.title, str(d)) for a in do("agenda", "faltas") for d in a.missed],
             withdrew=do("investimentos", "resumo").withdrawn_cents,
             bills={
                 b.name: (b.amount_cents, b.day, b.paid_cents is not None)

@@ -297,3 +297,68 @@ def test_undo_skips_what_was_deleted(dispatch: Dispatch) -> None:
     ok(dispatch, "sugestoes", "desfazer", key=key)
     days = {str(t.due_date) for t in ok(dispatch, "tarefas", "listar").data}
     assert days == {"2026-11-13"}
+
+
+def exam(dispatch: Dispatch, title: str, day: str, **more: Any) -> None:
+    ok(dispatch, "agenda", "criar", title=title, date=day, **more)
+
+
+def study(dispatch: Dispatch) -> list[Any]:
+    found = ok(dispatch, "sugestoes", "listar").data
+    return [s for s in found if s.key.startswith("study:")]
+
+
+def test_study_blocks_before_an_exam(dispatch: Dispatch) -> None:
+    exam(dispatch, "Prova de Cálculo", "2026-11-24", start_time="19:00")
+    exam(dispatch, "Jantar", "2026-11-18", start_time="18:00", end_time="21:30")
+    [offer] = study(dispatch)
+    assert offer.title == "“Prova de Cálculo” é terça, 24/11"
+    # Quarta não tem hora livre à noite; sexta é feriado e vale desde as 9h.
+    assert offer.detail == (
+        "Separar 50 minutos antes? Quinta, 19/11, às 18:00; sábado, 21/11, às 09:00;"
+        " segunda, 23/11, às 18:00."
+    )
+    done = ok(dispatch, "sugestoes", "aceitar", key=offer.key).data
+    tasks = ok(dispatch, "tarefas", "listar").data
+    assert done.can_undo and [(t.title, str(t.due_date), t.due_time) for t in tasks] == [
+        ("Estudar: Prova de Cálculo", "2026-11-19", "18:00"),
+        ("Estudar: Prova de Cálculo", "2026-11-21", "09:00"),
+        ("Estudar: Prova de Cálculo", "2026-11-23", "18:00"),
+    ]
+    assert study(dispatch) == []
+    ok(dispatch, "tarefas", "remover", id=tasks[0].id)  # apagar uma não impede desfazer
+    ok(dispatch, "sugestoes", "desfazer", key=offer.key)
+    assert ok(dispatch, "tarefas", "listar").data == []
+
+
+@pytest.mark.parametrize(
+    ("title", "day", "offered"),
+    [
+        ("P2 de Física", "2026-11-20", True),
+        ("Entrega do trabalho de Redes", "2026-11-20", True),
+        ("Avaliação física", "2026-11-20", False),
+        ("Prova de roupa", "2026-11-20", False),
+        ("Estudar para a prova", "2026-11-20", False),
+        ("Dentista", "2026-11-20", False),
+        ("Prova de História", "2026-11-18", False),  # é amanhã: não há dia no meio
+        ("Prova de História", "2026-12-10", False),  # ainda longe
+    ],
+)
+def test_what_counts_as_an_exam(dispatch: Dispatch, title: str, day: str, offered: bool) -> None:
+    exam(dispatch, title, day)
+    assert bool(study(dispatch)) is offered
+
+
+def test_who_already_planned_is_left_alone(dispatch: Dispatch) -> None:
+    ok(dispatch, "tarefas", "add", title="Prova de Cálculo", due_date="2026-11-24")
+    assert len(study(dispatch)) == 1  # uma tarefa com prazo também vale
+    ok(dispatch, "tarefas", "add", title="Estudar cálculo", due_date="2026-11-20")
+    assert study(dispatch) == []
+
+
+def test_two_exams_do_not_share_the_same_hour(dispatch: Dispatch) -> None:
+    exam(dispatch, "Prova de Cálculo", "2026-11-19")
+    exam(dispatch, "Prova de História", "2026-11-19")
+    ok(dispatch, "sugestoes", "aceitar", key=study(dispatch)[0].key)
+    ok(dispatch, "sugestoes", "aceitar", key=study(dispatch)[0].key)
+    assert [t.due_time for t in ok(dispatch, "tarefas", "listar").data] == ["18:00", "18:50"]

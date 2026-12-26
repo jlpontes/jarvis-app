@@ -41,4 +41,13 @@ CREATE TABLE agenda_skips (
 );
 """
 
-ALL = [V1, V2]  # versão N = ALL[N - 1]
+V3 = """
+-- As aulas a que a pessoa faltou. Diferente de agenda_skips, em que a aula não aconteceu.
+CREATE TABLE agenda_absences (
+    event_id INTEGER NOT NULL REFERENCES agenda_events (id) ON DELETE CASCADE,
+    date     TEXT    NOT NULL,
+    PRIMARY KEY (event_id, date)
+);
+"""
+
+ALL = [V1, V2, V3]  # versão N = ALL[N - 1]

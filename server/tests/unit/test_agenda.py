@@ -150,3 +150,57 @@ def test_calendar_addresses_come_from_the_settings(settings: Settings) -> None:
     assert list(feeds) == ["Pessoal", "Faculdade"]
     assert feeds["Pessoal"].get_secret_value() == f"{SECRET}?a=b"
     assert SECRET not in repr(feeds)
+
+
+def semester(dispatch: Dispatch, title: str = "Cálculo") -> None:
+    """Terça e quinta, sete semanas: 14 dias de aula."""
+    for day, until in (("2026-11-03", "2026-12-15"), ("2026-11-05", "2026-12-17")):
+        ok(dispatch, "criar", title=title, date=day, start_time="19:00", weekly=True, until=until)
+
+
+def test_absences_count_against_the_limit(dispatch: Dispatch) -> None:
+    semester(dispatch)
+    said = ok(dispatch, "faltar", title="calculo")  # sem dia: a última aula, que é hoje
+    assert said.message == (
+        "Falta em 17/11. Cálculo: 1 falta em 14 dias de aula, limite 3; ainda dá para faltar 2."
+    )
+    ok(dispatch, "faltar", title="Cálculo", date="2026-11-12")
+    ok(dispatch, "faltar", title="Cálculo", date="2026-11-12")  # repetir não conta duas vezes
+    [data] = ok(dispatch, "faltas").data
+    assert [d.day for d in data.missed] == [12, 17] and data.left == 1
+    shown = ok(dispatch, "ver", start="2026-11-12", days=7).data.events
+    assert [(e.date.day, e.missed) for e in shown] == [(12, True), (17, True)]
+
+    ok(dispatch, "faltar", title="Cálculo", date="2026-11-10")
+    assert "o limite chegou" in ok(dispatch, "faltas").message
+    ok(dispatch, "faltar", title="Cálculo", date="2026-11-05")
+    assert "passou do limite" in ok(dispatch, "faltas").message
+    undone = ok(dispatch, "faltar", title="Cálculo", date="2026-11-05", missed=False)
+    assert undone.message.startswith("Presença em 05/11.") and undone.data.left == 0
+
+
+def test_a_class_that_did_not_happen_is_not_an_absence(dispatch: Dispatch) -> None:
+    semester(dispatch)
+    ok(dispatch, "pular", id=1, date="2026-11-17")
+    data = ok(dispatch, "faltar", title="Cálculo").data
+    assert [d.day for d in data.missed] == [12] and data.classes == 13
+    refused = dispatch("agenda", "faltar", title="Cálculo", date="2026-11-17")
+    assert refused.message == "Não houve Cálculo em 17/11."
+
+
+def test_absence_needs_a_known_class(dispatch: Dispatch) -> None:
+    assert "Não achei" in dispatch("agenda", "faltar", title="Cálculo").message
+    semester(dispatch, "Cálculo I")
+    semester(dispatch, "Cálculo II")
+    assert "Mais de uma" in dispatch("agenda", "faltar", title="cálculo").message
+    future = dispatch("agenda", "faltar", title="Cálculo II", date="2026-11-19")
+    assert future.message == "Essa aula ainda não aconteceu."
+
+
+def test_without_the_end_of_the_semester_there_is_no_limit(dispatch: Dispatch) -> None:
+    ok(dispatch, "criar", title="Inglês", date="2026-11-03", weekly=True)
+    assert ok(dispatch, "faltas").data == []
+    said = ok(dispatch, "faltar", title="1")
+    assert said.data.limit is None and "não sei o limite" in said.message
+    ok(dispatch, "faltar", title="Inglês", missed=False)
+    assert ok(dispatch, "faltas").data == []

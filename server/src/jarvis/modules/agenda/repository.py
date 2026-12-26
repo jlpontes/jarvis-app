@@ -105,6 +105,22 @@ class AgendaRepository:
         )
         self._db.execute(sql, (event_id, day.isoformat()))
 
+    def weekly(self) -> list[EventRow]:
+        rows = self._db.query("SELECT * FROM agenda_events WHERE weekly = 1 ORDER BY id")
+        return [_row(row) for row in rows]
+
+    def absences(self) -> set[tuple[int, date]]:
+        rows = self._db.query("SELECT event_id, date FROM agenda_absences")
+        return {(row["event_id"], date.fromisoformat(row["date"])) for row in rows}
+
+    def set_absence(self, event_id: int, day: date, missed: bool) -> None:
+        sql = (
+            "INSERT OR IGNORE INTO agenda_absences (event_id, date) VALUES (?, ?)"
+            if missed
+            else "DELETE FROM agenda_absences WHERE event_id = ? AND date = ?"
+        )
+        self._db.execute(sql, (event_id, day.isoformat()))
+
     def remove(self, event_id: int) -> None:
         self._db.execute("DELETE FROM agenda_events WHERE id = ?", (event_id,))
 
