@@ -133,7 +133,7 @@ O servidor confere os avisos a cada 20 s (só em produção, ou com `JARVIS_NOTI
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `resumo` | `{}` | `{date, events: Event[], overdue: Task[], today: Task[], mode, habits: string[], bills: Bill[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
+| `resumo` | `{}` | `{date, events: Event[], overdue: Task[], today: Task[], mode, habits: string[], bills: Bill[], coming: [{title, date}], daily_cents, spent_yesterday_cents, month_expense_cents, month_balance_cents}`. `coming`: provas e entregas em 7 dias; `daily_cents`: previsto, `null` sem renda fixa |
 | `configuracao` | `{}` | `{summary_time, evening_time, review_time}`: `HH:MM`, ou `null` se desligado. Só o resumo nasce ligado (`08:00`) |
 | `configurar` | `{summary_time?, evening_time?, review_time?}` (só os enviados mudam; `null` desliga) | a configuração nova |
 | `desligar` | `{}` | desliga só o resumo do dia; devolve a configuração |
@@ -276,7 +276,9 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 | `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
 
 Uma prova ou entrega nos próximos 10 dias, na agenda ou nas tarefas, vira a oferta de até três blocos de 50
-minutos em dias espaçados, nas horas livres (nos dias úteis, depois das 18h).
+minutos em dias espaçados, nas horas livres (nos dias úteis, depois das 18h). O título decide: "prova", "TCC" e
+"entregar trabalho" bastam; "entrega", "avaliação", "exame" e "projeto" só valem com uma matéria da agenda ou uma
+palavra de faculdade junto. `desfazer` não apaga um bloco já feito.
 
 ## Módulo `plano`
 
@@ -301,7 +303,9 @@ reserve | statement | investments` e `state` ∈ `todo | done | skipped`. `done`
 | `montar_rotina` | `{wake?, sleep?, work_start?, work_end?, habits: [{name, unit?, target?, min_target?, weekly_target?, north?, where?}]}` | `Setup` |
 
 `where` ∈ `all | weekdays | weekend`. `montar_rotina` preenche todos os modos de uma vez, ou nenhum, e recusa quem
-já tem uma rotina. Em Aula, Viagem e Caótico a meta é o mínimo do hábito.
+já tem uma rotina. Em Aula, Viagem e Caótico a meta é o mínimo do hábito. Um
+hábito de mesmo nome é atualizado. Um turno que passa da meia-noite vira dois trechos; mais de 14 horas é recusado.
+`classes` só fica pronto com uma aula semanal com data de fim, ou com um calendário assinado.
 
 ## Módulo `previsao`
 
@@ -312,11 +316,15 @@ já tem uma rotina. Em Aula, Viagem e Caótico a meta é o mínimo do hábito.
 `Outlook.months`: `{month, income_cents, bills_cents, spent_cents, usual_cents, installments_cents, left_cents,
 purchase_cents, after_cents}`, a partir do mês atual. São 3 meses, ou mais se a compra tiver mais parcelas.
 `verdict` ∈ `fits | tight | short | unknown`, ou `null` sem `price`. `tight`: sobra menos de 10% da renda.
-`unknown`: não se sabe quanto entra. `saved_by` e `split_in` só vêm com `short`.
+`unknown`: não se sabe quanto entra. `saved_by` e `split_in` só vêm com `short`. `notes: string[]` diz o que foi
+suposto, em frases prontas para a tela.
 
 - Uma conta fixa conta no mês dela, mesmo se foi paga nos últimos dias do anterior.
+- Uma conta cadastrada depois do vencimento vale a partir do mês seguinte, mas a previsão já a conta neste.
 - `usual_cents`: média do dia a dia em até 3 meses completos, sem contas fixas nem parcelas. No mês atual, só a
-  parte dos dias que faltam.
+  parte dos dias que faltam. O primeiro mês só entra se os lançamentos começam até o dia 5; um mês que a última fatura
+  não cobre fica de fora.
+- Um estorno abate dos gastos; não é renda.
 - `installments_cents`: a parcela da fatura que vence em fevereiro conta em janeiro, quando a compra é lançada.
 - Não entram: aportes em investimentos, juros do parcelamento e o saldo da conta no banco.
 
@@ -384,12 +392,13 @@ todo.
 | `editar` | `{id, ...}` (só os enviados mudam; numa repetição, muda todas as semanas) | `Event` |
 | `remover` | `{id}` | `Event` (como estava) |
 | `pular`, `voltar` | `{id, date}` (só para os semanais) | `Event`; as outras semanas não mudam |
-| `faltar` | `{title, date? = a última aula, missed? = true}`; `title` aceita nome ou número | `Attendance` |
+| `faltar` | `{title, date? = a última aula que já começou, missed? = true}`; `title` aceita nome ou número | `Attendance` |
 | `faltas` | `{}` | `Attendance[]`: aulas semanais com fim marcado, ou com alguma falta |
 | `atualizar` | `{}` | como `ver`; busca os calendários agora |
 
 `Attendance`: `{title, missed, classes, limit, left}`. Conta em dias, juntando os horários de mesmo nome. Feriado
-nacional e dia pulado não são dias de aula. `limit` é um quarto dos dias, para baixo; sem o fim da aula, `null`.
+nacional e dia pulado não são dias de aula, e uma falta num dia pulado não conta. Aulas de um semestre encerrado
+ficam de fora. `limit` é um quarto dos dias, para baixo; sem o fim da aula, `null`.
 
 Os calendários vêm de `JARVIS_CALENDARS` e são buscados a cada 15 minutos. O endereço nunca aparece
 em resposta, erro ou log.
