@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import type { Transaction, TransactionKind } from '@/api/client'
+import { useCallback, useState, type FormEvent } from 'react'
+import type { Receipt, Transaction, TransactionKind } from '@/api/client'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,14 +21,15 @@ import { todayISO } from '@/lib/dates'
 import { centsToInput, formatCents } from '@/lib/money'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
+import { ReceiptReader } from './ReceiptReader'
 import { useAddTransaction, useCategories, useEditTransaction, useRemoveTransaction } from './useFinance'
 
 /** `null` = fechado, 'new' = lançamento novo, ou o lançamento em edição. */
 export type SheetTarget = Transaction | 'new' | null
 
-type Props = { target: SheetTarget; onClose: () => void }
+type Props = { target: SheetTarget; photo?: File | null; onClose: () => void }
 
-export function TransactionSheet({ target, onClose }: Props) {
+export function TransactionSheet({ target, photo = null, onClose }: Props) {
   const desktop = useMediaQuery('(min-width: 768px)')
   return (
     <Sheet open={target !== null} onOpenChange={(open) => !open && onClose()}>
@@ -43,14 +44,14 @@ export function TransactionSheet({ target, onClose }: Props) {
           <SheetDescription className="sr-only">Valor, descrição, categoria e data.</SheetDescription>
         </SheetHeader>
         {target && (
-          <TransactionForm key={target === 'new' ? 'new' : target.id} item={target === 'new' ? null : target} onClose={onClose} />
+          <TransactionForm key={target === 'new' ? 'new' : target.id} item={target === 'new' ? null : target} photo={photo} onClose={onClose} />
         )}
       </SheetContent>
     </Sheet>
   )
 }
 
-function TransactionForm({ item, onClose }: { item: Transaction | null; onClose: () => void }) {
+function TransactionForm({ item, photo, onClose }: { item: Transaction | null; photo: File | null; onClose: () => void }) {
   const [kind, setKind] = useState<TransactionKind>(item?.kind ?? 'expense')
   const [amount, setAmount] = useState(item ? centsToInput(item.amount_cents) : '')
   const [description, setDescription] = useState(item?.description ?? '')
@@ -61,6 +62,15 @@ function TransactionForm({ item, onClose }: { item: Transaction | null; onClose:
   const edit = useEditTransaction()
   const remove = useRemoveTransaction()
   const busy = add.isPending || edit.isPending || remove.isPending
+
+  // Só o que foi lido entra; o resto fica como a pessoa deixou.
+  const fill = useCallback((read: Receipt) => {
+    setKind(read.kind)
+    if (read.amount_cents !== null) setAmount(centsToInput(read.amount_cents))
+    if (read.description !== null) setDescription(read.description)
+    if (read.category !== null) setCategory(read.category)
+    if (read.date !== null) setDate(read.date)
+  }, [])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -74,6 +84,7 @@ function TransactionForm({ item, onClose }: { item: Transaction | null; onClose:
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5 overflow-y-auto px-5 pb-5">
+      {!item && <ReceiptReader file={photo} onRead={fill} />}
       <ToggleGroup
         type="single"
         variant="outline"

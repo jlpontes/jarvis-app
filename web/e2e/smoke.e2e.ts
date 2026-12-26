@@ -452,6 +452,28 @@ test('Hoje: anota, remove e desfaz, e não paga duas vezes a mesma conta', async
   expect((await month.json()).data.filter((t: { amount_cents: number }) => t.amount_cents === 8700)).toHaveLength(1)
 })
 
+test('comprovante: a foto preenche o lançamento e só entra ao salvar', async ({ page }) => {
+  await login(page)
+  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const photo = { name: 'pix.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') }
+  await page.getByLabel('Arquivo para o Jarvis').setInputFiles(photo)
+  const sheet = page.getByRole('dialog', { name: 'Novo lançamento' })
+  await expect(sheet.getByRole('img', { name: 'Comprovante enviado' })).toBeVisible()
+  await expect(sheet.getByRole('status')).toContainText('Não consegui ler a data. Confira antes de salvar.')
+  await expect(sheet.getByLabel('Valor (R$)')).toHaveValue('47,80')
+  await expect(sheet.getByLabel('Descrição')).toHaveValue('Padaria do Sol')
+  await expect(sheet.getByLabel('Categoria')).toHaveValue('alimentação')
+  await sheet.getByRole('button', { name: 'Salvar' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByRole('list', { name: /Lançamentos/ })).toContainText('Padaria do Sol')
+
+  // A mesma foto de novo: ele avisa que já existe.
+  await page.getByRole('button', { name: 'Lançar' }).click()
+  await expect(sheet.getByRole('img')).toHaveCount(0)
+  await sheet.getByLabel('Foto do comprovante').setInputFiles(photo)
+  await expect(sheet.getByRole('status')).toContainText('Já existe um lançamento assim: “Padaria do Sol”.')
+})
+
 test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', async ({ page }) => {
   await login(page)
   await open(page, 'Tarefas')
@@ -504,7 +526,7 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
     `${day},Pagamento recebido,"- 1.300,00"`,
   ].join('\n')
   const statement = { name: 'Banco_2030-01-06.csv', mimeType: 'text/csv', buffer: Buffer.from(file) }
-  await page.getByLabel('Fatura para o Jarvis').setInputFiles(statement)
+  await page.getByLabel('Arquivo para o Jarvis').setInputFiles(statement)
 
   // Confere antes de gravar: nome e vencimento saem do arquivo.
   const preview = page.getByRole('dialog', { name: 'Conferir a fatura' })

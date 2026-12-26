@@ -161,6 +161,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assistant Receipt
+         * @description Só lê e sugere: quem grava é a pessoa, com o Salvar do formulário.
+         */
+        post: operations["assistant_receipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/voice/transcribe": {
         parameters: {
             query?: never;
@@ -3420,6 +3440,25 @@ export interface components {
             /** Lembrou */
             remembered: boolean;
         };
+        /**
+         * Receipt
+         * @description O rascunho para a pessoa conferir. `None` = não deu para ler.
+         */
+        Receipt: {
+            kind: components["schemas"]["Kind"];
+            /** Amount Cents */
+            amount_cents: number | null;
+            /** Description */
+            description: string | null;
+            /** Date */
+            date: string | null;
+            /** Category */
+            category: string | null;
+            /** Repeated */
+            repeated: string | null;
+            /** Sideways */
+            sideways: boolean;
+        };
         /** RemoveMoveArgs */
         RemoveMoveArgs: {
             /** Id do movimento */
@@ -3645,6 +3684,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Portfolio"] | null;
+        };
+        /** Response[Receipt] */
+        Response_Receipt_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Receipt"] | null;
         };
         /** Response[Rituals] */
         Response_Rituals_: {
@@ -4829,6 +4879,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_NoneType_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Receipt_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
