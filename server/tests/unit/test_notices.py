@@ -17,6 +17,7 @@ from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.notices.module import NoticesModule
+from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
 from jarvis.modules.tasks.module import TasksModule
@@ -49,6 +50,7 @@ class World:
         for module in (
             TasksModule(),
             FinanceModule(),
+            PlanningModule(),
             RoutineModule(),
             ReviewModule(),
             self.notices,

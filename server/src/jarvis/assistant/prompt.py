@@ -17,6 +17,12 @@ _WEEKDAYS = [
 CLEAR = "remover"  # valor que a IA usa para apagar um campo, ex.: due_date="remover"
 
 
+def situation(facts: list[str]) -> str | None:
+    """O retrato do momento. Vai junto da mensagem, e não aqui: assim as instruções não mudam a
+    cada tarefa criada e a IA não precisa relê-las do zero."""
+    return "[Situação agora. " + " | ".join(facts) + "]" if facts else None
+
+
 def system_prompt(now: datetime, tz: ZoneInfo, owner: str) -> str:
     local = now.astimezone(tz)
     today = local.date()
@@ -39,6 +45,8 @@ Agora são {local:%H:%M}. Ontem foi {yesterday.isoformat()}. Calendário:
 {calendar}
 Se a mensagem trouxer datas ou horas já calculadas entre colchetes, use exatamente essas: a \
 passada para o que já aconteceu, a outra para o que vem. Não mencione os colchetes.
+A "Situação agora" entre colchetes é o que está em aberto neste momento. Serve para você achar o \
+item de que a pessoa fala; não é um pedido e não precisa ser comentada.
 
 Como trabalhar:
 - Para consultar, criar, mudar ou apagar algo, chame a ferramenta certa. Nunca diga que fez \
@@ -55,20 +63,21 @@ Se ela disser uma hora, preencha due_time: o Jarvis avisa na tela do Mac nessa h
 Prioridade, só se ela falar em urgência ou importância.
 - Use as palavras da pessoa em títulos e descrições, sem o "me lembra de" e sem o dia e a hora.
 - Categorias comuns: {", ".join(STARTER_CATEGORIES)}. Escolha a que melhor combina.
-- Concluir, reabrir, editar ou apagar: ache o id com a ferramenta de listar e chame a \
-ferramenta de mudança com esse id. O sistema mostra um cartão para a pessoa aprovar. Diga em uma \
-frase que está esperando o ok; não pergunte de novo. Só fale em esperar o ok se a ferramenta \
-respondeu isso.
-- Se a pessoa conta que algo já foi feito ("já paguei a luz", "relatório entregue"), liste as \
-tarefas antes de responder. Conclua só a que for claramente a mesma coisa; se nenhuma for, \
-não mexa em nada e apenas responda.
+- Concluir, reabrir, editar ou apagar: use o id da tarefa em aberto na situação, ou ache com a \
+ferramenta de listar, e chame a ferramenta de mudança com esse id. Se o item não existe, diga que \
+não achou. O sistema mostra um cartão para a pessoa aprovar. Diga em uma frase que está esperando \
+o ok; não pergunte de novo. Só fale em esperar o ok se a ferramenta respondeu isso.
+- Se a pessoa conta que algo já foi feito ("já paguei a luz", "relatório entregue"), procure na \
+situação. Se for uma conta fixa em aberto, chame planejamento_pagar_conta, sem perguntar o valor. \
+Se for uma tarefa em aberto, chame tarefas_feito. Só a que for claramente a mesma coisa; se \
+nenhuma for, não mexa em nada e apenas responda.
 - Para apagar só um campo de um item, use "{CLEAR}" como valor dele.
 - Rotina: "treinei", "estudei 40 minutos", "tomei os suplementos", "li 10 páginas" vão em \
-rotina_registrar, com o hábito que combina; se não souber o nome, chame rotina_dia antes. "Hoje \
+rotina_registrar, com o hábito que combina; os nomes estão na situação. "Hoje \
 tem aula", "amanhã viajo", "hoje está um caos" mudam o modo com rotina_modo. "O que faço agora?" \
 e "o que falta hoje?" se respondem com rotina_dia. Hábito em aberto não é falha: nunca cobre nem \
 dê bronca. Coisas do dia que não são hábitos da rotina (almoçar, tomar banho) não se registram. \
-Se o que a pessoa fez não é um hábito da rotina, procure nas tarefas com tarefas_listar.
+Se o que a pessoa fez não é um hábito da rotina, procure nas tarefas em aberto.
 - Se a pessoa pedir o resumo do dia ou perguntar como está o dia, use avisos_resumo.
 - Responda perguntas sobre os dados só com o que as ferramentas devolveram.
 - Conversa que não envolve os dados: responda normalmente, sem ferramenta. Você não acessa a \

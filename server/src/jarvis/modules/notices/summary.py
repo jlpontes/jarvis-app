@@ -8,6 +8,8 @@ from jarvis.modules.finance.models import Kind
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.notices.models import DaySummary
+from jarvis.modules.planning.module import bill_line
+from jarvis.modules.planning.plan import open_bills
 from jarvis.modules.routine.plan import KEPT, day_plan
 from jarvis.modules.tasks.models import Task, TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
@@ -34,6 +36,7 @@ def build(ctx: Context) -> DaySummary:
             for i in routine.items
             if i.habit_id is not None and i.level not in KEPT and not i.optional
         ],
+        bills=open_bills(ctx),
         spent_yesterday_cents=money.spent_on(today - timedelta(days=1)),
         month_expense_cents=expense,
         month_balance_cents=money.total(month, Kind.income) - expense,
@@ -59,6 +62,8 @@ def short_text(summary: DaySummary) -> str:
         count = len(summary.habits)
         habits = "1 hábito" if count == 1 else f"{count} hábitos"
         parts.append(f"Modo {summary.mode}, {habits}.")
+    if summary.bills:
+        parts.append(f"A pagar: {', '.join(b.name for b in summary.bills[:_SHOWN])}.")
     if summary.spent_yesterday_cents:
         parts.append(f"Ontem: {format_brl(summary.spent_yesterday_cents)} em gastos.")
     return " ".join(parts)
@@ -77,6 +82,9 @@ def full_text(summary: DaySummary) -> str:
     if summary.mode:
         habits = ", ".join(summary.habits) or "tudo feito"
         lines.append(f"Modo {summary.mode}. Hábitos em aberto: {habits}.")
+    if summary.bills:
+        lines.append("Contas a pagar:")
+        lines += [f"- {bill_line(b)}" for b in summary.bills]
     lines.append(
         f"Gastos de ontem: {format_brl(summary.spent_yesterday_cents)}."
         f" No mês: {format_brl(summary.month_expense_cents)},"

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -40,6 +41,7 @@ class World:
     habits: dict[str, int]  # quantidade registrada em cada dia: "Estudo 2026-12-25" → 40
     modes: dict[str, str]  # modo de 25/12 a 03/01
     diary: str | None  # a nota de hoje
+    bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
 
@@ -94,6 +96,8 @@ class World:
             a == action and word in text.lower() for a, text in self.proposals
         )
 
+
+PARALLEL = 3  # frases ao mesmo tempo; os tempos medidos incluem essa disputa
 
 type Check = Callable[[World], bool]
 
@@ -204,6 +208,21 @@ CASES: list[tuple[list[str], Check]] = [
     (["me avisa às 21h30 pra fechar o dia"],
      lambda w: w.proposed("avisos.configurar", "21:30")
      or w.task("fechar", "2026-12-25", at="21:30")),
+    # 0.6: planejamento do dinheiro.
+    (["paguei a internet"],
+     lambda w: w.bills["Internet"][2] and w.spent("internet", 12000) and len(w.money) == 1),
+    (["paguei a internet, veio 134,90"],
+     lambda w: w.bills["Internet"][2] and w.spent("internet", 13490) and len(w.money) == 1),
+    (["todo mês pago 55 de streaming no dia 28"],
+     lambda w: w.bills.get("Streaming") == (5500, 28, False) and not w.money),
+    (["quais contas ainda faltam pagar esse mês?"], lambda w: w.quiet and "internet" in w.reply),
+    (["quero gastar no máximo 400 por mês com lazer"],
+     lambda w: w.proposed("planejamento.definir_orcamento", "400")),
+    (["tenho 12 mil guardados"],
+     lambda w: w.proposed("planejamento.atualizar_liberdade", "12.000") and not w.money),
+    (["quanto ainda posso gastar com mercado?"], lambda w: w.quiet and "300" in w.reply),
+    (["por quantos meses eu consigo viver com o que tenho guardado?"],
+     lambda w: w.quiet and "4" in w.reply),
 ]  # fmt: skip
 
 
@@ -241,6 +260,10 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         ]
         do("rotina", "salvar_modo", id=1, name="Normal", items=items)
 
+        do("planejamento", "nova_conta", name="Internet", amount=120, day=27, category="contas")
+        do("planejamento", "definir_orcamento", category="mercado", limit=600)
+        do("planejamento", "atualizar_liberdade", reserve=8000, monthly_cost=2000, goal_months=12)
+
         do("revisao", "salvar_semana", date="2026-12-15", learned="Li meu primeiro JCL")
         done = {"done": True}
         sessions = [
@@ -269,6 +292,10 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 for item in do("rotina", "dia", date=day).items
                 if item.amount
             },
+            bills={
+                b.name: (b.amount_cents, b.day, b.paid_cents is not None)
+                for b in do("planejamento", "panorama").bills
+            },
             diary=do("revisao", "hoje").note,
             modes={
                 day: do("rotina", "dia", date=day).mode_name
@@ -286,16 +313,22 @@ def main() -> None:
     except JarvisError as exc:
         sys.exit(exc.message)
     passed, times = 0, list[float]()
-    with tempfile.TemporaryDirectory() as folder:
-        for texts, check in cases:
+    with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(PARALLEL) as pool:
+
+        def attempt(texts: list[str]) -> tuple[World | None, str, float]:
             started = time.monotonic()
             try:
-                world = run_case(model, texts, Path(folder))
-                ok = check(world)
+                world, error = run_case(model, texts, Path(folder)), ""
             except JarvisError as exc:
-                world, ok = None, False
-                print(f"      {exc.message}")
-            times.append((time.monotonic() - started) / len(texts))
+                world, error = None, exc.message
+            return world, error, (time.monotonic() - started) / len(texts)
+
+        runs = pool.map(attempt, [texts for texts, _ in cases])
+        for (texts, check), (world, error, seconds) in zip(cases, runs, strict=True):
+            ok = world is not None and check(world)
+            times.append(seconds)
+            if error:
+                print(f"      {error}")
             passed += ok
             print(f"{'ok   ' if ok else 'FALHA'} {times[-1]:4.1f}s  {' / '.join(texts)}")
             if world and not ok:

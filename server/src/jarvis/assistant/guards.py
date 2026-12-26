@@ -11,6 +11,7 @@ from jarvis.assistant.clock import NUMBER_WORDS, clocks_in
 from jarvis.core.text import plain
 from jarvis.modules.finance.models import AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
+from jarvis.modules.planning.models import NewBillArgs, PayBillArgs
 from jarvis.modules.routine.models import CheckinArgs
 from jarvis.modules.tasks.models import AddTaskArgs
 
@@ -60,7 +61,7 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
     Um modelo local às vezes inventa ou troca um valor ou uma hora. Se não está no que a pessoa
     escreveu, vira proposta.
     """
-    if isinstance(args, AddTransactionArgs):
+    if isinstance(args, AddTransactionArgs | NewBillArgs | PayBillArgs) and args.amount is not None:
         said = {amount for text in user_texts for amount in amounts_in(text)}
         if args.amount not in said:
             return "o valor não aparece na mensagem"
@@ -77,13 +78,40 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
     return None
 
 
-def mistake_in(args: BaseModel, now: datetime) -> str | None:
+# "gastei 35" como descrição não diz com o quê.
+_NO_SUBJECT = {
+    "gastei",
+    "gasto",
+    "paguei",
+    "pagamento",
+    "recebi",
+    "receita",
+    "reais",
+    "real",
+    "valor",
+}
+
+
+def _says_nothing(description: str) -> bool:
+    words = set(re.findall(r"[a-z]{3,}", plain(description)))
+    return not words - _NO_SUBJECT
+
+
+def mistake_in(args: BaseModel, user_texts: Iterable[str], now: datetime) -> str | None:
     """Erro certo, que a IA deve corrigir antes de executar. "Quinta gastei 60" é a que passou."""
     if isinstance(args, AddTransactionArgs) and args.date and args.date > now.date():
         return (
             f"{args.date.isoformat()} ainda não chegou. Se o dinheiro já foi gasto ou recebido, "
             "chame de novo com a data passada; se ainda vai acontecer, crie uma tarefa"
         )
+    if isinstance(args, AddTransactionArgs) and _says_nothing(args.description):
+        return "não dá para saber do que é esse dinheiro. Pergunte à pessoa, sem registrar nada"
+    if (
+        isinstance(args, AddTaskArgs)
+        and args.due_time
+        and not any(True for text in user_texts for _ in clocks_in(text, now))
+    ):
+        return "a pessoa não disse hora nenhuma. Chame de novo sem due_time"
     if (
         isinstance(args, AddTaskArgs)
         and args.due_date
@@ -128,14 +156,44 @@ def false_claim(reply: str, *, changed: bool, proposed: bool) -> str | None:
 # Mensagens em que a pessoa fala da tarefa sem dizer o nome dela.
 _POINTS = re.compile(
     r"\d|\b(fiz|feit[oa]s?|pront[oa]|termin\w+|conclu\w+|acab\w+|primeir\w+|segund[oa]|terceir\w+"
-    r"|ultim\w+|ess[ea]s?|est[ea]s?|isso|tod[oa]s|tudo|el[ea]s?|duas|tres)\b"
+    r"|ultim\w+|ess[ea]s?|est[ea]s?|isso|tod[oa]s|tudo|[nd]?el[ea]s?|duas|tres)\b"
 )
-_EMPTY = {"para", "pelo", "pela", "como", "mais", "hoje", "amanha", "ontem"}
+_EMPTY = {
+    "para",
+    "pelo",
+    "pela",
+    "como",
+    "mais",
+    "hoje",
+    "amanha",
+    "ontem",
+    "que",
+    "com",
+    "por",
+    "uma",
+    "uns",
+    "das",
+    "dos",
+    "nas",
+    "nos",
+    "meu",
+    "seu",
+    "sua",
+    "tarefa",
+    "tarefas",
+    "apaga",
+    "apague",
+    "apagar",
+    "tira",
+    "remove",
+    "remova",
+    "exclui",
+}
 
 
 def _stems(text: str) -> set[str]:
     """O começo das palavras que dizem algo: "Ligar" e "liguei" viram "lig"."""
-    return {w[:3] for w in re.findall(r"\w{4,}", plain(text)) if w not in _EMPTY}
+    return {w[:3] for w in re.findall(r"\w{3,}", plain(text)) if w not in _EMPTY}
 
 
 def unrelated(target: str, user_texts: Iterable[str]) -> bool:
