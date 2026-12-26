@@ -7,14 +7,15 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from jarvis.assistant.told import Told, told
+from jarvis.assistant.told import Told, mentions, told
 from jarvis.core.clock import NUMBER_WORDS, clocks_in, spans_in
-from jarvis.core.dates import MONTHS, days_in, weeks_in
+from jarvis.core.dates import MONTHS, days_in, weekdays_in, weeks_in
 from jarvis.core.spoken import cents_said, numbers_said, totals_said
 from jarvis.core.text import plain
 from jarvis.modules.agenda.models import AbsenceArgs, CreateArgs
-from jarvis.modules.finance.models import AddTransactionArgs
+from jarvis.modules.finance.models import DEFAULT_CATEGORY, AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
+from jarvis.modules.finance.places import guess_category
 from jarvis.modules.investments.models import (
     InvestmentMoveArgs,
     InvestmentUpdateArgs,
@@ -22,7 +23,7 @@ from jarvis.modules.investments.models import (
 )
 from jarvis.modules.planning.models import NewBillArgs, PayBillArgs
 from jarvis.modules.routine.models import CheckinArgs, ChooseModeArgs, RemindArgs
-from jarvis.modules.tasks.models import AddTaskArgs
+from jarvis.modules.tasks.models import AddTaskArgs, TaskIdArgs
 
 _NUMBER = re.compile(r"(\d[\d.,]*)\s*(mil\b|k\b)?", re.IGNORECASE)
 
@@ -60,6 +61,7 @@ def quantities_in(text: str) -> set[int]:
     said = plain(text)
     found = {int(n) for n in re.findall(r"\d+", said)}
     found |= {n for word, n in NUMBER_WORDS.items() if re.search(rf"\b{word}\b", said)}
+    found |= {int(n) for n in numbers_said(text) if n == n.to_integral_value()}
     found |= {span.minutes for span in spans_in(text)}
     if "meia hora" in said:
         found.add(30)
@@ -100,7 +102,7 @@ def _values_of(args: BaseModel) -> list[Decimal]:
 _COUNT = rf"(?:\d{{1,3}}|{'|'.join(NUMBER_WORDS)})"
 # "Às 10h antes da aula" é um horário, e não dez horas antes.
 _BEFORE = re.compile(
-    r"\b(?<!às )(?<!as )(?<!das )(?:(?P<half>meia hora)"
+    r"\b(?<!\bàs )(?<!\bas )(?<!\bdas )(?:(?P<half>meia hora)"
     rf"|(?P<h>{_COUNT}) ?(?:horas?|hrs?|h)(?: e (?P<more>meia)| ?(?:e )?"
     rf"(?P<m>{_COUNT}(?: e {_COUNT})?)(?: ?min(?:utos?)?)?)?"
     rf"|(?P<min>{_COUNT}(?: e {_COUNT})?) ?min(?:utos?)?"
@@ -145,6 +147,42 @@ def _clocks_said(user_texts: Iterable[str], now: datetime) -> set[str]:
     return said | {back for clock in said for lead in leads if (back := _back(clock, lead))}
 
 
+_PAYS = re.compile(
+    r"\b(?:pag\w+|quit\w+|pix|debit\w+|transfer\w+|boleto|caiu|caido|receb\w+|deposit\w+|baixa"
+    r"|marc\w+|acert\w+|feit[oa]|fiz|foi|entrou)\b"
+)
+
+
+def _this_habit(args: CheckinArgs, user_texts: list[str]) -> bool:
+    """Citado agora, ou antes e completado agora: "estudei 25", "mais 30". Senão, a IA pode estar
+    repetindo o registro da mensagem anterior."""
+    if mentions(user_texts[0], args.habit):
+        return True
+    completes = args.amount is not None and args.amount in quantities_in(user_texts[0])
+    return completes and any(mentions(text, args.habit) for text in user_texts[1:])
+
+
+def _day_not_cited(args: BaseModel, said: str, today: date) -> bool:
+    """A pessoa citou um dia, e a IA usou outro. Sem dia na frase, não há o que comparar."""
+    if isinstance(args, AddTaskArgs):
+        day = args.due_date
+    elif isinstance(args, CreateArgs | ChooseModeArgs | AddTransactionArgs | CheckinArgs):
+        day = args.date
+    else:
+        return False
+    if isinstance(args, CreateArgs) and args.yearly:  # "7 de julho de 1964" é o dia em que nasceu
+        return False
+    cited = {d for found in days_in(said, today) for d in (found.after, found.before) if d}
+    if not day or not cited or re.search(r"\b(?:antes|vespera)\b", plain(said)):
+        return False
+    if any(start <= day <= end for start, end in weeks_in(said, today).values()):
+        return False
+    last = args.until if isinstance(args, ChooseModeArgs) and args.until else day
+    if any(day <= other <= last for other in cited):
+        return False
+    return day == today or day.weekday() not in weekdays_in(said)
+
+
 def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> str | None:
     """Motivo para NÃO executar sozinho, ou None se dá para confiar.
 
@@ -163,8 +201,19 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
         and args.amount not in {n for text in user_texts for n in quantities_in(text)}
     ):
         return "a quantidade não aparece na mensagem"
+    if user_texts and _day_not_cited(args, user_texts[0], now.date()):
+        return "o dia não é o que a pessoa citou"
     if user_texts and _told(args, user_texts[0]) is Told.unclear:
         return "não ficou claro se isso já aconteceu"
+    if isinstance(args, CheckinArgs) and user_texts and not _this_habit(args, user_texts):
+        return "a pessoa não citou esse hábito"
+    if isinstance(args, PayBillArgs) and user_texts:
+        cited = any(mentions(text, args.bill) for text in user_texts)
+        # "A internet caiu" não é um pagamento; "o salário caiu" é.
+        fell = r"\bcai\w+" if _BILL_OF.search(plain(args.bill)) else r"$^"
+        paid = any(_PAYS.search(re.sub(fell, "", plain(text))) for text in user_texts)
+        if not cited or not paid:
+            return "a pessoa não disse que pagou essa conta"
     return None
 
 
@@ -221,7 +270,9 @@ def _told(args: BaseModel, said: str) -> Told | None:
     """Se a pessoa contou que fez, para as ações que registram algo como feito."""
     if not said or not isinstance(args, CheckinArgs | PayBillArgs):
         return None
-    return told(said, args.habit if isinstance(args, CheckinArgs) else args.bill)
+    if isinstance(args, PayBillArgs):
+        return told(said, args.bill, money=True)
+    return told(said, args.habit)
 
 
 def forgotten_time(args: BaseModel, said: str, now: datetime) -> str | None:
@@ -298,11 +349,36 @@ def _other_absence(args: AbsenceArgs, said: str, today: date) -> str | None:
 _NOTICE = r"(?:aviso|lembrete|notifica)"
 # "Não me deixa esquecer de ler" pede o aviso, e não o fim dele.
 _STOP = re.compile(
-    rf"\bpara (?:de|com|(?:[ao]s? )?{_NOTICE})|\b(?:parar|pare|chega|tir[ae]r?)\b"
+    rf"\bpara (?:de|com|(?:[ao]s? )?{_NOTICE})|\b(?:parar|pare|chega)\b"
+    rf"|\btir[ae]r? (?:\w+ )?{_NOTICE}"
     r"|\b(?:deslig|desativ|cancel|remov|apag|exclu|silenci)\w+"
     rf"|\bsem (?:\w+ )?{_NOTICE}"
     r"|\bnao (?:\w+ ){0,3}?(?:lembr|avis|quer|precis)\w*\b(?! (?:me )?esquec)"
 )
+
+
+_BILL_OF = re.compile(
+    r"\b(?:luz|energia|agua|gas|internet|telefone|celular|condominio|juros|multa|anuidade|escola"
+    r"|faculdade|seguro)\b"
+)
+_BANK = re.compile(
+    r"\b(?:cartao|cartoes|credito|nubank|itau|inter|bradesco|santander|caixa|c6|banco|visa"
+    r"|master\w*|elo|picpay|xp|btg|neon|will)\b"
+)
+_CARD_PAID = re.compile(r"\bfatura\b|\bpag\w+ (?:o |meu |do )*cartao\b")
+
+
+def _is_invoice(description: str, said: str) -> bool:
+    """O pagamento do cartão inteiro, e não a fatura da luz nem um "mercado no cartão"."""
+    what = plain(description)
+    if _BILL_OF.search(what) or not _CARD_PAID.search(f"{what} {plain(said)}"):
+        return False
+    rest = re.sub(r"\b(?:pagamento|fatura|total|mes|d[aeo]|[oa])\b", " ", what).split()
+    return not rest or bool(_BANK.match(rest[0]))
+
+
+_SOME = "|".join(word for word in NUMBER_WORDS if word not in ("um", "uma"))
+_HOUR_SAID = re.compile(rf"\d|\b(?:meio dia|meio-dia|meia|{_SOME})\b")
 
 
 def mistake_in(
@@ -330,7 +406,8 @@ def mistake_in(
         isinstance(args, RemindArgs)
         and args.time
         and said
-        and args.time not in _clocks_said([said, *earlier], now)
+        # "Às sete e meia" a regra não sabe ler: quem confere é a pessoa, no cartão.
+        and not any(_HOUR_SAID.search(plain(text)) for text in (said, *earlier))
     ):
         return "a pessoa não disse a que horas. Pergunte a hora do aviso, sem propor nada"
     if isinstance(args, ChooseModeArgs) and args.date is None and _another_day(said, now.date()):
@@ -339,6 +416,11 @@ def mistake_in(
         return (
             f"{args.date.isoformat()} ainda não chegou. Se o dinheiro já foi gasto ou recebido, "
             "chame de novo com a data passada; se ainda vai acontecer, crie uma tarefa"
+        )
+    if isinstance(args, AddTransactionArgs) and _is_invoice(args.description, said):
+        return (
+            "o total da fatura não é um gasto novo: as compras dela já contam uma a uma. Não"
+            " registre. Diga isso e ofereça trazer o arquivo da fatura em Finanças"
         )
     if isinstance(args, AddTransactionArgs) and _says_nothing(args.description):
         return "não dá para saber do que é esse dinheiro. Pergunte à pessoa, sem registrar nada"
@@ -378,13 +460,16 @@ _DENIAL = re.compile(r"\b(?:n[ãa]o|nem|nunca)\b(?:(?! e | mas )[^.!?,;:])*", re
 # "Pronto, tarefas movidas para amanhã": com o cartão aberto, nada disso aconteceu.
 _SAYS_CHANGED = re.compile(
     r"^(?:pronto|feito)\b|\b(?:movid|alterad|mudad|atualizad|definid|ajustad|trocad|removid|apagad"
-    r"|exclu[ií]d|cancelad|desmarcad|remarcad|adiad|conclu[ií]d)[oa]s?\b",
+    r"|exclu[ií]d|cancelad|desmarcad|remarcad|adiad|conclu[ií]d|corrigid|adicionad|anotad|registrad"
+    r"|criad|lan[çc]ad)[oa]s?\b",
     re.IGNORECASE,
 )
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 # "Vou criar o lembrete agora." e nada mais. Com pergunta na frase, é conversa.
 _PROMISES = re.compile(
-    r"\bvou (criar|anotar|registrar|marcar|adicionar|lançar|mudar)\b[^?]*$", re.IGNORECASE
+    r"\bvou (criar|anotar|registrar|marcar|adicionar|lançar|mudar|colocar|p[ôo]r|ativar|trocar"
+    r"|deixar|configurar|definir|ajustar)\b[^?]*$",
+    re.IGNORECASE,
 )
 # "Já está na lista de concluídas." Só vale para quem consultou ou mudou algo nesta resposta.
 _SAYS_ALREADY = re.compile(
@@ -403,13 +488,38 @@ def says_done(reply: str) -> bool:
     return any(rule.search(said) for rule in (_SAYS_DONE, _SAYS_GONE, _SAYS_ALREADY))
 
 
+_INSIDES = re.compile(
+    r"\b(?:cham|us|precis|execut|acion)\w* (?:\w+ ){0,3}ferramentas?\b|\bnenhuma ferramenta\b"
+    r"|\bferramenta [a-z]+_[a-z_]+",
+    re.IGNORECASE,
+)
+
+
+def without_insides(reply: str) -> str:
+    """Sem as frases sobre o funcionamento da IA: "não chamei nenhuma ferramenta"."""
+    kept = [part for part in _SENTENCE.split(reply) if not _INSIDES.search(part)]
+    return " ".join(kept) or ("Certo." if reply.strip() else "")
+
+
+# "Você gastou R$ 40 em 1 gasto registrado" responde uma pergunta, e não diz que fez algo.
+_INFORMS = re.compile(
+    r"\bvocê (?:tem|gastou|recebeu|está|ainda|já)\b|\b(?:vence|sobram?|restam?|faltam|são)\b",
+    re.IGNORECASE,
+)
+
+
 def without_claims(reply: str) -> str:
     """A resposta sem as frases que dizem ter feito, para quando tudo ainda espera o ok."""
-    return " ".join(
-        part
-        for part in _SENTENCE.split(reply)
-        if part.endswith("?") or not (says_done(part) or _SAYS_CHANGED.search(part))
-    )
+    kept: list[str] = []
+    for part in _SENTENCE.split(reply):
+        if _INFORMS.search(part):
+            part = re.sub(r"^(?:pronto|feito)[,:]? ", "", part, flags=re.IGNORECASE)
+            part = part[:1].upper() + part[1:]
+            if not says_done(part):
+                kept.append(part)
+        elif part.endswith("?") or not (says_done(part) or _SAYS_CHANGED.search(part)):
+            kept.append(part)
+    return " ".join(kept)
 
 
 def says_waiting(reply: str) -> bool:
@@ -557,8 +667,14 @@ def unrelated(target: str, user_texts: Iterable[str]) -> bool:
 
 
 # "Passar no mercado" é uma tarefa; "passa o dentista pra sexta" muda uma.
-_MOVES = re.compile(r"\b(?:mud[ae]r?|adi[ae]r?|pass[ae]|remar(?:ca|que|car)|empurr[ae]r?)\b")
-_ENDS = re.compile(r"\b(?:apag|remov|exclu|tir[ae]|fiz|feit|pront|conclu|termin|ja )\w*")
+_MOVES = re.compile(
+    r"\b(?:mud[ae]r?|adi[ae]r?|pass[ae]|remar(?:ca|que|car)|empurr[ae]r?"
+    r"|(?:mudou|mudaram|adiou|adiaram|remarcou|remarcaram))\b"
+)
+_ENDS = re.compile(
+    r"\b(?:apag|remov|exclu|tir[ae]|cancel|delet|risc|nao exist|nao teve|fiz|feit|pront|conclu"
+    r"|termin|ja )\w*"
+)
 
 
 def meant_to_move(
@@ -569,10 +685,15 @@ def meant_to_move(
     text = plain(said)
     if not _MOVES.search(text):
         return None
-    if action in ("feito", "remover") and not _ENDS.search(text):
-        return (
-            "a pessoa pediu para mudar a tarefa, e não para concluir ou apagar. Use tarefas_editar"
-        )
+    if isinstance(args, TaskIdArgs) and action in ("feito", "remover"):
+        title = next((title for number, title in open_tasks if number == args.id), "")
+        for part in re.split(r"[,.;]| e | mas ", text):  # o pedaço que muda fala desta tarefa?
+            if _MOVES.search(part) and not _ENDS.search(part) and _stems(part) & _stems(title):
+                return (
+                    "a pessoa pediu para mudar essa tarefa, e não para concluir ou apagar. Use"
+                    " tarefas_editar"
+                )
+        return None
     if not isinstance(args, AddTaskArgs):
         return None
     same = _stems(args.title) & _stems(said)
@@ -583,6 +704,47 @@ def meant_to_move(
                 " tarefas_editar com esse id. Se for mesmo outra tarefa, repita a chamada"
             )
     return None
+
+
+_CORRECTS = re.compile(
+    r"\b(?:na verdade[^,.;]*\d|me enganei|me confundi|errei|corrig\w+"
+    r"|nao,? foi (?:r\$ ?)?\d|e nao (?:r\$ ?)?\d)"
+)
+
+
+def meant_to_correct(
+    action: str, args: BaseModel, said: str, recent: Iterable[tuple[int, str]]
+) -> str | None:
+    """ "Na verdade foi 35" muda o gasto de antes, em vez de lançar outro."""
+    text = plain(said)
+    again = re.search(r"\b(?:de novo|tambem|outr[oa]|mais um)\b", text)
+    if not _CORRECTS.search(text) or _ENDS.search(text) or again:
+        return None
+    use = "use financas_editar com o id dele e só o valor novo"
+    if action == "remover" and amounts_in(said):
+        return f"a pessoa está corrigindo um lançamento, e não apagando: {use}"
+    if not isinstance(args, AddTransactionArgs):
+        return None
+    for number, description in recent:
+        if _stems(args.description) & _stems(description):
+            return f"a pessoa está corrigindo o lançamento #{number}, {description}: {use}"
+    return None
+
+
+_MONEY_ITEM = {"gasto", "gastos", "lancamento", "compra", "despesa", "receita", "valor"}
+
+
+def unrelated_money(target: str, said: str) -> bool:
+    """ "O almoço foi 35 e não 40" não pode mudar o cinema. Vale o nome, a categoria, o valor de
+    antes ou apontar ("apaga o último gasto")."""
+    text = plain(said)
+    if not set(re.findall(r"\w{4,}", text)) - _MONEY_ITEM - _ABOUT:
+        return False
+    points = _POINTS.search(re.sub(r"\d", " ", text)) or target.split(" ")[0] in text.split()
+    price = amounts_in(target.partition("R$")[2].strip().split(" ")[0])
+    same = points or _stems(said) & _stems(target) or amounts_in(said) & price
+    kinds = {guess_category(word) for word in re.findall(r"\w{4,}", text)} - {DEFAULT_CATEGORY}
+    return not same and not any(plain(f"({kind})") in plain(target) for kind in kinds)
 
 
 _YES = {"sim", "ok", "pode", "pode sim", "sim pode", "confirmo", "confirma", "isso", "manda ver"}

@@ -63,6 +63,8 @@ def _parse_calls(raw: object) -> list[ToolCall]:
 
 _LEAK = re.compile(r"^\s*thought\s*\n", re.I)  # às vezes o marcador do raciocínio escapa
 _BOLD = re.compile(r"\*\*(.+?)\*\*")  # a tela mostra o texto como veio
+# "revisao_anotar{text:...}" como resposta: a chamada saiu no lugar errado, e o Ollama não a viu.
+_RAW_CALL = re.compile(r"<\||^\s*(?:call:)?[a-z]+_[a-z_]+\s*\{")
 _FORMAT_NUDGE = "[Sistema: chame a ferramenta no formato certo.]"
 
 # Sem isto, 6 de 8 leituras de imagem terminaram em espaços sem fim, até o limite (medido).
@@ -116,9 +118,13 @@ class OllamaModel:
         for messages, temperature in ((body["messages"], 0.1), (nudged, 0.1), (nudged, 0.6)):
             options = {**body["options"], "temperature": temperature}
             try:
-                return self._post({**body, "messages": messages, "options": options})
+                payload = self._post({**body, "messages": messages, "options": options})
             except _BadOutput:
                 continue
+            message: dict[str, Any] = payload.get("message") or {}
+            if message.get("tool_calls") or not _RAW_CALL.search(str(message.get("content") or "")):
+                return payload
+            log.warning("A IA escreveu uma chamada como se fosse a resposta.")
         raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.")
 
     def prepare(self) -> None:

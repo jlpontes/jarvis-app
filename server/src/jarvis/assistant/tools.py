@@ -17,6 +17,7 @@ from jarvis.modules.finance.money import format_brl, to_cents
 type ToolMap = dict[str, tuple[str, ActionInfo]]
 
 _LABELS = {
+    **{"check": "só feito ou não", "minutes": "minutos", "pages": "páginas"},
     "low": "baixa",
     "medium": "média",
     "high": "alta",
@@ -125,6 +126,7 @@ CARD_TITLES = {
     "rotina.corrigir": "Corrige o registro de um hábito",
     "rotina.lembrar": "Muda o aviso de um hábito",
     "rotina.meta": "Muda a meta de um hábito",
+    "rotina.novo_habito": "Cria um hábito na rotina",
     "rotina.modo": "Muda o modo do dia",
     "rotina.registrar": "Registra um hábito",
 }

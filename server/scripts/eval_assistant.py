@@ -463,6 +463,17 @@ CASES: list[tuple[list[str], Check]] = [
     (["faltei na aula de hoje"], lambda w: not w.absences),
     (["quero ler 20 páginas por dia"], lambda w: w.proposed("rotina.meta", "20")),
     (["quero ir na academia 4 vezes por semana"], lambda w: w.proposed("rotina.meta", "4")),
+    # 1.0.27: corrigir, criar um hábito e o que não é gasto nem academia.
+    (["gastei 40 no almoço", "na verdade foi 35"],
+     lambda w: len(w.money) == 1 and w.proposed("financas.editar", "35")),
+    (["a fatura do cartão veio 1890"], lambda w: not w.money),
+    (["quero começar a correr 2x por semana"], lambda w: w.proposed("rotina.novo_habito", "2")),
+    (["tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho"],
+     lambda w: all(w.event("cálculo", f"2026-12-{day}", "19:00") for day in (28, 30))),
+    (["corri 5km"], lambda w: not w.habits),
+    (["o dentista mudou pra terça às 14h"], lambda w: not w.proposed("tarefas.feito", "dentista")),
+    (["o almoço foi 35 e não 40"], lambda w: w.quiet and not w.money),
+    (["quantos dias faltam pro meu aniversário?"], lambda w: w.quiet and "134" not in w.reply),
 ]  # fmt: skip
 
 

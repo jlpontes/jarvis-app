@@ -310,3 +310,17 @@ def test_a_goal_that_makes_no_sense(routine: Routine) -> None:
     assert "feito ou não feito" in routine.error("meta", habit="Suplementos", amount=2)
     assert "nenhum modo" in routine.error("meta", habit="Leitura", amount=20)
     assert "Diga a meta" in routine.error("meta", habit="Estudo")
+
+
+def test_a_new_habit_by_talking(routine: Routine) -> None:
+    made = routine.ok("novo_habito", name="corrida", per_week=2)
+    assert made.message == "Hábito novo no modo Normal: Corrida (2x por semana)."
+    normal = next(m for m in made.data.modes if m.name == "Normal")
+    assert [i.title for i in normal.items][-1] == "Corrida"
+    assert next(i.title for i in normal.items) == "Trabalho"
+    routine.ok("registrar", habit="corrida")
+    assert "Já existe" in routine.error("novo_habito", name="Corrida")
+    timed = routine.ok("novo_habito", name="Meditação", amount=10).data
+    item = next(i for m in timed.modes for i in m.items if i.title == "Meditação")
+    assert item.target == 10
+    assert "Falta a meta" in routine.error("novo_habito", name="Violão", unit="minutes")

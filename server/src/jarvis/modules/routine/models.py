@@ -272,6 +272,24 @@ class GoalArgs(_Args):
         return self
 
 
+class NewHabitArgs(_Args):
+    name: Name
+    amount: Annotated[
+        Amount | None, Field(title="Meta por dia", description="Em minutos ou páginas, se disser")
+    ] = None
+    unit: Annotated[
+        Unit | None,
+        Field(title="Medida", description="minutes=minutos, pages=páginas, check=só fez ou não"),
+    ] = None
+    per_week: Annotated[int | None, Field(title="Vezes por semana", ge=1, le=7)] = None
+
+    @model_validator(mode="after")
+    def _measured(self) -> Self:
+        if self.amount and self.unit in (None, Unit.check):
+            self.unit = Unit.minutes
+        return self
+
+
 class HabitIdArgs(_Args):
     id: RowId
 

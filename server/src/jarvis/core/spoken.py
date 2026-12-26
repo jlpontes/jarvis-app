@@ -31,7 +31,8 @@ _CENTS = re.compile(
 )
 # "Paguei 40 e 15 de gorjeta" e "30 e 20 no mercado e na padaria" são dois valores.
 _TWO_THINGS = re.compile(
-    r"[^,.;!?]*?(?: e |\b(?:gorjeta|taxa|frete|entrega|servico|multa|juros|troco)\b)"
+    r" (?:de [a-z]|reais|contos?)"
+    r"|[^,.;!?]*?(?: e |\b(?:gorjeta|taxa|frete|entrega|servico|multa|juros|troco)\b)"
 )
 _EACH = re.compile(
     r"\b(?P<count>\d{1,2}|"

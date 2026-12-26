@@ -271,6 +271,8 @@ def test_done_needs_the_person_to_mean_that_task(
         ("Beleza, anotado.", False, False, True),
         ("Entendido. Vou criar o lembrete para você agora.", False, False, True),
         ("Vou anotar. Qual foi o valor?", False, False, False),
+        ("Entendido. Vou colocar o modo caótico para hoje.", False, False, True),
+        ("Não vou mudar nada.", False, False, False),
     ],
 )
 def test_false_claim(reply: str, changed: bool, proposed: bool, false: bool) -> None:
@@ -472,14 +474,16 @@ def test_a_false_claim_gets_one_chance_to_be_fixed(
     assert stubborn.reply == NOTHING_DONE and stubborn.actions == []
 
 
-def _ollama(statuses: list[int]) -> tuple[TCPServer, list[Any]]:
+def _ollama(
+    statuses: list[int], texts: tuple[str, ...] = ("oi", "oi", "oi")
+) -> tuple[TCPServer, list[Any]]:
     """Um Ollama de mentira que responde com os status dados, na ordem."""
     seen: list[Any] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
             seen.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
-            body = json.dumps({"message": {"content": "oi"}}).encode()
+            body = json.dumps({"message": {"content": texts[len(seen) - 1]}}).encode()
             self.send_response(statuses[len(seen) - 1])
             self.send_header("content-length", str(len(body)))
             self.end_headers()
@@ -512,6 +516,18 @@ def test_unreadable_model_output_is_retried(statuses: list[int], works: bool, ca
     assert len(seen) == calls
     # Só as novas tentativas levam o lembrete de formato.
     assert [len(request["messages"]) for request in seen] == [0, 1, 1][:calls]
+
+
+def test_a_call_written_as_text_is_not_an_answer() -> None:
+    raw = 'revisao_anotar{text:<|"|>Hoje foi corrido.<|"|>}'
+    server, seen = _ollama([200, 200], (raw, "Descansa, amanhã é outro dia."))
+    model = OllamaModel(f"http://127.0.0.1:{server.server_address[1]}", "m", timeout=5)
+    try:
+        assert model.chat([], []).text == "Descansa, amanhã é outro dia."
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert len(seen) == 2
 
 
 def test_model_remembers_and_knows_what_happened_to_proposals(
@@ -830,3 +846,24 @@ def test_passing_by_a_place_is_a_task(
     dispatch("tarefas", "add", title="Ir ao mercado")
     new = use(("tarefas_add", {"title": "Passar no mercado"}))
     assert assistant(registry, new, say("Anotei.")).ask(ctx, "passar no mercado amanhã").actions
+
+
+def test_a_day_left_out_is_remembered(ctx: Context, registry: ModuleRegistry) -> None:
+    def lesson(day: str) -> tuple[str, dict[str, Any]]:
+        return "agenda_criar", {"title": "Cálculo", "date": day, "weekly": True}
+
+    model = FakeModel(
+        use(lesson("2030-01-14")), say("Pronto."), use(lesson("2030-01-16")), say("Marquei.")
+    )
+    turn = Assistant(registry, model).ask(ctx, "tenho cálculo toda segunda e quarta")
+    assert len(turn.actions) == 2 and turn.reply == "Marquei."
+    assert "quarta" in model.requests[2][-1]["content"]
+
+
+def test_approving_the_card_creates_the_habit(ctx: Context, registry: ModuleRegistry) -> None:
+    new = ("rotina_novo_habito", {"name": "Correr", "per_week": 2})
+    jarvis = assistant(registry, use(new), say("Falta o seu ok."))
+    [card] = jarvis.ask(ctx, "quero começar a correr 2x por semana").proposals
+    jarvis.decide(ctx, card.id, True)
+    decided = ConversationStore(ctx.db).recent(1)[0].proposals[0]
+    assert decided.status is ProposalStatus.done, decided.result

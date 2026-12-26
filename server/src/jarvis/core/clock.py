@@ -19,10 +19,13 @@ NUMBER_WORDS = {
     "oito": 8,
     "nove": 9,
     "dez": 10,
+    "onze": 11,
+    "doze": 12,
     "quinze": 15,
     "vinte": 20,
     "trinta": 30,
     "quarenta": 40,
+    "cinquenta": 50,
 }
 _AMOUNT = r"\d{1,3}|" + "|".join(NUMBER_WORDS)
 _PERIOD = r"(?:\s+(?:da|de)\s+(?P<{0}>manhã|manha|tarde|noite|madrugada))?"

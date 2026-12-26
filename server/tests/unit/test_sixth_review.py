@@ -1,6 +1,7 @@
 """Achados da sexta revisão independente: frases do dia a dia que as regras liam errado."""
 
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -12,12 +13,17 @@ from jarvis.assistant.guards import (
     doubt_about,
     false_claim,
     forgotten_time,
+    meant_to_correct,
     mistake_in,
     unrelated,
+    unrelated_money,
+    without_insides,
 )
 from jarvis.core.config import Settings
 from jarvis.core.database import Database
+from jarvis.core.dates import weekdays_in
 from jarvis.modules.agenda.models import AbsenceArgs
+from jarvis.modules.finance.models import AddTransactionArgs
 from jarvis.modules.planning.models import NewBillArgs, PayBillArgs
 from jarvis.modules.planning.repository import PlanningRepository
 from jarvis.modules.routine.models import CheckinArgs, ChooseModeArgs, RemindArgs
@@ -179,3 +185,90 @@ def test_a_limit_uses_the_spelling_that_exists(
 ) -> None:
     dispatch("planejamento", "definir_orcamento", category="saude", limit=200)
     assert PlanningRepository(db).budgets() == {"saúde": 20_000}
+
+
+@pytest.mark.parametrize(
+    ("said", "other"),
+    [
+        ("o almoço foi 35 e não 40", True),
+        ("o presente foi 25 e não 30", True),  # 25 é o dia, e não o valor
+        ("o cinema foi 70", False),
+        ("apaga o de lazer", False),
+        ("era 70 e não 80", False),
+        ("apaga o último gasto", False),
+        ("apaga o gasto de ontem", False),
+        ("apaga o #3", False),
+        ("o ingresso do show foi 70", False),
+    ],
+)
+def test_the_money_item_was_cited(said: str, other: bool) -> None:
+    assert unrelated_money("#3 25/12 -R$ 80,00 Cinema (lazer)", said) is other
+
+
+@pytest.mark.parametrize(
+    ("description", "said", "wrong"),
+    [
+        ("Fatura do cartão", "a fatura do cartão veio 1890", True),
+        ("Cartão Azul", "paguei a fatura, 1890", True),
+        ("Almoço", "paguei a fatura e gastei 30 no almoço", False),
+        ("Cartão de aniversário", "gastei 12 num cartão de aniversário", False),
+    ],
+)
+def test_the_invoice_total_is_not_a_new_expense(description: str, said: str, wrong: bool) -> None:
+    args = AddTransactionArgs(description=description, amount=Decimal(30))
+    assert (mistake_in(args, FRIDAY, said) is not None) is wrong
+
+
+@pytest.mark.parametrize(
+    ("said", "description", "correcting"),
+    [
+        ("na verdade foi 35", "almoço", True),
+        ("o almoço foi 35 e não 40", "almoço", True),
+        ("não, foi 35", "Almoço", True),
+        ("me enganei, o almoço deu 35", "almoço", True),
+        ("gastei 35 no almoço", "almoço", False),
+        ("não foi caro, 35 no almoço", "almoço", False),
+        ("na verdade gastei 20 no café também", "café", False),
+    ],
+)
+def test_a_correction_edits(said: str, description: str, correcting: bool) -> None:
+    args = AddTransactionArgs(description=description, amount=Decimal(35))
+    found = meant_to_correct("add", args, said, [(12, "Almoço"), (3, "Cinema")])
+    assert (found is not None and "#12" in found) is correcting
+
+
+def test_the_reply_does_not_talk_about_its_insides() -> None:
+    reply = "Entendido. Não chamei nenhuma ferramenta. Se quiser anotar algo, é só falar."
+    assert without_insides(reply) == "Entendido. Se quiser anotar algo, é só falar."
+    assert without_insides("Nenhuma ferramenta foi usada.") == "Certo."
+
+
+@pytest.mark.parametrize(
+    ("text", "days"),
+    [
+        ("aula segunda e quarta às 19h", {0, 2}),
+        ("de segunda a sexta às 7h", {0, 1, 2, 3, 4}),
+        ("sábado e domingo", {5, 6}),
+        ("de sexta até domingo", {4, 5, 6}),
+        ("amanhã às 10h", set[int]()),
+    ],
+)
+def test_weekdays_cited(text: str, days: set[int]) -> None:
+    assert weekdays_in(text) == days
+
+
+@pytest.mark.parametrize(
+    ("said", "day", "sure"),
+    [
+        ("sexta eu viajo", FRIDAY.date(), False),  # hoje é sexta: a pessoa fala da próxima
+        ("sexta eu viajo", date(2027, 1, 1), True),
+        ("segunda da outra semana eu viajo", date(2027, 1, 4), True),
+        ("viajo semana que vem", date(2026, 12, 29), True),
+        ("viajo dia 10", date(2027, 1, 11), False),
+        ("dia 10 tem prova, me avisa 2 dias antes", date(2027, 1, 8), True),
+        ("vou viajar", date(2027, 1, 8), True),
+    ],
+)
+def test_the_day_is_the_one_cited(said: str, day: date, sure: bool) -> None:
+    args = ChooseModeArgs(mode="Viagem", date=day)
+    assert (doubt_about(args, [said], FRIDAY) is None) is sure

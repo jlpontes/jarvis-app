@@ -142,6 +142,21 @@ def days_in(text: str, today: date) -> Iterator[Day]:
         yield Day(match[0].lower(), match.span(), *_resolve(match, today))
 
 
+def weekdays_in(text: str) -> set[int]:
+    """Os dias da semana citados: "segunda e quarta" → {0, 2}; "de segunda a sexta", os cinco."""
+    found: set[int] = set()
+    last: tuple[int, int] | None = None  # onde o dia anterior acabou, e qual era
+    for match in _PATTERN.finditer(text):
+        if not (name := match["weekday"]):
+            continue
+        day = _WEEKDAYS[name.lower()]
+        if last and text[last[0] : match.start()].lower().split() in (["a"], ["à"], ["até"]):
+            found |= {(last[1] + i) % 7 for i in range((day - last[1]) % 7)}
+        found.add(day)
+        last = match.end(), day
+    return found
+
+
 _NEXT_WEEK = re.compile(r"\b(semana que vem|pr[óo]xima semana|outra semana)\b", re.IGNORECASE)
 _NEXT_MONTH = re.compile(r"\b(m[êe]s que vem|pr[óo]ximo m[êe]s)\b", re.IGNORECASE)
 

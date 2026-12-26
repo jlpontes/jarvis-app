@@ -12,12 +12,15 @@ from jarvis.assistant.guards import (
     doubt_about,
     false_claim,
     forgotten_time,
+    meant_to_correct,
     meant_to_move,
     mistake_in,
     plain_answer,
     says_waiting,
     unrelated,
+    unrelated_money,
     without_claims,
+    without_insides,
     without_invented_time,
 )
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
@@ -33,13 +36,16 @@ from jarvis.assistant.tools import (
     tool_schema,
 )
 from jarvis.core.command import Command
-from jarvis.core.dates import date_notes
+from jarvis.core.dates import date_notes, weekdays_in
 from jarvis.core.errors import JarvisError, friendly_validation_message
 from jarvis.core.module import Context, Undo
 from jarvis.core.registry import ModuleRegistry
 from jarvis.core.spoken import cents_said
+from jarvis.core.text import WEEKDAYS, plain
+from jarvis.modules.agenda.models import CreateArgs
 from jarvis.modules.finance.money import format_brl
-from jarvis.modules.tasks.models import AddTaskArgs, TaskFilter
+from jarvis.modules.finance.repository import TransactionRepository
+from jarvis.modules.tasks.models import TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
 
 log = logging.getLogger(__name__)
@@ -68,6 +74,11 @@ CHANGED = (
 GONE = "Isso não está mais lá. Não havia o que desfazer."
 SPOKEN_UNDO = "Só a voz não apaga nada. Toque em Desfazer, na resposta acima."
 SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
+_MISSING = (
+    "[Aviso do sistema: a pessoa também citou {days}. Se é para marcar nesses dias também, chame"
+    " agenda_criar de novo, com os mesmos dados e a data certa. Se não é, só responda. Não fale"
+    " deste aviso.]"
+)
 _CORRECTION = (
     "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. Chame a ferramenta "
     "agora; se faltar uma informação, pergunte à pessoa o que falta. A pessoa não vê este aviso: "
@@ -102,8 +113,10 @@ class _Work:
     proposed: int = 0
     changed: bool = False  # alguma ação que muda algo deu certo
     corrected: bool = False
+    weekly: set[int] = field(default_factory=set[int])  # os dias da semana já marcados
     reminded: bool = False  # já avisei a IA de que faltou a hora
-    moved: bool = False  # a tarefa que já existe foi lembrada à IA
+    doubted: set[str] = field(default_factory=set[str])  # já perguntei se o item é esse
+    warned: set[str] = field(default_factory=set[str])  # já lembrei que o item existe
     seen: set[str] = field(default_factory=set[str])
 
 
@@ -201,8 +214,15 @@ class Assistant:
                     looked=bool(work.actions),
                     said=work.user_texts[0] if work.user_texts else None,
                 )
+                missing = weekdays_in(work.user_texts[0]) - work.weekly if work.weekly else None
+                if missing and not work.corrected:  # "segunda e quarta" virou só a segunda
+                    work.corrected = True
+                    names = ", ".join(WEEKDAYS[day] for day in sorted(missing))
+                    work.trace.append({"role": "assistant", "content": answer.text})
+                    work.trace.append({"role": "user", "content": _MISSING.format(days=names)})
+                    continue
                 if claim is None:
-                    return self._honest(answer.text, work) or self._fallback(work)
+                    return self._honest(without_insides(answer.text), work) or self._fallback(work)
                 if work.corrected:
                     log.warning("A IA insistiu em dizer %s sem chamar ferramenta.", claim)
                     return NOTHING_DONE
@@ -272,15 +292,12 @@ class Assistant:
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
-        if module_name == "tarefas" and not (work.moved and isinstance(args, AddTaskArgs)):
-            open_tasks = TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
-            moved = meant_to_move(
-                info.name, args, work.user_texts[0], [(task.id, task.title) for task in open_tasks]
-            )
-            if moved:  # criar outra, a IA pode insistir, com razão
-                work.moved = work.moved or isinstance(args, AddTaskArgs)
-                work.seen.discard(key)
-                return {**result, "content": f"Erro: {moved}."}
+        if (wrong := self._other_item(ctx, module_name, info.name, args, work)) and (
+            call.name not in work.warned
+        ):
+            work.warned.add(call.name)  # uma vez só: a IA pode insistir, com razão
+            work.seen.discard(key)
+            return {**result, "content": f"Erro: {wrong}."}
         time = forgotten_time(args, work.user_texts[0], ctx.local_now)
         if time and not work.reminded:  # uma vez só: a hora pode ser de outra coisa
             work.reminded = True
@@ -312,6 +329,21 @@ class Assistant:
                     **result,
                     "content": "Erro: a pessoa não falou desse item. Procure o certo nas tarefas em"
                     " aberto e na agenda; se não achar, não mexa em nada e só responda.",
+                }
+            if (
+                module_name == "financas"
+                and info.name in ("editar", "remover")
+                and target
+                and call.name not in work.doubted
+                and unrelated_money(target, " ".join(work.user_texts))
+            ):
+                work.doubted.add(call.name)  # "a corrida foi 35" pode ser mesmo o Uber
+                work.seen.discard(key)
+                return {
+                    **result,
+                    "content": "Erro: a pessoa não falou desse lançamento. Procure o certo com"
+                    " financas_listar; se não achar, diga que não achou e ofereça registrar. Se for"
+                    " mesmo este, com outro nome, repita a chamada.",
                 }
             if module:  # o nome pode passar a ser de outro item até a pessoa aprovar
                 cmd.args = module.pin(ctx, args, cmd.args)
@@ -345,9 +377,24 @@ class Assistant:
             state = self._state(ctx, back)
             if state is not None:
                 store.keep_undo(work.turn_id, position, back, state, ctx.now)
+        if response.ok and isinstance(args, CreateArgs) and args.weekly:
+            work.weekly.add(args.date.weekday())
         work.changed = work.changed or (response.ok and not info.reads)
         text = response.message if response.ok else f"Erro: {response.message}"
         return {**result, "content": text[:MAX_TOOL_TEXT], "position": position}
+
+    @staticmethod
+    def _other_item(ctx: Context, module: str, action: str, args: Any, work: _Work) -> str | None:
+        """Mudar uma tarefa ou corrigir um gasto usa o que já existe, em vez de criar outro."""
+        said = work.user_texts[0]
+        if module == "tarefas":
+            tasks = TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
+            return meant_to_move(action, args, said, [(task.id, task.title) for task in tasks])
+        if module == "financas":
+            month = f"{ctx.today:%Y-%m}"
+            recent = TransactionRepository(ctx.db).between(month, month)
+            return meant_to_correct(action, args, said, [(i.id, i.description) for i in recent])
+        return None
 
     def _state(self, ctx: Context, undo: Command) -> str | None:
         """Em texto, para comparar depois. None = não está mais lá."""
@@ -501,6 +548,11 @@ def _with_dates(text: str, ctx: Context) -> str:
         notes = f"\n\n[Datas e horas desta mensagem, já calculadas: {notes}]"
     if cents := cents_said(text):
         notes += f"\n\n[{cents[0]} é um valor só: {format_brl(int(cents[1] * 100))}]"
+    if "meu aniversario" in plain(text):  # a agenda só tem o dos outros
+        notes += (
+            "\n\n[É o aniversário da própria pessoa, e não o de quem está na agenda. Se ela nunca"
+            " disse a data, diga que não sabe e ofereça guardar.]"
+        )
     return text + notes
 
 

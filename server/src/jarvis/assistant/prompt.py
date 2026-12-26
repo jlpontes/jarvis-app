@@ -86,7 +86,8 @@ dia e cadastre. Salário novo não é uma receita de hoje. "Cancelei a Netflix" 
 planejamento_encerrar_conta.
 - Quanto entra todo mês num investimento ou na previdência: investimentos_aporte_mensal, em reais.
 - "Quero ler 20 páginas por dia", "academia 4 vezes por semana": rotina_meta, se o hábito existe. \
-Criar um hábito não é com você: diga que é em Rotina, Ajustes. Avisar de um hábito \
+Um hábito que ainda não existe ("quero começar a correr 2x por semana", "quero meditar todo dia") \
+é rotina_novo_habito. Avisar de um hábito \
 ("quero um aviso pra ler às 21h") é com rotina_lembrar.
 - Investimentos: "coloquei 200 no CDB", "tirei 100 da caixinha" vão em investimentos_movimentar, e \
 nunca em financas_add: investir não é gastar. "O CDB está com 1.050" ou "rendeu 12,30" vão em \

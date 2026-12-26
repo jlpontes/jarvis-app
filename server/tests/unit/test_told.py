@@ -2,7 +2,7 @@
 
 import pytest
 
-from jarvis.assistant.told import Told, told
+from jarvis.assistant.told import Told, mentions, told
 
 YES = [
     ("Academia", "treinei"),
@@ -76,6 +76,9 @@ UNCLEAR = [
 ]
 
 
+BILLS = ("Internet", "Luz", "Água", "#3", "Aluguel", "Netflix")
+
+
 @pytest.mark.parametrize(
     ("subject", "said", "answer"),
     [
@@ -85,4 +88,77 @@ UNCLEAR = [
     ],
 )
 def test_told(subject: str, said: str, answer: Told) -> None:
-    assert told(said, subject) is answer
+    assert told(said, subject, money=subject in BILLS) is answer
+
+
+@pytest.mark.parametrize(
+    ("said", "habit", "cited"),
+    [
+        ("corri 5km", "Academia", False),
+        ("corri 5km", "Cardio", True),
+        ("joguei futebol", "Esporte", True),
+        ("treinei peito", "Musculação", True),
+        ("li 10 páginas", "Leitura", True),
+        ("fiz tudo hoje", "Leitura", True),
+        ("terminei o relatório", "Estudo", False),
+    ],
+)
+def test_the_habit_was_cited(said: str, habit: str, cited: bool) -> None:
+    assert mentions(said, habit) is cited
+
+
+@pytest.mark.parametrize(
+    ("subject", "said", "answer"),
+    [
+        ("Internet", "paguei tudo menos a internet", Told.no),
+        ("Internet", "quase paguei a internet hoje mas o app caiu", Told.unclear),
+        ("Internet", "acho que paguei a internet", Told.unclear),
+        ("Internet", "ia pagar a internet mas acabou o dinheiro", Told.no),
+        ("Academia", "fiz tudo hoje, só faltou a academia", Told.no),
+        ("Academia", "fiz tudo menos academia", Told.no),
+        ("Academia", "furei o treino hoje", Told.no),
+        ("Academia", "perdi o treino de hoje", Told.no),
+        ("Academia", "academia fechada hoje", Told.no),
+        ("Academia", "tentei treinar mas tava fechado", Told.no),
+        ("Academia", "era pra ter treinado hoje", Told.no),
+        ("Academia", "to indo treinar", Told.no),
+        ("Academia", "daqui a pouco treino", Told.no),
+        ("Academia", "fui na academia mas nao treinei", Told.unclear),
+        ("Academia", "paguei 110 da academia", Told.unclear),
+        ("Academia", "meu irmão treinou hoje", Told.unclear),
+        ("Academia", "academia", Told.unclear),
+        ("Academia", "academia 40 min", Told.yes),
+        ("Leitura", "hoje não treinei só li 20 páginas", Told.yes),
+        ("Internet", "paguei a internet me lembra de pagar a luz amanhã", Told.yes),
+        ("Estudo", "não fui na academia fiquei estudando", Told.yes),
+        ("Academia", "hoje nao treinei ontem sim", Told.unclear),
+        ("Sem açúcar", "fiquei sem açúcar hoje", Told.yes),
+        ("Não fumar", "não fumei hoje", Told.yes),
+        ("Dieta", "não furei a dieta", Told.yes),
+        ("Dieta", "nao sai da dieta hoje", Told.yes),
+        ("Dieta", "furei a dieta", Told.no),
+    ],
+)
+def test_the_seventh_review(subject: str, said: str, answer: Told) -> None:
+    assert told(said, subject, money=subject in BILLS) is answer
+
+
+@pytest.mark.parametrize(
+    ("habit", "said"),
+    [
+        ("Corrida", "corri hoje"),
+        ("Correr", "corri hoje"),
+        ("Meditação", "meditei 10 minutos"),
+        ("Meditar", "fiz minha meditação"),
+        ("Ler", "li 20 páginas"),
+        ("Natação", "nadei hoje"),
+        ("Caminhada", "caminhei 30 minutos"),
+        ("Alongamento", "alonguei"),
+        ("Yoga", "fiz ioga"),
+        ("Cardio", "pedalei 40 minutos"),
+        ("Não fumar", "não fumei hoje"),
+        ("Água", "bebi 2 litros"),
+    ],
+)
+def test_the_verb_of_the_habit(habit: str, said: str) -> None:
+    assert mentions(said, habit) and told(said, habit) is Told.yes
