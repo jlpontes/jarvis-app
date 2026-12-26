@@ -78,6 +78,16 @@ class TransactionRepository:
         )
         return [_from_row(row) for row in rows]
 
+    def between(self, start: str, end: str) -> list[Transaction]:
+        """Os desses meses (AAAA-MM), do mais novo para o mais antigo."""
+        rows = self._db.query(
+            f"SELECT {_COLUMNS} FROM transactions"
+            " WHERE substr(date, 1, 7) BETWEEN ? AND ?"
+            " ORDER BY date DESC, id DESC",
+            (start, end),
+        )
+        return [_from_row(row) for row in rows]
+
     def near(self, kind: Kind, cents: int, day: date, margin: timedelta) -> list[Transaction]:
         """Os do mesmo valor perto desse dia, do mais perto para o mais longe."""
         rows = self._db.query(

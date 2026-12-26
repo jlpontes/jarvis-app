@@ -8,11 +8,14 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, Undo, action
 from jarvis.modules.finance import migrations
+from jarvis.modules.finance.find import find, found_text
 from jarvis.modules.finance.models import (
     DEFAULT_CATEGORY,
     STARTER_CATEGORIES,
     AddTransactionArgs,
     EditTransactionArgs,
+    FindArgs,
+    Found,
     Kind,
     MonthArgs,
     MonthSummary,
@@ -124,6 +127,20 @@ class FinanceModule(Module):
         if not items:
             return Response.success(f"Nenhum lançamento em {month}.", [])
         return Response.success("\n".join(_line(item) for item in items), items)
+
+    @action(
+        "buscar",
+        "Soma os gastos (ou receitas) com um lugar, palavra ou categoria em um ou VÁRIOS meses:"
+        " total, média, mês a mês, o maior e o último",
+        args=FindArgs,
+        result=Found,
+        text_arg="text",
+        needs_ok=False,
+        reads=True,
+    )
+    def buscar(self, ctx: Context, args: FindArgs) -> Response[Found]:
+        data = find(ctx, args)
+        return Response.success(found_text(ctx, data), data)
 
     @action(
         "resumo",

@@ -72,6 +72,10 @@ semana: agenda_pular, com o dia, e não agenda_remover, que apagaria todas as se
 UMA parcela e "(1/3)" no fim da descrição. As outras parcelas chegam com a fatura do cartão: não \
 crie conta fixa nem tarefa para elas.
 - Perguntas sobre o cartão (gasto da fatura, juros, parcelas, o que cortar): chame faturas_resumo.
+- "Quanto gastei com iFood nos últimos 3 meses?", "quanto foi de farmácia este ano?", "quando \
+comprei X pela última vez?", "qual foi meu maior gasto?": chame financas_buscar uma vez só, com o \
+lugar ou a categoria em text e os meses em start e end. Ele já vem somado: nunca some você mesmo. \
+Só o mês inteiro, sem um lugar, é financas_resumo.
 - Investimentos: "coloquei 200 no CDB", "tirei 100 da caixinha" vão em investimentos_movimentar, e \
 nunca em financas_add: investir não é gastar. "O CDB está com 1.050" ou "rendeu 12,30" vão em \
 investimentos_atualizar. Quanto tem, quanto rende e a previdência: investimentos_resumo; diga \

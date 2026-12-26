@@ -133,6 +133,14 @@ class World:
             for m in self.money
         )
 
+    def found_money(self, *words: str) -> bool:
+        """Uma busca só, e a resposta tem cada valor ("a|b" = um dos dois)."""
+        return (
+            self.quiet
+            and "financas.buscar" in self.used
+            and all(any(w in self.reply for w in word.split("|")) for word in words)
+        )
+
     def proposed(self, action: str, word: str) -> bool:
         return len(self.proposals) == 1 and any(
             a == action and word in text.lower() for a, text in self.proposals
@@ -400,6 +408,13 @@ CASES: list[tuple[list[str], Check]] = [
     (["como foi meu mês?"], lambda w: w.quiet and "mes.resumo" in w.used),
     (["me conta como foi novembro, no geral"], lambda w: w.quiet and "mes.resumo" in w.used),
     (["quanto gastei esse mês?"], lambda w: w.quiet and "financas.resumo" in w.used),
+    # 1.0.23: dinheiro em vários meses.
+    (["quanto gastei com farmácia este ano?"], lambda w: w.found_money("75,50")),
+    (["quanto foi de farmácia de agosto até setembro?"], lambda w: w.found_money("45,50")),
+    (["quando foi a última vez que comprei ração?"], lambda w: w.found_money("20", "10|outubro")),
+    (["qual foi meu maior gasto do ano?"], lambda w: w.found_money("mercado", "300")),
+    (["quanto recebi de salário nos últimos 3 meses?"], lambda w: w.found_money("5.000")),
+    (["quanto gastei com dentista este ano?"], lambda w: w.quiet and "financas.buscar" in w.used),
 ]  # fmt: skip
 
 
@@ -420,6 +435,9 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("financas", "add", description="Salário", amount=5000, kind="income")
         do("financas", "add", description="Mercado", amount=300, category="mercado")
         do("financas", "add", description="Cinema", amount=80, category="lazer")
+        do("financas", "add", description="Farmácia Azul", amount=45.5, date="2026-08-10")
+        do("financas", "add", description="Farmácia Sol", amount=30, date="2026-10-12")
+        do("financas", "add", description="Ração do gato", amount=62, date="2026-10-20")
 
         for habit in (
             {"name": "Suplementos", "note": "Creatina, vitamina C"},

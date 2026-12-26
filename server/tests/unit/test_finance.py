@@ -158,6 +158,7 @@ def test_risky_actions_need_ok() -> None:
     assert {n for n in free if not n.startswith("mac.")} == {
         "tarefas.add",
         "tarefas.entender",
+        "financas.buscar",
         "extrato.listar",
         "extrato.ler",
         "tarefas.listar",
