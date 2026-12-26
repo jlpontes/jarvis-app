@@ -1,0 +1,210 @@
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import type { PastReview, WeekReview } from '@/api/client'
+import { ErrorState, LoadingRows } from '@/components/StatusViews'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { formatMinutes } from '@/features/routine/day'
+import { useChooseMode, useRoutineConfig } from '@/features/routine/useRoutine'
+import { WeekHabits } from '@/features/routine/WeekView'
+import { addDays, formatDue, formatWeek, mondayOf, todayISO } from '@/lib/dates'
+import { useReview, useReviewHistory, useSaveReview } from './useReview'
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** A revisão da semana: quatro passos numa página só, sem ordem obrigatória. */
+export function ReviewPage() {
+  const [params, setParams] = useSearchParams()
+  const today = todayISO()
+  const asked = params.get('semana') ?? ''
+  const monday = mondayOf(ISO_DATE.test(asked) ? asked : today)
+  const review = useReview(monday)
+  const go = (weeks: number) => setParams({ semana: addDays(monday, weeks * 7) }, { replace: true })
+
+  return (
+    <section className="flex flex-col gap-8">
+      <header className="flex items-center gap-1">
+        <Button asChild variant="ghost" size="icon" className="-ml-3 size-11">
+          <Link to="/rotina" aria-label="Voltar para Rotina">
+            <ChevronLeft className="size-5" aria-hidden />
+          </Link>
+        </Button>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-tight">Revisão</h1>
+          <p className="text-sm text-muted-foreground">{formatWeek(monday)}</p>
+        </div>
+        <Button variant="ghost" size="icon" className="size-11" aria-label="Semana anterior" onClick={() => go(-1)}>
+          <ChevronLeft aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label="Próxima semana"
+          disabled={addDays(monday, 7) > today}
+          onClick={() => go(1)}
+        >
+          <ChevronRight aria-hidden />
+        </Button>
+      </header>
+      {review.isPending && <LoadingRows />}
+      {review.isError && <ErrorState message={review.error.message} onRetry={() => void review.refetch()} />}
+      {review.data && <Steps key={monday} monday={monday} review={review.data} today={today} />}
+      <History current={monday} />
+    </section>
+  )
+}
+
+function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      <h2 className="flex items-center gap-3 font-semibold">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm text-accent-foreground tabular-nums">
+          {number}
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+type StepsProps = { monday: string; review: WeekReview; today: string }
+
+function Steps({ monday, review, today }: StepsProps) {
+  const navigate = useNavigate()
+  const [learned, setLearned] = useState(review.learned ?? '')
+  const [focus, setFocus] = useState(review.focus ?? '')
+  const save = useSaveReview(monday, () => void navigate('/hoje'))
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    save.mutate({ learned, focus })
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-8">
+      <Step number={1} title="O que eu mantive">
+        <dl className="grid grid-cols-2 gap-3">
+          <Total label="Hábitos mantidos" value={String(review.kept)} before={String(review.kept_before)} />
+          <Total
+            label="Horas no Norte"
+            value={formatMinutes(review.week.north.week_minutes)}
+            before={formatMinutes(review.north_before)}
+          />
+        </dl>
+        {review.week.habits.length > 0 && <WeekHabits week={review.week} />}
+      </Step>
+
+      <Step number={2} title="O que eu aprendi">
+        {review.notes.length > 0 && (
+          <ul aria-label="Diário da semana" className="flex flex-col gap-3 border-l pl-4">
+            {review.notes.map((note) => (
+              <li key={note.date} className="text-sm">
+                <span className="block text-xs text-muted-foreground">{formatDue(note.date, today)}</span>
+                <span className="break-words whitespace-pre-line">{note.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Textarea
+          aria-label="O que eu aprendi nesta semana"
+          value={learned}
+          onChange={(e) => setLearned(e.target.value)}
+          placeholder="Uma ideia que ficou, um erro que ensinou, algo que quero lembrar."
+          maxLength={4000}
+        />
+      </Step>
+
+      <Step number={3} title="Como será a próxima semana">
+        <ul className="divide-y rounded-[var(--radius)] border bg-card">
+          {review.next_days.map((day) => (
+            <NextDay key={day.date} date={day.date} modeId={day.mode_id} today={today} />
+          ))}
+        </ul>
+      </Step>
+
+      <Step number={4} title="O tema da próxima semana">
+        <Input
+          aria-label="Tema da próxima semana"
+          value={focus}
+          onChange={(e) => setFocus(e.target.value)}
+          placeholder="Uma coisa só"
+          maxLength={200}
+          className="h-11"
+        />
+        <p className="text-xs text-muted-foreground">Fica à vista em Hoje, a semana inteira.</p>
+      </Step>
+
+      <Button type="submit" size="lg" className="h-12 gap-2" disabled={save.isPending}>
+        <Check aria-hidden />
+        {review.done_at ? 'Salvar revisão' : 'Concluir revisão'}
+      </Button>
+    </form>
+  )
+}
+
+function Total({ label, value, before }: { label: string; value: string; before: string }) {
+  return (
+    <div className="rounded-[var(--radius)] border bg-card p-4">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+      <dd className="text-xs text-muted-foreground tabular-nums">semana anterior: {before}</dd>
+    </div>
+  )
+}
+
+function NextDay({ date, modeId, today }: { date: string; modeId: number; today: string }) {
+  const config = useRoutineConfig()
+  const choose = useChooseMode(date)
+  const label = formatDue(date, today)
+  return (
+    <li className="flex items-center justify-between gap-3 px-4 py-2">
+      <span className="text-sm first-letter:uppercase">{label}</span>
+      <div className="w-44">
+        <Select
+          aria-label={`Modo de ${label}`}
+          value={modeId}
+          disabled={!config.data || choose.isPending}
+          onChange={(e) => choose.mutate(Number(e.target.value))}
+        >
+          {(config.data?.modes ?? []).map((mode) => (
+            <option key={mode.id} value={mode.id}>
+              {mode.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+    </li>
+  )
+}
+
+function History({ current }: { current: string }) {
+  const history = useReviewHistory()
+  const others = (history.data ?? []).filter((review) => review.week !== current)
+  if (others.length === 0) return null
+  return (
+    <section aria-label="Semanas revistas">
+      <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Semanas revistas</h2>
+      <ul className="divide-y rounded-[var(--radius)] border bg-card">
+        {others.map((review) => (
+          <PastWeek key={review.week} review={review} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function PastWeek({ review }: { review: PastReview }) {
+  return (
+    <li>
+      <Link to={`/revisao?semana=${review.week}`} className="flex flex-col gap-1 px-4 py-3 hover:bg-muted/50">
+        <span className="text-xs text-muted-foreground">{formatWeek(review.week)}</span>
+        <span className="line-clamp-3 text-sm break-words">{review.learned ?? 'Sem anotações.'}</span>
+        {review.focus && <span className="text-xs text-muted-foreground">Tema escolhido: {review.focus}</span>}
+      </Link>
+    </li>
+  )
+}

@@ -20,13 +20,15 @@ export function useNotices(enabled: boolean) {
   })
 }
 
-/** Liga o resumo na hora dada ("HH:MM") ou desliga com null. */
-export function useSetSummaryTime() {
+export type NoticeKind = keyof NoticeSettings
+
+/** Liga um aviso na hora dada ("HH:MM") ou desliga com null. */
+export function useSetNoticeTime(kind: NoticeKind) {
   const queryClient = useQueryClient()
   const toast = useToast()
   return useMutation({
-    mutationFn: async (time: string | null): Promise<{ message: string; data: NoticeSettings }> =>
-      time ? call('/api/avisos/configurar', { summary_time: time }) : call('/api/avisos/desligar', {}),
+    mutationFn: (time: string | null) => call('/api/avisos/configurar', { [kind]: time }),
+    scope: { id: 'avisos' },
     onSuccess: ({ message, data }) => {
       queryClient.setQueryData(settingsKey, data)
       toast({ message })

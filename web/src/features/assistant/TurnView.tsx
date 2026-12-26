@@ -27,7 +27,7 @@ export function Thinking() {
 }
 
 /** Consultas não aparecem: só o que o Jarvis de fato mudou, ou que deu errado. */
-const READ_ONLY = new Set(['listar', 'resumo', 'categorias', 'apps', 'bateria', 'dia', 'semana'])
+const READ_ONLY = new Set(['listar', 'resumo', 'categorias', 'apps', 'bateria', 'dia', 'semana', 'historico'])
 
 export function TurnView({ turn }: { turn: Turn }) {
   const visible = turn.actions.filter((a) => !a.ok || !READ_ONLY.has(a.action))
