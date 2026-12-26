@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal
 from fastapi import Depends, FastAPI, Request
 from fastapi import Response as HttpResponse
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, JsonValue
 
@@ -187,6 +188,7 @@ def create_app(
             loop.stop()
 
     app = FastAPI(title="Jarvis", version=__version__, lifespan=lifespan)
+    app.add_middleware(GZipMiddleware, minimum_size=1000)  # o celular baixa um terço
     auth = Auth(settings)
 
     def get_context() -> Generator[Context]:

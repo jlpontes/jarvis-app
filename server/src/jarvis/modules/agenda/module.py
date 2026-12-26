@@ -1,7 +1,7 @@
 """Módulo "agenda": compromissos com dia e hora, e calendários assinados só para ler."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -12,7 +12,7 @@ from jarvis.core.command import Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
-from jarvis.core.text import WEEKDAYS
+from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda import feeds, migrations
 from jarvis.modules.agenda.models import (
     Agenda,
@@ -65,6 +65,35 @@ def events_between(ctx: Context, start: date, end: date) -> list[Event]:
     own = [e for row in repo.own(start, end) for e in _occurrences(row, start, end)]
     events = [*own, *repo.external(start, end)]
     return sorted(events, key=lambda e: (e.date, e.start_time or "", e.title))
+
+
+def _nearest(row: EventRow, today: date) -> Event:
+    """A próxima vez que acontece ou, se já acabou, a última."""
+    if not row.weekly:
+        return _occurrences(row, row.date, row.date)[0]
+    start = max(today, row.date)
+    coming = _occurrences(row, start, start + WEEK)
+    if coming:
+        return coming[0]
+    last = row.until or row.date
+    past = _occurrences(row, last - WEEK, last)
+    return past[-1] if past else _occurrences(replace(row, until=None), row.date, row.date)[0]
+
+
+def search_events(ctx: Context, words: Sequence[str], limit: int) -> list[Event]:
+    """Um resultado por compromisso: os que vêm primeiro, depois os que já foram."""
+    repo = AgendaRepository(ctx.db)
+    found = [_nearest(row, ctx.today) for row in repo.search_own(words)]
+    seen: set[str] = set()
+    external = repo.external(ctx.today - PAST, ctx.today + AHEAD)
+    # A repetição de um calendário assinado chega aberta, um evento por dia: fica o mais próximo.
+    for event in sorted(external, key=lambda e: (e.date < ctx.today, abs(e.date - ctx.today))):
+        text = plain(f"{event.title} {event.place or ''}")
+        if event.title not in seen and all(word in text for word in words):
+            seen.add(event.title)
+            found.append(event)
+    found.sort(key=lambda e: (e.date < ctx.today, abs(e.date - ctx.today), e.start_time or ""))
+    return found[:limit]
 
 
 def event_line(event: Event) -> str:
