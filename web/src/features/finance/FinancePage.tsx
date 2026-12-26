@@ -5,6 +5,7 @@ import type { Bill, MonthSummary, Overview, Transaction } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { clearWaiting, waitingFile } from '@/features/cards/incoming'
+import { useAccounts } from '@/features/accounts/useAccounts'
 import { useCards } from '@/features/cards/useCards'
 import { useInvestments } from '@/features/investments/useInvestments'
 import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
@@ -164,6 +165,7 @@ export function FinancePage() {
 /** Os caminhos para o mês, Faturas e Investimentos, com o número que mais interessa. */
 function MoreMoney({ month }: { month: string }) {
   const next = useCards().data?.upcoming[0]
+  const last = useAccounts().data?.[0]
   const portfolio = useInvestments().data
   const links = [
     {
@@ -175,6 +177,11 @@ function MoreMoney({ month }: { month: string }) {
       to: '/faturas',
       title: 'Faturas do cartão',
       hint: next ? `${formatCents(next.total_cents)} em parcelas para ${formatMonth(next.month)}` : 'Traga o arquivo do banco e veja para onde foi',
+    },
+    {
+      to: '/extrato',
+      title: 'Extrato da conta',
+      hint: last ? `${last.account}, até ${last.last_day.slice(8)}/${last.last_day.slice(5, 7)}` : 'Salário, Pix e boletos de uma vez só',
     },
     {
       to: '/investimentos',

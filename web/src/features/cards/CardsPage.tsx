@@ -1,6 +1,6 @@
 import { ChevronLeft, Upload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import type { CardsOverview, Insight, MerchantTotal, Statement } from '@/api/client'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
@@ -27,6 +27,7 @@ export function CardsPage() {
   const [file, setFile] = useState<File | null>(waitingFile)
   useEffect(clearWaiting, [])
   const inbox = useInboxFile()
+  const navigate = useNavigate()
   useLinkRequest((params) => {
     const name = params.get('entrada')
     if (name) inbox.open.mutate(name, { onSuccess: setFile })
@@ -65,7 +66,7 @@ export function CardsPage() {
       {cards.isError && <ErrorState message={cards.error.message} onRetry={() => void cards.refetch()} />}
       {data && !data.current && (
         <EmptyState title="Nenhuma fatura por aqui ainda.">
-          No app do banco, exporte a fatura em CSV ou Excel (.xlsx) e traga o arquivo. Ele fica só neste computador.
+          No app do banco, exporte a fatura em CSV, OFX ou Excel (.xlsx) e traga o arquivo. Ele fica só neste computador.
         </EmptyState>
       )}
       {data?.current && <Overview data={data} current={data.current} onChoose={setChosen} />}
@@ -76,7 +77,8 @@ export function CardsPage() {
         onSaved={(id) => {
           if (file) inbox.putAway(file)
           setFile(null)
-          setChosen(id)
+          if (id === 'account') void navigate('/extrato')
+          else setChosen(id)
         }}
       />
     </section>

@@ -6,27 +6,36 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { AccountPreviewForm } from '@/features/accounts/AccountPreviewForm'
 import { todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { useImportStatement, usePreview } from './useCards'
 
-type Props = { file: File | null; onClose: () => void; onSaved: (statement: number | null) => void }
-
-/** Mostra o que o arquivo tem antes de gravar. */
-export function PreviewSheet({ file, onClose, onSaved }: Props) {
-  return (
-    <FormSheet open={file !== null} onClose={onClose} title="Conferir a fatura" description={file?.name ?? ''}>
-      {file && <Preview file={file} onSaved={onSaved} />}
-    </FormSheet>
-  )
+type Props = {
+  file: File | null
+  onClose: () => void
+  /** O número da fatura gravada, ou "account" se o arquivo era o extrato da conta. */
+  onSaved: (statement: number | 'account' | null) => void
 }
 
-function Preview({ file, onSaved }: { file: File; onSaved: Props['onSaved'] }) {
+/** Mostra o que o arquivo tem antes de gravar. Quem diz se é fatura ou extrato é o arquivo. */
+export function PreviewSheet({ file, onClose, onSaved }: Props) {
   const preview = usePreview(file)
-  if (preview.isError) return <ErrorState message={preview.error.message} onRetry={() => void preview.refetch()} />
-  if (!preview.data) return <LoadingRows label="Lendo a fatura…" />
-  return <PreviewForm file={file} data={preview.data} onSaved={onSaved} />
+  const account = preview.data?.account
+  return (
+    <FormSheet
+      open={file !== null}
+      onClose={onClose}
+      title={account ? 'Conferir o extrato' : 'Conferir a fatura'}
+      description={file?.name ?? ''}
+    >
+      {preview.isError && <ErrorState message={preview.error.message} onRetry={() => void preview.refetch()} />}
+      {preview.isPending && <LoadingRows label="Lendo o arquivo…" />}
+      {file && account && <AccountPreviewForm file={file} onSaved={() => onSaved('account')} />}
+      {file && preview.data && !account && <PreviewForm file={file} data={preview.data} onSaved={onSaved} />}
+    </FormSheet>
+  )
 }
 
 const OUTSIDE = new Set<CardItem['kind']>(['payment', 'previous', 'loan', 'aside'])

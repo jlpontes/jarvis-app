@@ -12,6 +12,7 @@ import { TodayPage } from '@/features/today/TodayPage'
 const pages = {
   ConversationPage: () => import('@/features/assistant/ConversationPage').then((m) => m.ConversationPage),
   FinancePage: () => import('@/features/finance/FinancePage').then((m) => m.FinancePage),
+  AccountsPage: () => import('@/features/accounts/AccountsPage').then((m) => m.AccountsPage),
   CardsPage: () => import('@/features/cards/CardsPage').then((m) => m.CardsPage),
   InvestmentsPage: () => import('@/features/investments/InvestmentsPage').then((m) => m.InvestmentsPage),
   AgendaPage: () => import('@/features/agenda/AgendaPage').then((m) => m.AgendaPage),
@@ -28,6 +29,7 @@ const pages = {
 const load = (page: () => Promise<ComponentType>) => lazy(async () => ({ default: await page() }))
 const ConversationPage = load(pages.ConversationPage)
 const FinancePage = load(pages.FinancePage)
+const AccountsPage = load(pages.AccountsPage)
 const CardsPage = load(pages.CardsPage)
 const InvestmentsPage = load(pages.InvestmentsPage)
 const AgendaPage = load(pages.AgendaPage)
@@ -89,6 +91,7 @@ export default function App() {
               <Route path="/tarefas" element={<TasksPage />} />
               <Route path="/financas" element={<FinancePage />} />
               <Route path="/faturas" element={<CardsPage />} />
+              <Route path="/extrato" element={<AccountsPage />} />
               <Route path="/investimentos" element={<InvestmentsPage />} />
               <Route path="*" element={<Navigate to="/hoje" replace />} />
             </Route>

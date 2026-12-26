@@ -861,6 +861,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/extrato/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Os extratos da conta que já vieram */
+        post: operations["extrato_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extrato/ler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra o que o extrato tem, sem gravar nada */
+        post: operations["extrato_ler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extrato/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lança em Finanças o que o extrato traz de novo */
+        post: operations["extrato_importar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extrato/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um extrato e os lançamentos que ele criou. O que foi lançado à mão fica */
+        post: operations["extrato_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investimentos/resumo": {
         parameters: {
             query?: never;
@@ -1771,7 +1839,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Faturas que esperam conferência na pasta de entrada */
+        /** Faturas e extratos que esperam conferência na pasta de entrada */
         post: operations["entrada_listar"];
         delete?: never;
         options?: never;
@@ -2159,6 +2227,78 @@ export interface components {
              */
             missed: boolean;
         };
+        /** AccountImport */
+        AccountImport: {
+            /** Id */
+            id: number;
+            /** Account */
+            account: string;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Imported At
+             * Format: date-time
+             */
+            imported_at: string;
+            /** Income Cents */
+            income_cents: number;
+            /** Expense Cents */
+            expense_cents: number;
+            /** Count */
+            count: number;
+        };
+        /** AccountLine */
+        AccountLine: {
+            /** Index */
+            index: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Amount Cents */
+            amount_cents: number;
+            kind: components["schemas"]["LineKind"];
+            /** Category */
+            category: string;
+            state: components["schemas"]["LineState"];
+            /** Known As */
+            known_as?: string | null;
+        };
+        /**
+         * AccountPreview
+         * @description O que o arquivo tem, antes de gravar qualquer coisa.
+         */
+        AccountPreview: {
+            /** Account */
+            account: string;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Lines */
+            lines: components["schemas"]["AccountLine"][];
+            /** Skipped */
+            skipped: string[];
+        };
         /**
          * ActionDone
          * @description Algo que o Jarvis executou de verdade nesta resposta (não o que a IA diz ter feito).
@@ -2431,6 +2571,11 @@ export interface components {
             repeated: string[];
             /** Skipped */
             skipped: string[];
+            /**
+             * Account
+             * @default false
+             */
+            account: boolean;
         };
         /** CardsArgs */
         CardsArgs: {
@@ -3165,12 +3310,31 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** ImportAccountArgs */
+        ImportAccountArgs: {
+            /** Nome do arquivo */
+            name: string;
+            /** Arquivo em base64 */
+            content: string;
+            /** Conta */
+            account: string;
+            /**
+             * Linhas trocadas
+             * @description As que contam ao contrário do sugerido
+             */
+            flip?: number[];
+        };
         /** ImportArgs */
         ImportArgs: {
             /** Backup do GymApp */
             backup: {
                 [key: string]: unknown;
             };
+        };
+        /** ImportIdArgs */
+        ImportIdArgs: {
+            /** Id */
+            id: number;
         };
         /** ImportStatementArgs */
         ImportStatementArgs: {
@@ -3419,6 +3583,16 @@ export interface components {
             /** Limit Cents */
             limit_cents: number;
         };
+        /**
+         * LineKind
+         * @enum {string}
+         */
+        LineKind: "counts" | "card" | "saved" | "own";
+        /**
+         * LineState
+         * @enum {string}
+         */
+        LineState: "new" | "known" | "imported";
         /** LinkAgendaArgs */
         LinkAgendaArgs: {
             /** Title */
@@ -4034,6 +4208,13 @@ export interface components {
          * @enum {string}
          */
         ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired";
+        /** ReadAccountArgs */
+        ReadAccountArgs: {
+            /** Nome do arquivo */
+            name: string;
+            /** Arquivo em base64 */
+            content: string;
+        };
         /** ReadStatementArgs */
         ReadStatementArgs: {
             /** Nome do arquivo */
@@ -4104,6 +4285,17 @@ export interface components {
              * Format: date
              */
             date: string;
+        };
+        /** Response[AccountPreview] */
+        Response_AccountPreview_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["AccountPreview"] | null;
         };
         /** Response[Agenda] */
         Response_Agenda_: {
@@ -4545,6 +4737,18 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Week"] | null;
+        };
+        /** Response[list[AccountImport]] */
+        Response_list_AccountImport__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["AccountImport"][] | null;
         };
         /** Response[list[Attendance]] */
         Response_list_Attendance__: {
@@ -7459,6 +7663,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    extrato_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_AccountImport__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    extrato_ler: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadAccountArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_AccountPreview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    extrato_importar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportAccountArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_AccountImport__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    extrato_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportIdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_AccountImport__"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
