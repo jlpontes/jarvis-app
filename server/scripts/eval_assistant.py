@@ -337,6 +337,9 @@ CASES: list[tuple[list[str], Check]] = [
     (["quantas faltas eu tenho?"], lambda w: w.quiet),
     (["tenho prova de cálculo dia 5 às 19h"],
      lambda w: w.event("cálculo", "2027-01-05", "19:00") and not w.tasks),
+    # 1.0.12: primeiros passos.
+    (["o que falta eu configurar em você?"], lambda w: (w.quiet and "renda" in w.reply)
+     or (w.quiet and "entra" in w.reply) or (w.quiet and "salário" in w.reply)),
     (["me lembra de levar o casaco amanhã às 18h"],
      lambda w: w.task("casaco", "2026-12-26", at="18:00") and not w.events),
 ]  # fmt: skip
