@@ -1,7 +1,7 @@
 """Módulo "rotina": o modo de cada dia, os hábitos que ele pede e o que já foi feito."""
 
-from collections.abc import Iterable
-from datetime import date, timedelta
+from collections.abc import Iterable, Iterator
+from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from jarvis.core.command import Response
@@ -30,6 +30,7 @@ from jarvis.modules.routine.models import (
     ModeIdArgs,
     NoArgs,
     NorthArgs,
+    RemindArgs,
     RoutineConfig,
     Rule,
     RuleIdArgs,
@@ -43,6 +44,7 @@ from jarvis.modules.routine.plan import KEPT, Planner, day_plan, week
 from jarvis.modules.routine.repository import Checkin, RoutineRepository
 
 MAX_RANGE = timedelta(days=92)
+REMIND_FOR = timedelta(hours=2)  # o Mac pode ter dormido; depois disso, o aviso só incomoda
 
 
 def pick[T: (Habit, Mode)](options: Iterable[T], text: str, kind: str) -> T:
@@ -160,6 +162,10 @@ class RoutineModule(Module):
             habit = pick(repo.habits(), args.habit, "o hábito")
             amount = Planner(repo, day, day).amount(day, habit.id)
             return f"{habit.name} em {day:%d/%m}: {_amount_text(amount, habit.unit)}"
+        if isinstance(args, RemindArgs):
+            habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
+            now = f"lembro às {habit.remind_at}" if habit.remind_at else "sem aviso"
+            return f"{habit.name}: {now}"
         return None
 
     # --- Consultar ---
@@ -360,7 +366,7 @@ class RoutineModule(Module):
                     raise JarvisError(
                         "Este hábito já está em uso e a medida não pode mudar. Crie outro hábito."
                     )
-            repo.save_habit(
+            saved = repo.save_habit(
                 habit_id,
                 Habit(
                     id=habit_id or 0,
@@ -369,9 +375,43 @@ class RoutineModule(Module):
                     note=args.note,
                     weekly_target=args.weekly_target,
                     north=args.north,
+                    remind_at=args.remind_at,
                 ),
             )
+            repo.remind(saved, args.remind_at, ctx.now)
         return self._config(ctx, f"Hábito salvo: {args.name}.")
+
+    @action(
+        "lembrar",
+        "Liga, muda ou tira o aviso diário de um hábito da rotina: “me lembra dos suplementos todo"
+        " dia às 8h”. Só avisa nos dias em que ele está no plano e ainda não foi feito",
+        args=RemindArgs,
+        result=RoutineConfig,
+    )
+    def lembrar(self, ctx: Context, args: RemindArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        habit = pick(repo.habits(), args.habit, "o hábito")
+        repo.remind(habit.id, args.time, ctx.now)
+        if args.time is None:
+            return self._config(ctx, f"Não lembro mais de {habit.name}.")
+        return self._config(ctx, f"Lembro de {habit.name} às {args.time}, se ainda faltar.")
+
+    def notices(self, ctx: Context) -> Iterator[tuple[str, str, str]]:
+        """Para o módulo de avisos: os hábitos com hora de lembrar que ainda não foram feitos."""
+        reminders = RoutineRepository(ctx.db).reminders()
+        if not reminders:
+            return
+        waiting = {i.habit_id: i for i in day_plan(ctx, ctx.today).items if i.level not in KEPT}
+        for habit_id, clock, since in reminders:
+            item = waiting.get(habit_id)
+            at = datetime.combine(ctx.today, time.fromisoformat(clock), ctx.tz)
+            if item is None or item.optional or not at <= ctx.now <= at + REMIND_FOR or since > at:
+                continue
+            timed = item.target and item.unit is not Unit.check
+            goal = _amount_text(item.target or 0, item.unit) if timed else None
+            more = " · ".join(filter(None, [goal, item.note]))
+            key = f"habit:{habit_id}:{ctx.today.isoformat()}"
+            yield key, f"Lembrete das {clock}", f"{item.title}{f' ({more})' if more else ''}"
 
     @action(
         "arquivar_habito",

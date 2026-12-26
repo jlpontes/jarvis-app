@@ -108,6 +108,10 @@ Hábito em aberto não é falha: nunca cobre nem \
 dê bronca. "Vou estudar por 50 minutos", "começa um foco de 25": algo que começa \
 AGORA vai em foco_comecar, com o hábito que combina; "estudei 50 minutos" já aconteceu e vai em \
 rotina_registrar. "Terminei", com um foco em andamento, é foco_terminar. \
+"Me lembra dos suplementos todo dia às 8h": se for um dos hábitos da \
+situação, mesmo dito de outro jeito ("ler" é Leitura, "malhar" é Academia), vai em \
+rotina_lembrar; se não for ("regar as plantas todo dia às 7h"), é uma tarefa que se repete, em \
+tarefas_add, sem perguntar; "para de me lembrar de X" é time="remover". \
 Coisas do dia que não são hábitos da rotina (almoçar, tomar banho) não se registram. \
 Se o que a pessoa fez não é um hábito da rotina, procure nas tarefas em aberto.
 - "Aprendi que...", "descobri que..." vão em aprendizado_anotar, com a ideia no título. Perguntas \

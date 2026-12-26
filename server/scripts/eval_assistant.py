@@ -380,6 +380,13 @@ CASES: list[tuple[list[str], Check]] = [
     (["acabei de estudar 50 minutos"], lambda w: w.only(Estudo=50) and w.focus is None),
     (["me lembra de estudar 30 minutos amanhã às 8h"],
      lambda w: w.task("estudar", "2026-12-26", at="08:00") and w.focus is None),
+    # 1.0.17: lembrete de um hábito.
+    (["me lembra dos suplementos todo dia às 8h"],
+     lambda w: w.proposed("rotina.lembrar", "08:00") and not w.tasks),
+    (["quero um aviso pra ler às 22h30 todo dia"],
+     lambda w: w.proposed("rotina.lembrar", "22:30") and not w.tasks),
+    (["me lembra de regar as plantas todo dia às 7h"],
+     lambda w: w.task("plantas", "2026-12-26", at="07:00") and not w.proposals),
 ]  # fmt: skip
 
 

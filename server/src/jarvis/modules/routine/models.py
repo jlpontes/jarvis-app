@@ -47,6 +47,7 @@ class Habit(BaseModel):
     note: str | None
     weekly_target: int | None  # None = todo dia em que o modo pede
     north: bool  # os minutos somam no Norte
+    remind_at: str | None  # "HH:MM": avisa a essa hora, se ainda não estiver feito
 
 
 class ModeItem(BaseModel):
@@ -240,6 +241,12 @@ class SaveHabitArgs(_Args):
     note: Note = None
     weekly_target: Annotated[int | None, Field(title="Vezes por semana", ge=1, le=7)] = None
     north: bool = False
+    remind_at: Annotated[Clock, Field(title="Lembrar às", description="HH:MM")] = None
+
+
+class RemindArgs(_Args):
+    habit: HabitRef
+    time: Annotated[Clock, Field(title="Hora", description="HH:MM. Vazio = parar")] = None
 
 
 class HabitIdArgs(_Args):

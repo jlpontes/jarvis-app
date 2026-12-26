@@ -17,8 +17,8 @@ from jarvis.modules.agenda.module import events_between, holidays_between
 from jarvis.modules.agenda.repository import AgendaRepository
 from jarvis.modules.dayplan.exams import STUDY, Work, exams_until, subject_words
 from jarvis.modules.dayplan.module import free_time
-from jarvis.modules.routine.models import Mode
-from jarvis.modules.routine.plan import Planner
+from jarvis.modules.routine.models import Mode, Unit
+from jarvis.modules.routine.plan import KEPT, Planner, monday_of
 from jarvis.modules.routine.repository import RoutineRepository
 from jarvis.modules.tasks.models import TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
@@ -31,6 +31,7 @@ _TRIP_WORDS = ("viagem", "voo")
 STUDY_AHEAD = timedelta(days=10)
 STUDY_LENGTH = 50
 GIFT = timedelta(days=3)
+SESSION, GET_READY = 60, 30
 WORK_END, REST_START = 18 * 60, 9 * 60  # em minutos: nos dias úteis, só depois do expediente
 
 
@@ -42,7 +43,7 @@ class Offer:
     accept: str
     commands: list[Command] = field(default_factory=list[Command])
     undo: list[Command] = field(default_factory=list[Command])
-    undo_created: bool = False  # desfazer apaga as tarefas que os comandos criaram
+    undo_created: bool = False  # desfazer apaga o que os comandos criaram
     link: str | None = None  # em vez de fazer algo, abre a tela certa
     again: int = 1  # aberta a tela e não resolvido, em quantos dias volta
     renews: int | None = None  # aceita, em quantos dias a mesma situação pode voltar
@@ -155,9 +156,7 @@ def study_before(ctx: Context) -> Iterator[Offer]:
         free: list[tuple[date, int]] = []
         for i in range(1, (exam - ctx.today).days):
             day = ctx.today + timedelta(days=i)
-            rest = day.weekday() > 4 or holiday(day)
-            start = free_time(ctx, day, REST_START if rest else WORK_END, STUDY_LENGTH)
-            if start is not None:
+            if (start := _free(ctx, day, STUDY_LENGTH)) is not None:
                 free.append((day, start))
         if not free:
             continue
@@ -184,6 +183,84 @@ def study_before(ctx: Context) -> Iterator[Offer]:
             ],
             undo_created=True,
         )
+
+
+def week_fit(ctx: Context) -> Iterator[Offer]:
+    """Hábitos de algumas vezes por semana que ainda não têm dia: achar um lugar para cada um."""
+    repo = RoutineRepository(ctx.db)
+    monday = monday_of(ctx.today)
+    days = [ctx.today + timedelta(days=i) for i in range(7 - ctx.today.weekday())]
+    planner = Planner(repo, monday, days[-1])
+    events = events_between(ctx, days[0], days[-1])
+    taken: set[date] = set()  # um por dia: dois no mesmo dia seriam empurrar
+    found: list[tuple[str, int, list[tuple[date, int]]]] = []
+    habits = [h for h in planner.habits.values() if h.weekly_target and h.unit is not Unit.pages]
+    for habit in sorted(habits, key=lambda h: -(h.weekly_target or 0)):
+        week = [monday + timedelta(days=i) for i in range(7)]
+        done = {d for d in week if d <= ctx.today and planner.level(d, habit.id) in KEPT}
+        marked = {e.date for e in events if plain(habit.name) in plain(e.title)}
+        asked = {
+            d: next((i for i in planner.mode_on(d)[0].items if i.habit_id == habit.id), None)
+            for d in days
+        }
+        marked |= {d for d, item in asked.items() if item and item.start_time}
+        missing = (habit.weekly_target or 0) - len(done | marked)
+        free: list[tuple[date, int]] = []
+        for day, item in asked.items():
+            if item is None or day in done | marked | taken:
+                continue
+            length = (item.target if habit.unit is Unit.minutes else None) or SESSION
+            if (at := _free(ctx, day, length)) is not None:
+                free.append((day, at))
+        if missing > 0 and free:
+            chosen = _spread(free, missing)
+            taken |= {day for day, _ in chosen}
+            minutes = asked[chosen[0][0]]
+            length = minutes.target if minutes and habit.unit is Unit.minutes else None
+            found.append((habit.name, length or SESSION, chosen))
+    if not found:
+        return
+    lines = [f"{n}: {'; '.join(f'{_when(d)}, às {_clock(a)}' for d, a in c)}." for n, _, c in found]
+    yield Offer(
+        key="week",
+        title="Ainda dá para encaixar nesta semana",
+        detail=f"{' '.join(lines)} Marcar na agenda?",
+        accept="Marcar",
+        commands=[
+            Command(
+                module="agenda",
+                action="criar",
+                args={
+                    "title": name,
+                    "date": day.isoformat(),
+                    "start_time": _clock(at),
+                    "end_time": _clock(at + length),
+                },
+            )
+            for name, length, chosen in found
+            for day, at in chosen
+        ],
+        undo_created=True,
+        renews=1,  # marcada, some sozinha; na semana que vem, de novo
+    )
+
+
+def _free(ctx: Context, day: date, length: int) -> int | None:
+    """A primeira hora livre: nos dias úteis, depois do expediente; hoje, daqui a pouco."""
+    start = REST_START if day.weekday() > 4 or holiday(day) else WORK_END
+    if day == ctx.today:
+        now = ctx.local_now
+        start = max(start, now.hour * 60 + now.minute + GET_READY)
+    return free_time(ctx, day, start, length)
+
+
+def _spread[T](options: list[T], count: int) -> list[T]:
+    """`count` itens, o mais longe possível um do outro."""
+    if count >= len(options):
+        return options
+    if count == 1:
+        return [options[len(options) // 2]]
+    return [options[round(i * (len(options) - 1) / (count - 1))] for i in range(count)]
 
 
 def gift_before(ctx: Context) -> Iterator[Offer]:
@@ -266,6 +343,7 @@ def quiet_calendar(ctx: Context) -> Iterator[Offer]:
 SOURCES: list[Source] = [
     nothing_on_holiday,
     study_before,
+    week_fit,
     gift_before,
     holiday_mode,
     mode_from_agenda,

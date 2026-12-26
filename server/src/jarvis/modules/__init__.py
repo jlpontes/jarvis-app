@@ -57,6 +57,6 @@ def build_registry(
     registry.add(SuggestionsModule(registry.dispatch, [entrance.offers]))
     registry.add(SetupModule(registry.dispatch))
     mac = MacModule(mac_bin, notifier_app)
-    registry.add(NoticesModule(mac.notify, [focus.notices]))
+    registry.add(NoticesModule(mac.notify, [focus.notices, routine.notices]))
     registry.add(mac)
     return registry
