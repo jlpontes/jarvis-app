@@ -16,6 +16,7 @@ const pages = {
   InvestmentsPage: () => import('@/features/investments/InvestmentsPage').then((m) => m.InvestmentsPage),
   AgendaPage: () => import('@/features/agenda/AgendaPage').then((m) => m.AgendaPage),
   LearningPage: () => import('@/features/learning/LearningPage').then((m) => m.LearningPage),
+  MemoryPage: () => import('@/features/memory/MemoryPage').then((m) => m.MemoryPage),
   ReviewPage: () => import('@/features/review/ReviewPage').then((m) => m.ReviewPage),
   RoutinePage: () => import('@/features/routine/RoutinePage').then((m) => m.RoutinePage),
   RoutineSettingsPage: () => import('@/features/routine/RoutineSettingsPage').then((m) => m.RoutineSettingsPage),
@@ -30,6 +31,7 @@ const CardsPage = load(pages.CardsPage)
 const InvestmentsPage = load(pages.InvestmentsPage)
 const AgendaPage = load(pages.AgendaPage)
 const LearningPage = load(pages.LearningPage)
+const MemoryPage = load(pages.MemoryPage)
 const ReviewPage = load(pages.ReviewPage)
 const RoutinePage = load(pages.RoutinePage)
 const RoutineSettingsPage = load(pages.RoutineSettingsPage)
@@ -79,6 +81,7 @@ export default function App() {
               <Route path="/treino" element={<TrainingPage />} />
               <Route path="/agenda" element={<AgendaPage />} />
               <Route path="/aprendizado" element={<LearningPage />} />
+              <Route path="/memoria" element={<MemoryPage />} />
               <Route path="/comecar" element={<SetupPage />} />
               <Route path="/tarefas" element={<TasksPage />} />
               <Route path="/financas" element={<FinancePage />} />

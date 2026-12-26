@@ -48,7 +48,7 @@ export function EventList({ events, holidays = [], today, onOpen }: Props) {
 }
 
 function Row({ event }: { event: AgendaEvent }) {
-  const details = [event.skipped && 'neste dia não tem', event.missed && 'faltou', event.place, event.weekly && 'toda semana', event.source].filter(Boolean)
+  const details = [event.skipped && 'neste dia não tem', event.missed && 'faltou', event.place, event.weekly && 'toda semana', event.yearly && 'todo ano', event.source].filter(Boolean)
   return (
     <span className="flex min-h-14 items-center gap-4 px-4 py-2.5">
       <span className="w-24 shrink-0 text-sm text-muted-foreground tabular-nums">{eventHours(event)}</span>

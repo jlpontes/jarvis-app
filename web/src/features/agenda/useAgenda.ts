@@ -8,7 +8,7 @@ const agendaKey = ['agenda'] as const
 export function useAgenda(start: string, days: number) {
   return useQuery({
     queryKey: [...agendaKey, start, days],
-    queryFn: async () => (await call('/api/agenda/ver', { start, days })).data,
+    queryFn: async () => (await call('/api/agenda/ver', { start, days, text: '' })).data,
   })
 }
 

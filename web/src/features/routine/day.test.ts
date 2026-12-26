@@ -79,6 +79,7 @@ const event = (over: Partial<AgendaEvent>): AgendaEvent => ({
   end_time: '22:00',
   place: null,
   weekly: true,
+  yearly: false,
   until: null,
   source: null,
   skipped: false,

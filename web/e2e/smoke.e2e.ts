@@ -373,7 +373,7 @@ test('agenda: marca, repete, edita e aparece em Hoje', async ({ page }) => {
   await page.getByLabel('Começa').fill('19:00')
   await page.getByLabel('Termina').fill('22:00')
   await page.getByLabel('Lugar (opcional)').fill('Sala 3')
-  await page.getByLabel('Repete toda semana').click()
+  await page.getByLabel('Repete').selectOption({ label: 'Toda semana' })
   await page.getByRole('button', { name: 'Salvar' }).click()
   const event = page.getByRole('button', { name: /Aula de cálculo/ })
   await expect(event).toContainText('19:00–22:00')
@@ -717,4 +717,43 @@ test('primeiros passos: cadastra uma aula e pula o que não usa', async ({ page 
     await statement.getByRole('button', { name: 'Não uso, pular' }).click()
     await expect(page.getByRole('button', { name: /^Fatura do cartão\s*· pulado/ })).toBeVisible()
   }
+})
+
+test('memória: guarda, corrige, acha pelo ⌘K e esquece', async ({ page }) => {
+  await login(page)
+  await open(page, 'Rotina')
+  await page.getByRole('link', { name: /^Memória/ }).click()
+  await page.getByLabel('Lembrar que').fill('A vaga de teste é a 37')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByLabel('Lembrar que')).toHaveValue('')
+  await page.getByRole('button', { name: 'A vaga de teste é a 37' }).click()
+  await page.getByLabel('O que lembrar').fill('A vaga de teste é a 38')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('list', { name: 'Memória' })).toContainText('é a 38')
+
+  // Uma senha não entra, e o que foi digitado continua lá.
+  await page.getByLabel('Lembrar que').fill('A senha do banco é 1234')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByText(/gerenciador de senhas/)).toBeVisible()
+  await expect(page.getByLabel('Lembrar que')).toHaveValue('A senha do banco é 1234')
+
+  await open(page, 'Tarefas')
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('combobox', { name: 'Procurar ou pedir' }).fill('vaga de teste')
+  await page.getByRole('option', { name: /Memória/ }).click()
+  await page.getByRole('list', { name: 'Memória' }).getByRole('button').click()
+  await page.getByRole('button', { name: 'Esquecer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Esquecer' }).click()
+  await expect(page.getByRole('list', { name: 'Memória' })).toBeHidden()
+})
+
+test('aniversário: volta todo ano na agenda', async ({ page }) => {
+  await login(page)
+  await page.goto('/agenda?novo=1')
+  await page.getByLabel('O quê').fill('Aniversário de teste')
+  await page.getByLabel('Repete').selectOption({ label: 'Todo ano, como um aniversário' })
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('button', { name: /Aniversário de teste/ })).toContainText('todo ano')
+  const next = await page.request.post('/api/agenda/ver', { data: { start: saoPauloDate(-360), days: 10 } })
+  expect((await next.json()).data.events.map((e: { title: string }) => e.title)).toContain('Aniversário de teste')
 })

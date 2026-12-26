@@ -343,7 +343,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mostra os compromissos da agenda a partir de um dia */
+        /** Mostra os compromissos da agenda a partir de um dia. Com text, acha QUANDO algo é, em qualquer data: “quando é o aniversário da Ana?”, “que dia é a prova?” */
         post: operations["agenda_ver"];
         delete?: never;
         options?: never;
@@ -360,7 +360,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Marca um compromisso na agenda: consulta, aula, reunião, encontro, viagem */
+        /** Marca um compromisso na agenda: consulta, aula, reunião, encontro, viagem. Aniversário vai com yearly=true */
         post: operations["agenda_criar"];
         delete?: never;
         options?: never;
@@ -1099,6 +1099,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/memoria/guardar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guarda um FATO sobre a pessoa ou a vida dela, para sempre: “a minha vaga é a 37”, “meu tênis é 42”, “prefiro estudar de manhã”. Não é tarefa nem lembrete com dia */
+        post: operations["memoria_guardar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memoria/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Procura no que a pessoa pediu para lembrar */
+        post: operations["memoria_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memoria/editar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corrige algo guardado na memória */
+        post: operations["memoria_editar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/memoria/esquecer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga algo guardado na memória */
+        post: operations["memoria_esquecer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rotina/dia": {
         parameters: {
             query?: never;
@@ -1584,7 +1652,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Procura em tarefas, agenda, finanças, aprendizado e diário */
+        /** Procura em tarefas, agenda, finanças, memória, aprendizado e diário */
         post: operations["busca_tudo"];
         delete?: never;
         options?: never;
@@ -2395,6 +2463,12 @@ export interface components {
              * @default false
              */
             weekly: boolean;
+            /**
+             * Todo ano
+             * @description Aniversário, por exemplo
+             * @default false
+             */
+            yearly: boolean;
             /** Repete até */
             until?: string | null;
         };
@@ -2557,34 +2631,6 @@ export interface components {
              */
             forever: boolean;
         };
-        /**
-         * EditArgs
-         * @description Só os campos enviados mudam. Um que se repete muda em todas as semanas.
-         */
-        EditArgs: {
-            /** Id */
-            id: number;
-            /** Compromisso */
-            title?: string | null;
-            /** Dia */
-            date?: string | null;
-            /**
-             * Começa
-             * @description HH:MM
-             */
-            start_time?: string | null;
-            /**
-             * Termina
-             * @description HH:MM
-             */
-            end_time?: string | null;
-            /** Lugar */
-            place?: string | null;
-            /** Toda semana */
-            weekly?: boolean | null;
-            /** Repete até */
-            until?: string | null;
-        };
         /** EditBillArgs */
         EditBillArgs: {
             /** Nome da conta */
@@ -2741,6 +2787,23 @@ export interface components {
              * @default false
              */
             missed: boolean;
+            /**
+             * Yearly
+             * @default false
+             */
+            yearly: boolean;
+        };
+        /** Fact */
+        Fact: {
+            /** Id */
+            id: number;
+            /** Text */
+            text: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
         };
         /** Feed */
         Feed: {
@@ -2904,7 +2967,7 @@ export interface components {
          * HitKind
          * @enum {string}
          */
-        HitKind: "task" | "event" | "money" | "note" | "day" | "week";
+        HitKind: "task" | "event" | "money" | "note" | "fact" | "day" | "week";
         /** Holiday */
         Holiday: {
             /**
@@ -3135,6 +3198,14 @@ export interface components {
          */
         ItemKind: "purchase" | "refund" | "fee" | "loan" | "aside" | "previous" | "payment";
         JsonValue: unknown;
+        /** KeepArgs */
+        KeepArgs: {
+            /**
+             * O quê
+             * @description Uma frase que faça sentido sozinha, ex.: a vaga é a 37
+             */
+            text: string;
+        };
         /** KeyArgs */
         KeyArgs: {
             /** Sugestão */
@@ -3184,6 +3255,15 @@ export interface components {
             bill: string;
             /** Lançamento */
             transaction_id: number;
+        };
+        /** ListArgs */
+        ListArgs: {
+            /**
+             * Procurar
+             * @description Vazio = tudo
+             * @default
+             */
+            text: string;
         };
         /** ListTasksArgs */
         ListTasksArgs: {
@@ -3869,6 +3949,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Event"] | null;
         };
+        /** Response[Fact] */
+        Response_Fact_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Fact"] | null;
+        };
         /** Response[InboxContent] */
         Response_InboxContent_: {
             /**
@@ -4168,6 +4259,18 @@ export interface components {
             message: string;
             /** Data */
             data?: components["schemas"]["Bill"][] | null;
+        };
+        /** Response[list[Fact]] */
+        Response_list_Fact__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Fact"][] | null;
         };
         /** Response[list[Hit]] */
         Response_list_Hit__: {
@@ -4809,6 +4912,12 @@ export interface components {
              * @default 7
              */
             days: number;
+            /**
+             * Procurar
+             * @description Um nome, para achar o dia dele em qualquer data
+             * @default
+             */
+            text: string;
         };
         /** Volume */
         Volume: {
@@ -4883,6 +4992,36 @@ export interface components {
          */
         Where: "all" | "weekdays" | "weekend";
         _Clock: string | null;
+        /**
+         * EditArgs
+         * @description Só os campos enviados mudam. Um que se repete muda em todas as semanas.
+         */
+        jarvis__modules__agenda__models__EditArgs: {
+            /** Id */
+            id: number;
+            /** Compromisso */
+            title?: string | null;
+            /** Dia */
+            date?: string | null;
+            /**
+             * Começa
+             * @description HH:MM
+             */
+            start_time?: string | null;
+            /**
+             * Termina
+             * @description HH:MM
+             */
+            end_time?: string | null;
+            /** Lugar */
+            place?: string | null;
+            /** Toda semana */
+            weekly?: boolean | null;
+            /** Todo ano */
+            yearly?: boolean | null;
+            /** Repete até */
+            until?: string | null;
+        };
         /** WriteArgs */
         jarvis__modules__learning__models__WriteArgs: {
             /**
@@ -4901,6 +5040,16 @@ export interface components {
              * @default []
              */
             tags: string[];
+        };
+        /** EditArgs */
+        jarvis__modules__memory__models__EditArgs: {
+            /** Id */
+            id: number;
+            /**
+             * O quê
+             * @description Uma frase que faça sentido sozinha, ex.: a vaga é a 37
+             */
+            text: string;
         };
         /** WriteArgs */
         jarvis__modules__review__models__WriteArgs: {
@@ -5790,7 +5939,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EditArgs"];
+                "application/json": components["schemas"]["jarvis__modules__agenda__models__EditArgs"];
             };
         };
         responses: {
@@ -7565,6 +7714,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Note_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    memoria_guardar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Fact_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    memoria_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Fact__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    memoria_editar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__modules__memory__models__EditArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Fact_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    memoria_esquecer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Fact_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
