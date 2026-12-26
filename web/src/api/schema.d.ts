@@ -711,6 +711,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planejamento/mudar_conta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muda o valor ou o dia de uma conta ou receita FIXA: “o Spotify subiu pra 23,90”, “agora ganho 6500” */
+        post: operations["planejamento_mudar_conta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/planejamento/encerrar_conta": {
         parameters: {
             query?: never;
@@ -1079,6 +1096,23 @@ export interface paths {
         put?: never;
         /** Define o aporte de todo mês, da pessoa e da empresa. Vale de amanhã em diante */
         post: operations["investimentos_aporte_automatico"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/aporte_mensal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Define quanto entra TODO mês num investimento, da pessoa e da empresa: “ponho 300 por mês na previdência e a empresa mais 300, dia 5” */
+        post: operations["investimentos_aporte_mensal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2702,6 +2736,21 @@ export interface components {
             /** CDI por ano */
             rate: number | string;
         };
+        /**
+         * ChangeBillArgs
+         * @description Só os campos enviados mudam.
+         */
+        ChangeBillArgs: {
+            /**
+             * Conta
+             * @description Nome ou número
+             */
+            bill: string;
+            /** Valor novo */
+            amount?: (number | string) | null;
+            /** Dia novo */
+            day?: number | null;
+        };
         /** CheckinArgs */
         CheckinArgs: {
             /**
@@ -3960,6 +4009,27 @@ export interface components {
             month: string;
             /** Total Cents */
             total_cents: number;
+        };
+        /** MonthlyArgs */
+        MonthlyArgs: {
+            /**
+             * Investimento
+             * @description Nome ou número
+             */
+            investment: string;
+            /**
+             * Meu aporte por mês
+             * @description Em reais
+             */
+            own: number | string;
+            /**
+             * Aporte da empresa por mês
+             * @description Em reais
+             * @default 0
+             */
+            company: number | string;
+            /** Dia do mês */
+            day: number;
         };
         /** Move */
         Move: {
@@ -7507,6 +7577,48 @@ export interface operations {
             };
         };
     };
+    planejamento_mudar_conta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeBillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     planejamento_encerrar_conta: {
         parameters: {
             query?: never;
@@ -8399,6 +8511,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InvestmentPlanArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_aporte_mensal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonthlyArgs"];
             };
         };
         responses: {
