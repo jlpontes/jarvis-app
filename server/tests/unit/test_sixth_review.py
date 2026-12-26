@@ -117,6 +117,8 @@ def test_what_is_not_clear_becomes_a_card() -> None:
         (["não vou mais no compromisso de amanhã"], False),
         (["cancela o que eu tenho amanhã"], False),
         (["o que eu tenho amanhã"], True),
+        (["cancela", "o que eu tenho amanhã?"], False),
+        (["cancela o jantar", "o que eu tenho amanhã?"], True),
         (["já almocei", "cancela o compromisso de amanhã"], True),
     ],
 )

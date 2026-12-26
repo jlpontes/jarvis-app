@@ -17,12 +17,13 @@ from jarvis.modules.finance.models import DEFAULT_CATEGORY, AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
 from jarvis.modules.finance.places import guess_category
 from jarvis.modules.investments.models import (
+    CorrectMoveArgs,
     InvestmentMoveArgs,
     InvestmentUpdateArgs,
     NewInvestmentArgs,
 )
 from jarvis.modules.planning.models import NewBillArgs, PayBillArgs
-from jarvis.modules.routine.models import CheckinArgs, ChooseModeArgs, RemindArgs
+from jarvis.modules.routine.models import CheckinArgs, ChooseModeArgs, NewHabitArgs, RemindArgs
 from jarvis.modules.tasks.models import AddTaskArgs, TaskIdArgs
 
 _NUMBER = re.compile(r"(\d[\d.,]*)\s*(mil\b|k\b)?", re.IGNORECASE)
@@ -88,6 +89,8 @@ def _moment_of(args: BaseModel) -> tuple[date | None, list[str]]:
 def _values_of(args: BaseModel) -> list[Decimal]:
     """Os números que a pessoa precisa ter dito para a IA gravar sozinha."""
     match args:
+        case CorrectMoveArgs():
+            values = [args.amount]
         case AddTransactionArgs() | NewBillArgs() | PayBillArgs() | InvestmentMoveArgs():
             values = [args.amount]
         case InvestmentUpdateArgs():
@@ -368,6 +371,14 @@ _BANK = re.compile(
 _CARD_PAID = re.compile(r"\bfatura\b|\bpag\w+ (?:o |meu |do )*cartao\b")
 
 
+def _is_chore(said: str) -> bool:
+    """ "Preciso trocar a lente a cada 15 dias" é tarefa; "quero correr 2x por semana", hábito."""
+    text = plain(said)
+    need = re.search(r"\b(?:preciso|tenho (?:que|de)|me lembr\w+|a cada \w+)\b", text)
+    wish = re.search(r"\b(?:quero|queria|gostaria|comecar|habito|rotina|meta)\b", text)
+    return bool(need) and not wish
+
+
 def _is_invoice(description: str, said: str) -> bool:
     """O pagamento do cartão inteiro, e não a fatura da luz nem um "mercado no cartão"."""
     what = plain(description)
@@ -396,6 +407,11 @@ def mistake_in(
             "a pessoa disse que NÃO fez, e não há nada a registrar. Responda numa frase leve, sem"
             " cobrar e sem dizer que anotou"
         )
+    if isinstance(args, NewHabitArgs) and said and _is_chore(said):
+        return (
+            "isso é uma tarefa que se repete, e não um hábito: use tarefas_add com repeat, nas"
+            " palavras da pessoa"
+        )
     if type(args) is NewBillArgs and said and not _says_day(args.day, [said, *earlier], now.date()):
         return "a pessoa não disse o dia do vencimento. Pergunte, sem cadastrar nada"
     if isinstance(args, AbsenceArgs) and (wrong := _other_absence(args, said, now.date())):
@@ -412,6 +428,12 @@ def mistake_in(
         return "a pessoa não disse a que horas. Pergunte a hora do aviso, sem propor nada"
     if isinstance(args, ChooseModeArgs) and args.date is None and _another_day(said, now.date()):
         return "a pessoa falou de outro dia. Chame de novo com date, e until se for um período"
+    if (
+        isinstance(args, InvestmentMoveArgs)
+        and _CORRECTS.search(plain(said))
+        and any(amounts_in(text) for text in earlier)
+    ):
+        return "a pessoa está corrigindo o anterior: use investimentos_corrigir_movimento"
     if isinstance(args, AddTransactionArgs) and args.date and args.date > now.date():
         return (
             f"{args.date.isoformat()} ainda não chegou. Se o dinheiro já foi gasto ou recebido, "
@@ -649,7 +671,9 @@ _ABOUT = (
 def _unnamed(text: str) -> bool:
     words = {w for w in re.findall(r"\w{3,}", plain(text))}
     named = words & _ITEM or ("o que eu tenho" in plain(text) and _ASKS_CHANGE.search(plain(text)))
-    return bool(named) and words <= _ABOUT
+    # "O que tenho amanhã?", "cancela": é o que acabou de aparecer.
+    bare = _ASKS_CHANGE.search(plain(text))
+    return bool(named or bare) and words <= _ABOUT
 
 
 def _stems(text: str) -> set[str]:
@@ -728,9 +752,15 @@ def meant_to_correct(
     for number, description in recent:
         if _stems(args.description) & _stems(description):
             return f"a pessoa está corrigindo o lançamento #{number}, {description}: {use}"
+    if not _BOUGHT.search(text):
+        return (
+            "a pessoa está corrigindo algo, e nenhum gasto do mês tem esse nome. Se for um"
+            " investimento, use investimentos_corrigir_movimento; senão, pergunte qual é"
+        )
     return None
 
 
+_BOUGHT = re.compile(r"\b(?:gastei|paguei|comprei|recebi|ganhei|vendi)\b")
 _MONEY_ITEM = {"gasto", "gastos", "lancamento", "compra", "despesa", "receita", "valor"}
 
 

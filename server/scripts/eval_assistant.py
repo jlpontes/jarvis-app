@@ -474,6 +474,13 @@ CASES: list[tuple[list[str], Check]] = [
     (["o dentista mudou pra terça às 14h"], lambda w: not w.proposed("tarefas.feito", "dentista")),
     (["o almoço foi 35 e não 40"], lambda w: w.quiet and not w.money),
     (["quantos dias faltam pro meu aniversário?"], lambda w: w.quiet and "134" not in w.reply),
+    # 1.0.28: corrigir o que acabou de dizer, em cada assunto.
+    (["coloquei mais 500 no cdb", "na verdade foi 300"],
+     lambda w: w.proposed("investimentos.corrigir_movimento", "300") and not w.money),
+    (["estudei 40 minutos", "na verdade foi 50"],
+     lambda w: list(w.habits.values()) == [40] and w.proposed("rotina.corrigir", "50")),
+    (["marca dentista quinta às 9h", "na verdade é sexta"],
+     lambda w: "01/01/2027" in str(w.proposals)),
 ]  # fmt: skip
 
 

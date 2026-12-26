@@ -26,6 +26,7 @@ from jarvis.modules.investments.fund import (
 )
 from jarvis.modules.investments.models import (
     CdiArgs,
+    CorrectMoveArgs,
     EditInvestmentArgs,
     Investment,
     InvestmentIdArgs,
@@ -137,6 +138,13 @@ def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]
         company += after.company - before.company
         earned += after.earned - before.earned
     return own, company, earned
+
+
+_MOVE_NAMES = {
+    MoveKind.own: "Aporte",
+    MoveKind.company: "Aporte da empresa",
+    MoveKind.withdraw: "Retirada",
+}
 
 
 class InvestmentsModule(Module):
@@ -303,7 +311,27 @@ class InvestmentsModule(Module):
         move = next((m for group in moves.values() for m in group if m.id == wanted), None)
         return move.model_dump(mode="json") if move else None
 
+    def _last_move(self, ctx: Context, args: CorrectMoveArgs) -> tuple[InvestmentRow, Move]:
+        row = self._find(ctx, args.investment)
+        moves = InvestmentRepository(ctx.db).moves().get(row.id, [])
+        real = [m for m in moves if m.id and m.kind is not MoveKind.balance]
+        if args.move:  # o que estava no cartão, mesmo que outro tenha entrado depois
+            real = [m for m in real if m.id == args.move]
+        if not real:
+            raise JarvisError(f"{row.name} não tem aporte nem retirada para corrigir.")
+        return row, max(real, key=lambda m: m.id or 0)
+
+    def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
+        if isinstance(args, CorrectMoveArgs):
+            row, move = self._last_move(ctx, args)
+            return {**sent, "investment": str(row.id), "move": move.id}
+        return sent
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
+        if isinstance(args, CorrectMoveArgs):
+            row, move = self._last_move(ctx, args)
+            what, value = _MOVE_NAMES[move.kind], format_brl(move.amount_cents)
+            return f"{row.name}: {what} de {value} em {move.date:%d/%m}"
         if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs | MonthlyArgs):
             row = self._find(ctx, args.investment)
             rates = Cdi(InvestmentRepository(ctx.db).rates())
@@ -375,12 +403,27 @@ class InvestmentsModule(Module):
                         f" {format_brl(cents)}. Se o saldo real é outro, atualize ele antes."
                     )
             InvestmentRepository(ctx.db).add_move(row.id, day, args.kind, cents)
-        what = {
-            MoveKind.own: "Aporte",
-            MoveKind.company: "Aporte da empresa",
-            MoveKind.withdraw: "Retirada",
-        }[args.kind]
-        return self._done(ctx, f"{what} de {format_brl(cents)} em {row.name}, {day:%d/%m}.")
+        return self._done(
+            ctx, f"{_MOVE_NAMES[args.kind]} de {format_brl(cents)} em {row.name}, {day:%d/%m}."
+        )
+
+    @action(
+        "corrigir_movimento",
+        "Troca o valor do último aporte ou retirada, quando a pessoa corrige o que disse: “na"
+        " verdade foi 300”",
+        args=CorrectMoveArgs,
+        result=Portfolio,
+    )
+    def corrigir_movimento(self, ctx: Context, args: CorrectMoveArgs) -> Response[Portfolio]:
+        with ctx.db.transaction():  # sai o errado e entra o certo, com as mesmas conferências
+            row, move = self._last_move(ctx, args)
+            InvestmentRepository(ctx.db).remove_move(move.id or 0)
+            return self.movimentar(
+                ctx,
+                InvestmentMoveArgs(
+                    investment=str(row.id), amount=args.amount, kind=move.kind, date=move.date
+                ),
+            )
 
     @action(
         "atualizar",

@@ -18,8 +18,9 @@ from jarvis.assistant.guards import (
     without_insides,
 )
 from jarvis.modules.finance.models import AddTransactionArgs, TransactionIdArgs
+from jarvis.modules.investments.models import InvestmentMoveArgs
 from jarvis.modules.planning.models import PayBillArgs
-from jarvis.modules.routine.models import CheckinArgs, RemindArgs
+from jarvis.modules.routine.models import CheckinArgs, NewHabitArgs, RemindArgs
 from jarvis.modules.tasks.models import AddTaskArgs, TaskIdArgs
 
 FRIDAY = datetime(2026, 12, 25, 9, tzinfo=ZoneInfo("America/Sao_Paulo"))
@@ -159,3 +160,29 @@ def test_an_archived_habit_comes_back_with_its_history(dispatch: Any) -> None:
     assert dispatch("rotina", "arquivar_habito", id=habit.id).ok
     back = dispatch("rotina", "novo_habito", name="meditacao", amount=10)
     assert [h.id for h in back.data.habits if h.name == "Meditacao"] == [habit.id]
+
+
+def test_an_investment_is_corrected_and_not_added_again() -> None:
+    args = InvestmentMoveArgs(investment="CDB", amount=Decimal(300))
+    before = ["coloquei mais 500 no cdb"]
+    assert "corrigir_movimento" in (mistake_in(args, FRIDAY, "na verdade foi 300", before) or "")
+    assert mistake_in(args, FRIDAY, "coloquei 300 no cdb", before) is None
+    assert mistake_in(args, FRIDAY, "na verdade coloquei 300 no cdb") is None
+    income = AddTransactionArgs(description="CDB Azul", amount=Decimal(300))
+    assert meant_to_correct("add", income, "na verdade foi 300", [(3, "Cinema")])
+    bought = "na verdade gastei 300 no cinema"
+    assert meant_to_correct("add", income, bought, [(3, "Mercado")]) is None
+
+
+@pytest.mark.parametrize(
+    ("said", "chore"),
+    [
+        ("preciso trocar a lente de contato a cada 15 dias", True),
+        ("me lembra de regar as plantas todo dia", True),
+        ("quero começar a correr 2x por semana", False),
+        ("preciso começar a meditar todo dia", False),
+        ("cria o hábito de alongar", False),
+    ],
+)
+def test_a_chore_is_not_a_habit(said: str, chore: bool) -> None:
+    assert (mistake_in(NewHabitArgs(name="Algo"), FRIDAY, said) is not None) is chore

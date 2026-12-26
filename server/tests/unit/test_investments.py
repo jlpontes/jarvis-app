@@ -2,14 +2,17 @@
 
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
 
 from jarvis.assistant.guards import doubt_about
+from jarvis.core.config import Settings
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
+from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.investments.cdi import is_business_day, parse
 from jarvis.modules.investments.fund import (
     Cdi,
@@ -20,6 +23,7 @@ from jarvis.modules.investments.fund import (
     simulate,
 )
 from jarvis.modules.investments.models import (
+    CorrectMoveArgs,
     InvestmentKind,
     InvestmentMoveArgs,
     InvestmentUpdateArgs,
@@ -337,3 +341,35 @@ def test_the_ai_only_writes_numbers_the_person_said() -> None:
     new = NewInvestmentArgs.model_validate({"name": "CDB", "rate": 110, "balance": 500})
     assert doubt(new, "abri um cdb com 500 a 110% do cdi") is None
     assert doubt(new, "abri um cdb com 500")  # a taxa foi inventada
+
+
+def test_correcting_the_last_move(dispatch: Dispatch) -> None:
+    ok(dispatch, "novo", name="CDB Azul", rate=100, balance=1000)
+    ok(dispatch, "movimentar", investment="azul", amount=500, now=later(1))
+    fixed = ok(dispatch, "corrigir_movimento", investment="azul", amount=300, now=later(2))
+    assert fixed.message == "Aporte de R$ 300,00 em CDB Azul, 18/11."
+    moves = [m.amount_cents for m in fixed.data.investments[0].moves if m.kind is MoveKind.own]
+    assert 300_00 in moves and 500_00 not in moves
+    ok(dispatch, "movimentar", investment="azul", amount=100, kind="withdraw", now=later(3))
+    much = dispatch(
+        "investimentos", "corrigir_movimento", investment="azul", amount=9000, now=later(3)
+    )
+    assert not much.ok and "menos que" in much.message
+    assert dispatch("investimentos", "remover_movimento", id=99).ok is False
+
+
+def test_the_card_keeps_the_move_it_showed(
+    dispatch: Dispatch, db: Database, settings: Settings, registry: ModuleRegistry
+) -> None:
+    ok(dispatch, "novo", name="CDB Azul", rate=100, balance=1000)
+    ok(dispatch, "movimentar", investment="azul", amount=500)
+    ctx = Context.create(db, settings.zone, FIXED_NOW)
+    module = registry.get("investimentos")
+    assert module
+    args = CorrectMoveArgs(investment="azul", amount=Decimal(300))
+    assert module.describe_target(ctx, args) == "CDB Azul: Aporte de R$ 500,00 em 17/11"
+    sent = module.pin(ctx, args, {"investment": "azul", "amount": "300"})
+    ok(dispatch, "movimentar", investment="azul", amount=50)
+    moves = ok(dispatch, "corrigir_movimento", **sent).data.investments[0].moves
+    own = sorted(m.amount_cents for m in moves if m.kind is MoveKind.own)
+    assert {50_00, 300_00} <= set(own) and 500_00 not in own

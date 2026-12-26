@@ -117,6 +117,7 @@ CARD_TITLES = {
     "avisos.configurar": "Muda os avisos do dia",
     "financas.add": "Registra um lançamento",
     "investimentos.atualizar": "Atualiza o saldo de um investimento",
+    "investimentos.corrigir_movimento": "Corrige um aporte ou uma retirada",
     "investimentos.movimentar": "Registra um aporte ou uma retirada",
     "investimentos.novo": "Cadastra um investimento",
     "mac.volume": "Muda o volume do Mac",
