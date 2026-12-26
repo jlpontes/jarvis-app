@@ -2,20 +2,23 @@
 
 import math
 from calendar import monthrange
+from collections.abc import Mapping
 from datetime import date, timedelta
 
 from jarvis.core.module import Context
 from jarvis.core.text import plain
 from jarvis.modules.finance.models import Kind
+from jarvis.modules.finance.places import is_installment, place_key, resembles
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.planning.models import Bill, Budget, Freedom, MonthFlow, Overview
-from jarvis.modules.planning.repository import PlanningRepository
+from jarvis.modules.planning.repository import BillRow, PlanningRepository
 
 AVERAGE_OF = 3  # meses completos na média do custo de vida
 SHOWN_MONTHS = 6
 # Uma conta aparece em Hoje um pouco antes de vencer e não some logo depois.
 SOON = timedelta(days=3)
 LATE = timedelta(days=15)
+NEAR = 0.1  # uma conta varia pouco de um mês para o outro
 
 
 def month_of(day: date) -> str:
@@ -33,20 +36,40 @@ def day_in(month: str, day: int) -> date:
     return date(year, number, min(day, monthrange(year, number)[1]))
 
 
+def pays(row: BillRow, name: str, cents: int, aliases: Mapping[str, int]) -> bool:
+    """Este lançamento paga esta conta? Nome igual; ou confirmado antes, sem mudar demais de
+    valor ("Pix" serve para muita coisa); ou parecido, com valor perto do esperado."""
+    if plain(name) == plain(row.name):
+        return True
+    if aliases.get(place_key(name)) == row.id:
+        return row.amount_cents <= cents * 2 and cents <= row.amount_cents * 2
+    near = abs(cents - row.amount_cents) <= row.amount_cents * NEAR
+    return near and not is_installment(name) and resembles(row.name, name)
+
+
 def bills_in(ctx: Context, month: str) -> list[Bill]:
-    """As contas do mês. Um lançamento solto com o mesmo nome também conta como pagamento."""
+    """As contas do mês. Um lançamento solto que é claramente dela também conta como pagamento."""
     repo = PlanningRepository(ctx.db)
     paid, linked = repo.paid(month), repo.linked()
-    loose = {
-        (plain(t.description), t.kind): t.amount_cents
-        for t in TransactionRepository(ctx.db).list_month(month)
-        if t.id not in linked
-    }
+    aliases, refusals = repo.aliases(), repo.refusals()
+    loose = [t for t in TransactionRepository(ctx.db).list_month(month) if t.id not in linked]
     result: list[Bill] = []
     for row in repo.bills():
         if month < row.first_month and row.id not in paid:
             continue
-        linked_cents = paid[row.id][1] if row.id in paid else None
+        found = paid.get(row.id)
+        if found is None:
+            mine = [
+                t
+                for t in loose
+                if t.kind is row.kind
+                and (row.id, t.id) not in refusals
+                and pays(row, t.description, t.amount_cents, aliases)
+            ]
+            if mine:
+                best = min(mine, key=lambda t: abs(t.amount_cents - row.amount_cents))
+                loose.remove(best)  # um lançamento paga uma conta só
+                found = best.id, best.amount_cents
         result.append(
             Bill(
                 id=row.id,
@@ -57,7 +80,9 @@ def bills_in(ctx: Context, month: str) -> list[Bill]:
                 day=row.day,
                 month=month,
                 due_date=day_in(month, row.day),
-                paid_cents=linked_cents or loose.get((plain(row.name), row.kind)),
+                paid_cents=found[1] if found else None,
+                on_card=row.on_card,
+                transaction_id=found[0] if found else None,
             )
         )
     return sorted(result, key=lambda bill: (bill.due_date, bill.id))
@@ -72,6 +97,7 @@ def open_bills(ctx: Context) -> list[Bill]:
         for bill in bills_in(ctx, month)
         if bill.paid_cents is None
         and bill.kind is Kind.expense
+        and not bill.on_card
         and ctx.today - LATE <= bill.due_date <= ctx.today + SOON
     ]
 

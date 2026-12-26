@@ -31,8 +31,9 @@ class Offer:
     title: str
     detail: str
     accept: str
-    commands: list[Command]
+    commands: list[Command] = field(default_factory=list[Command])
     undo: list[Command] = field(default_factory=list[Command])
+    link: str | None = None  # em vez de fazer algo, abre a tela certa
 
 
 type Source = Callable[[Context], Iterator[Offer]]

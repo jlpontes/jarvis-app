@@ -102,6 +102,23 @@ class TransactionRepository:
         )
         return [CategoryTotal(category=r["category"], total_cents=r["total"]) for r in rows]
 
+    def since(self, day: date) -> list[Transaction]:
+        """Do mais antigo para o mais novo."""
+        rows = self._db.query(
+            f"SELECT {_COLUMNS} FROM transactions WHERE date >= ? ORDER BY date, id",
+            (day.isoformat(),),
+        )
+        return [_from_row(row) for row in rows]
+
+    def last_categories(self, kind: Kind, limit: int = 1000) -> list[tuple[str, str]]:
+        """(descrição, categoria), do lançamento mais novo para o mais antigo."""
+        rows = self._db.query(
+            "SELECT description, category FROM transactions WHERE kind = ?"
+            " ORDER BY id DESC LIMIT ?",
+            (kind, limit),
+        )
+        return [(row["description"], row["category"]) for row in rows]
+
     def categories(self) -> list[str]:
         rows = self._db.query(
             "SELECT category FROM transactions GROUP BY category ORDER BY COUNT(*) DESC, category"

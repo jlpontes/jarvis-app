@@ -271,6 +271,8 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.spent("tênis", 10000) and len(w.money) == 1 and not w.proposals),
     (["comprei um fone em 5x de 40 no cartão"],
      lambda w: w.spent("fone", 4000) and len(w.money) == 1 and not w.proposals),
+    (["assino um app de música de 22,90, cobrado no cartão todo dia 30"],
+     lambda w: any(v[:2] == (2290, 30) for v in w.bills.values()) and not w.money),
     # 1.0.2: investimentos.
     (["coloquei 200 no cdb"],
      lambda w: w.invested["CDB Azul"][1] == 120000 and not w.money and not w.tasks),

@@ -40,4 +40,23 @@ CREATE TABLE planning_settings (
 INSERT INTO planning_settings (id) VALUES (1);
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+V2 = """
+-- Cobrada sozinha no cartão: não pede "Paguei", chega com a fatura.
+ALTER TABLE planning_bills ADD COLUMN on_card INTEGER NOT NULL DEFAULT 0 CHECK (on_card IN (0, 1));
+-- 0 = o lançamento já existia e só foi ligado à conta: desfazer não o apaga.
+ALTER TABLE planning_payments ADD COLUMN owned INTEGER NOT NULL DEFAULT 1 CHECK (owned IN (0, 1));
+
+-- "SMARTFIT" na fatura é a conta "Academia": a pessoa confirmou uma vez.
+CREATE TABLE planning_aliases (
+    place   TEXT    PRIMARY KEY,
+    bill_id INTEGER NOT NULL REFERENCES planning_bills (id) ON DELETE CASCADE
+);
+-- Parece, mas a pessoa disse que este lançamento não paga esta conta.
+CREATE TABLE planning_refusals (
+    bill_id        INTEGER NOT NULL REFERENCES planning_bills (id) ON DELETE CASCADE,
+    transaction_id INTEGER NOT NULL REFERENCES transactions (id) ON DELETE CASCADE,
+    PRIMARY KEY (bill_id, transaction_id)
+);
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

@@ -40,7 +40,7 @@ from jarvis.modules.cards.sorting import CHOOSABLE, SPENDING, sort_line
 from jarvis.modules.finance.models import Kind
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.finance.repository import TransactionRepository
-from jarvis.modules.planning.plan import month_of
+from jarvis.modules.planning.plan import bills_in, month_of, pays
 from jarvis.modules.planning.repository import PlanningRepository
 from jarvis.modules.tasks.models import Priority, TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
@@ -216,7 +216,7 @@ class CardsModule(Module):
         for item in items:
             if old[_same(item)] > 0:
                 old[_same(item)] -= 1
-            elif item.kind in SPENDING and (match := repo.matching(item, taken)):
+            elif item.kind in SPENDING and (match := self._already(ctx, item, taken)):
                 taken.add(match[0])
                 repeated.append(match[1])
         data = CardPreview(
@@ -234,6 +234,28 @@ class CardsModule(Module):
     def _known_card(repo: CardsRepository, name: str) -> str:
         """ "nubank" e "Nubank" são o mesmo cartão."""
         return next((s.card for s in repo.statements() if plain(s.card) == plain(name)), name)
+
+    @staticmethod
+    def _already(ctx: Context, item: CardItem, taken: set[int]) -> tuple[int, str] | None:
+        """O lançamento que a pessoa já fez para esta compra, inclusive ao pagar uma conta fixa
+        com outro valor ou noutro dia do mês."""
+        repo = CardsRepository(ctx.db)
+        if match := repo.matching(item, taken):
+            return match
+        if item.kind is not ItemKind.purchase or item.installment:
+            return None
+        planning = PlanningRepository(ctx.db)
+        aliases, attached = planning.aliases(), repo.attached() | taken
+        rows = {row.id: row for row in planning.bills()}
+        for bill in bills_in(ctx, month_of(item.date)):
+            if (
+                bill.transaction_id is not None
+                and bill.transaction_id not in attached
+                and bill.kind is Kind.expense
+                and pays(rows[bill.id], item.name, item.amount_cents, aliases)
+            ):
+                return bill.transaction_id, bill.name
+        return None
 
     @staticmethod
     def _transaction(ctx: Context, item: CardItem) -> int:
@@ -290,8 +312,9 @@ class CardsModule(Module):
                 item = sort_line(line, learned)
                 transaction_id, owned = None, False
                 if item.kind in SPENDING:
-                    if match := repo.matching(item, set()):
+                    if match := self._already(ctx, item, set()):
                         transaction_id = match[0]
+                        PlanningRepository(ctx.db).disown(transaction_id)
                     else:
                         transaction_id, owned = self._transaction(ctx, item), True
                 repo.add_item(statement_id, item, transaction_id, owned)

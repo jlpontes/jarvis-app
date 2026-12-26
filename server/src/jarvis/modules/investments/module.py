@@ -204,7 +204,7 @@ class InvestmentsModule(Module):
             moves=sorted(moves, key=lambda m: (m.date, m.id or 0), reverse=True)[:SHOWN_MOVES],
         )
 
-    def _portfolio(self, ctx: Context) -> Portfolio:
+    def portfolio(self, ctx: Context) -> Portfolio:
         repo = InvestmentRepository(ctx.db)
         rates = Cdi(repo.rates())
         items = [self._investment(ctx, row, rates) for row in repo.all()]
@@ -235,7 +235,7 @@ class InvestmentsModule(Module):
         )
 
     def _done(self, ctx: Context, message: str) -> Response[Portfolio]:
-        return Response.success(message, self._portfolio(ctx))
+        return Response.success(message, self.portfolio(ctx))
 
     def ai_context(self, ctx: Context) -> str | None:
         # Só os nomes: com os valores aqui, a IA os confundia com o que a pessoa tem guardado.
@@ -258,7 +258,7 @@ class InvestmentsModule(Module):
         reads=True,
     )
     def resumo(self, ctx: Context, args: NoArgs) -> Response[Portfolio]:
-        data = self._portfolio(ctx)
+        data = self.portfolio(ctx)
         return Response.success(portfolio_text(data), data)
 
     # --- Mudanças ---

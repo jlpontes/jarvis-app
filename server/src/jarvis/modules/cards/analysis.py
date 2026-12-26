@@ -23,10 +23,10 @@ from jarvis.modules.cards.sorting import (
     SPENDING,
     is_delivery,
     is_late_fee,
-    is_subscription,
 )
 from jarvis.modules.finance.models import DEFAULT_CATEGORY, CategoryTotal
 from jarvis.modules.finance.money import format_brl
+from jarvis.modules.finance.places import is_subscription
 from jarvis.modules.planning.plan import month_of, shift
 
 SMALL = 30_00  # compra pequena, em média

@@ -12,6 +12,7 @@ class Suggestion(BaseModel):
     title: str
     detail: str
     accept: str  # o texto do botão
+    link: str | None  # a tela que o botão abre
 
 
 class SuggestionResult(BaseModel):

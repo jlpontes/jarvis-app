@@ -14,7 +14,7 @@ from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
-from jarvis.modules.suggestions import migrations
+from jarvis.modules.suggestions import migrations, money, offers
 from jarvis.modules.suggestions.models import (
     DismissArgs,
     KeyArgs,
@@ -22,13 +22,15 @@ from jarvis.modules.suggestions.models import (
     Suggestion,
     SuggestionResult,
 )
-from jarvis.modules.suggestions.offers import SOURCES, Offer
+from jarvis.modules.suggestions.offers import Offer
 from jarvis.modules.suggestions.repository import SuggestionRepository
 
 log = logging.getLogger(__name__)
 
 type Dispatch = Callable[[Command, Context], Response[Any]]
 
+# Na ordem em que aparecem.
+SOURCES = [*offers.SOURCES, *money.SOURCES]
 SHOWN = 3
 LATER = timedelta(days=7)
 _COMMANDS = TypeAdapter(list[Command])
@@ -59,7 +61,7 @@ class SuggestionsModule(Module):
 
     def _shown(self, ctx: Context) -> list[Suggestion]:
         return [
-            Suggestion(key=o.key, title=o.title, detail=o.detail, accept=o.accept)
+            Suggestion(key=o.key, title=o.title, detail=o.detail, accept=o.accept, link=o.link)
             for o in self._offers(ctx)[:SHOWN]
         ]
 
@@ -103,12 +105,17 @@ class SuggestionsModule(Module):
         offer = next((o for o in self._offers(ctx) if o.key == args.key), None)
         if offer is None:
             raise JarvisError("Esta sugestão não vale mais.")
+        repo = SuggestionRepository(ctx.db)
+        if offer.link:
+            # Só abriu a tela. Resolvida lá, a sugestão some sozinha; senão, volta amanhã.
+            repo.answer(offer.key, "later", ctx.now, until=ctx.today + timedelta(days=1))
+            return self._result(ctx, "Aberto.")
         with ctx.db.transaction():
             message = self._run(ctx, offer.commands)
             if len(offer.commands) > 1:
                 message = "Feito."
             undo = _COMMANDS.dump_json(offer.undo).decode() if offer.undo else None
-            SuggestionRepository(ctx.db).answer(offer.key, "accepted", ctx.now, undo=undo)
+            repo.answer(offer.key, "accepted", ctx.now, undo=undo)
         return self._result(ctx, message, bool(offer.undo))
 
     @action(

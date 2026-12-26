@@ -381,3 +381,45 @@ def test_what_the_ai_receives(dispatch: Dispatch, registry: Any, db: Any, settin
     assert module.ai_context(ctx) is None
     bring(dispatch)
     assert "01/2027 R$ 1.170,00, 02/2027 R$ 150,00" in module.ai_context(ctx)
+
+
+# --- Contas fixas e a fatura ---
+
+CARD = """date,title,amount
+2026-11-14,NETFLIX.COM,"44,90"
+2026-11-12,Enel Distribuicao,"97,00"
+2026-11-10,Padaria Sol,"12,50"
+"""
+
+
+def test_bill_paid_by_hand_is_not_charged_twice(dispatch: Dispatch) -> None:
+    ok(dispatch, "planejamento", "nova_conta", name="Enel", amount=90, day=20)
+    ok(dispatch, "planejamento", "pagar_conta", bill="enel")
+    args = {"name": "a.csv", "content": b64(CARD), "due_date": "2026-12-06"}
+    assert ok(dispatch, "faturas", "ler", **args).data.repeated == ["Enel"]
+    bring(dispatch, CARD)
+    assert sorted(m[1] for m in money(dispatch)) == ["Enel", "NETFLIX.COM", "Padaria Sol"]
+    # A fatura também conta com esse lançamento: reabrir a conta não o apaga.
+    ok(dispatch, "planejamento", "desfazer_pagamento", bill="enel")
+    assert len(money(dispatch)) == 3
+
+
+def test_statement_pays_a_bill_with_a_similar_name(dispatch: Dispatch) -> None:
+    ok(dispatch, "planejamento", "nova_conta", name="Netflix", amount=44, day=20, on_card=True)
+    assert ok(dispatch, "planejamento", "em_aberto").data == []  # não pede "Paguei"
+    bring(dispatch, CARD)
+    paid = ok(dispatch, "planejamento", "panorama").data.bills[0]
+    assert (paid.paid_cents, paid.on_card) == (4490, True)
+    assert not dispatch("planejamento", "pagar_conta", bill="netflix").ok
+
+
+def test_offers_the_subscription_and_the_next_statement(dispatch: Dispatch) -> None:
+    bring(dispatch, CARD)
+    offers = ok(dispatch, "sugestoes", "listar").data
+    assert len(offers) == 1 and "parece uma assinatura" in offers[0].title
+    ok(dispatch, "sugestoes", "aceitar", key=offers[0].key)
+    december = ok(dispatch, "planejamento", "panorama", month="2026-12").data.bills[0]
+    assert december.on_card and december.day == 14
+    later = datetime(2026, 12, 30, 15, tzinfo=FIXED_NOW.tzinfo)
+    links = [s.link for s in ok(dispatch, "sugestoes", "listar", now=later).data]
+    assert links == ["/faturas"]

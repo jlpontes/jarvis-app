@@ -147,6 +147,98 @@ def test_one_broken_rule_does_not_hide_the_others(
     assert len(titles(dispatch)) == 1
 
 
+# --- Dinheiro ---
+
+
+def spend(dispatch: Dispatch, text: str, amount: str, day: str, **more: Any) -> int:
+    args = {"description": text, "amount": amount, "date": day, **more}
+    return ok(dispatch, "financas", "add", **args).data.id
+
+
+def bill(dispatch: Dispatch, index: int = 0, month: str = "2026-11") -> Any:
+    return ok(dispatch, "planejamento", "panorama", month=month).data.bills[index]
+
+
+def test_same_amount_under_another_name(dispatch: Dispatch) -> None:
+    ok(dispatch, "planejamento", "nova_conta", name="Academia", amount=110, day=20)
+    spend(dispatch, "Smartfit Paulista", "110", "2026-11-16")
+    assert titles(dispatch) == ["“Smartfit Paulista”, R$ 110,00, é Academia?"]
+    ok(dispatch, "sugestoes", "aceitar", key="pay:1:1")
+    assert bill(dispatch).paid_cents == 11000
+    # Confirmado uma vez, vale para os próximos meses, mesmo com reajuste.
+    spend(dispatch, "SMARTFIT PAULISTA", "129", "2026-12-16")
+    assert bill(dispatch, month="2026-12").paid_cents == 12900
+    # O mesmo nome com um valor muito diferente é outra coisa.
+    spend(dispatch, "Smartfit Paulista", "900", "2027-01-16")
+    assert bill(dispatch, month="2027-01").paid_cents is None
+
+    ok(dispatch, "sugestoes", "desfazer", key="pay:1:1")
+    assert bill(dispatch).paid_cents is None
+    assert len(ok(dispatch, "financas", "listar", month="2026-11").data) == 1
+
+
+def test_two_candidates_would_be_a_guess(dispatch: Dispatch) -> None:
+    ok(dispatch, "planejamento", "nova_conta", name="Academia", amount=110, day=20)
+    spend(dispatch, "Mercado", "110", "2026-11-15")
+    spend(dispatch, "Loja", "110", "2026-11-16")
+    assert titles(dispatch) == []
+
+
+def test_three_months_in_a_row_look_like_a_bill(dispatch: Dispatch) -> None:
+    spend(dispatch, "Escola de Dança", "150", "2026-09-10")
+    spend(dispatch, "Escola de Dança", "150", "2026-10-11")
+    for day in ("2026-09-05", "2026-10-15", "2026-11-02"):  # dia muda demais
+        spend(dispatch, "Farmácia Vida", "50", day)
+    assert titles(dispatch) == []
+    spend(dispatch, "Escola de Dança", "155", "2026-11-10")
+    assert titles(dispatch) == ["Escola de Dança parece uma conta fixa"]
+    ok(dispatch, "sugestoes", "aceitar", key="bill:escoladedanca")
+    december = bill(dispatch, month="2026-12")
+    assert (december.name, december.amount_cents, december.day) == ("Escola de Dança", 15500, 10)
+    assert titles(dispatch) == []
+    ok(dispatch, "sugestoes", "desfazer", key="bill:escoladedanca")
+    assert ok(dispatch, "planejamento", "panorama", month="2026-12").data.bills == []
+
+
+def test_a_break_in_the_months_is_not_a_bill(dispatch: Dispatch) -> None:
+    for day in ("2026-08-10", "2026-09-10", "2026-11-10"):
+        spend(dispatch, "Escola de Dança", "150", day)
+    assert titles(dispatch) == []
+
+
+def test_income_on_its_day(dispatch: Dispatch) -> None:
+    salary = {"name": "Salário", "amount": 3000, "day": 18, "kind": "income"}
+    ok(dispatch, "planejamento", "nova_conta", **salary)
+    assert titles(dispatch) == []
+    next_day = FIXED_NOW + timedelta(days=2)
+    assert titles(dispatch, next_day) == ["Salário já entrou?"]
+    key = "income:1:2026-11"
+    ok(dispatch, "sugestoes", "aceitar", key=key, now=next_day)
+    entry = ok(dispatch, "financas", "listar", month="2026-11").data[0]
+    assert (entry.kind, entry.date) == ("income", date(2026, 11, 18))
+    ok(dispatch, "sugestoes", "desfazer", key=key, now=next_day)
+    assert ok(dispatch, "financas", "listar", month="2026-11").data == []
+
+
+def test_reserve_and_investments_get_old(dispatch: Dispatch) -> None:
+    ok(dispatch, "planejamento", "atualizar_liberdade", reserve=1000)
+    ok(dispatch, "investimentos", "novo", name="CDB Azul", kind="other", balance=1500)
+    assert titles(dispatch) == []
+    later = FIXED_NOW + timedelta(days=40)
+    shown = ok(dispatch, "sugestoes", "listar", now=later).data
+    assert [s.link for s in shown] == ["/investimentos", None]
+    done = ok(dispatch, "sugestoes", "aceitar", key=shown[0].key, now=later)
+    assert not done.data.can_undo and len(done.data.left) == 1
+    tomorrow = later + timedelta(days=1)
+    assert len(titles(dispatch, tomorrow)) == 2  # abriu e não conferiu: volta
+    ok(dispatch, "sugestoes", "aceitar", key=shown[1].key, now=later)
+    freedom = ok(dispatch, "planejamento", "panorama", now=later).data.freedom
+    assert freedom.reserve_cents == 150000
+    ok(dispatch, "sugestoes", "desfazer", key=shown[1].key, now=later)
+    freedom = ok(dispatch, "planejamento", "panorama", now=later).data.freedom
+    assert freedom.reserve_cents == 100000
+
+
 def test_close_the_day_at_once(dispatch: Dispatch) -> None:
     ok(dispatch, "rotina", "salvar_habito", name="Suplementos")
     ok(dispatch, "rotina", "salvar_habito", name="Leitura", unit="pages")

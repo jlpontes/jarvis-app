@@ -1,0 +1,227 @@
+"""O que o Jarvis percebe no dinheiro. Também sem IA: cada regra cabe numa frase."""
+
+from collections import defaultdict
+from collections.abc import Iterator
+from datetime import timedelta
+from statistics import median
+
+from jarvis.core.command import Command
+from jarvis.core.module import Context
+from jarvis.core.text import WEEKDAYS
+from jarvis.modules.cards.repository import CardsRepository
+from jarvis.modules.finance.models import Kind, Transaction
+from jarvis.modules.finance.money import format_brl
+from jarvis.modules.finance.places import (
+    is_installment,
+    is_subscription,
+    merchant_of,
+    place_key,
+    resembles,
+)
+from jarvis.modules.finance.repository import TransactionRepository
+from jarvis.modules.investments.models import InvestmentKind
+from jarvis.modules.investments.module import InvestmentsModule
+from jarvis.modules.investments.repository import InvestmentRepository
+from jarvis.modules.planning.module import INSTALLMENT
+from jarvis.modules.planning.plan import LATE, bills_in, day_in, month_of, shift
+from jarvis.modules.planning.repository import PlanningRepository
+from jarvis.modules.suggestions.offers import Offer
+
+NEAR_DUE = timedelta(days=10)
+IN_A_ROW = 3  # meses seguidos até parecer conta fixa
+VARIES = 0.15
+SPREAD = 7  # dias entre o mais cedo e o mais tarde do mês
+OLD = timedelta(days=30)
+# O arquivo da próxima fatura costuma sair uns 23 dias depois do último vencimento.
+NEXT_FILE = timedelta(days=23)
+GAVE_UP = timedelta(days=75)
+
+
+def _planning(action: str, **args: str | int | bool) -> Command:
+    return Command(module="planejamento", action=action, args=dict(args))
+
+
+def known_payment(ctx: Context) -> Iterator[Offer]:
+    """Um lançamento com o valor exato de uma conta aberta, mas com outro nome."""
+    planning = PlanningRepository(ctx.db)
+    month = month_of(ctx.today)
+    bills = bills_in(ctx, month)
+    used = planning.linked() | {b.transaction_id for b in bills if b.transaction_id}
+    refusals = planning.refusals()
+    items = TransactionRepository(ctx.db).list_month(month)
+    for bill in bills:
+        if bill.paid_cents is not None:
+            continue
+        same = [
+            t
+            for t in items
+            if t.id not in used
+            and t.kind is bill.kind
+            and t.amount_cents == bill.amount_cents
+            and abs(t.date - bill.due_date) <= NEAR_DUE
+            and not is_installment(t.description)
+            and (bill.id, t.id) not in refusals
+        ]
+        if len(same) == 1:  # com dois candidatos seria chute
+            found = same[0]
+            yield Offer(
+                key=f"pay:{bill.id}:{found.id}",
+                title=f"“{found.description}”, {format_brl(found.amount_cents)}, é {bill.name}?",
+                detail="O valor é o mesmo. Se for, a conta fica paga e eu reconheço nos próximos"
+                " meses.",
+                accept="É essa",
+                commands=[_planning("ligar_pagamento", bill=str(bill.id), transaction_id=found.id)],
+                undo=[_planning("desfazer_pagamento", bill=str(bill.id), month=month)],
+            )
+
+
+def _in_a_row(items: list[Transaction]) -> bool:
+    """Uma vez por mês, quase o mesmo valor e quase no mesmo dia."""
+    last = items[-IN_A_ROW:]
+    months = [month_of(t.date) for t in items]
+    if len(last) < IN_A_ROW or len(set(months)) < len(months):
+        return False
+    if months[-IN_A_ROW:] != [shift(months[-1], i) for i in range(1 - IN_A_ROW, 1)]:
+        return False
+    usual = median(t.amount_cents for t in last)
+    days = [t.date.day for t in last]
+    return (
+        all(abs(t.amount_cents - usual) <= usual * VARIES for t in last)
+        and max(days) - min(days) <= SPREAD
+    )
+
+
+def monthly(ctx: Context) -> Iterator[Offer]:
+    """Um gasto que se repete todo mês, ou uma assinatura no cartão, sem conta fixa."""
+    planning = PlanningRepository(ctx.db)
+    bills = planning.bills()
+    known = planning.linked()
+    aliases = planning.aliases()
+    on_card = CardsRepository(ctx.db).attached()
+    now = month_of(ctx.today)
+    groups: dict[str, list[Transaction]] = defaultdict(list)
+    for item in TransactionRepository(ctx.db).since(day_in(shift(now, -IN_A_ROW), 1)):
+        if item.kind is Kind.expense and not is_installment(item.description):
+            groups[place_key(item.description)].append(item)
+    for key, items in groups.items():
+        last = items[-1]
+        subscription = last.id in on_card and is_subscription(last.description)
+        if month_of(last.date) < shift(now, -1) or not (subscription or _in_a_row(items)):
+            continue
+        if key in aliases or any(t.id in known for t in items):
+            continue
+        name = merchant_of(last.description)[1][:80].strip()
+        if not name or INSTALLMENT.search(name) or any(resembles(b.name, name) for b in bills):
+            continue
+        amount = format_brl(last.amount_cents)
+        args: dict[str, str | int | bool] = {
+            "name": name,
+            "amount": f"{last.amount_cents / 100:.2f}",
+            "day": last.date.day,
+            "category": last.category,
+            "on_card": last.id in on_card,
+        }
+        where = " no cartão" if last.id in on_card else ""
+        yield Offer(
+            key=f"bill:{key}",
+            title=f"{name} parece {'uma assinatura' if subscription else 'uma conta fixa'}",
+            detail=f"{amount}{where}, perto do dia {last.date.day}. Contar com isso todo mês?",
+            accept="Contar",
+            commands=[_planning("nova_conta", **args)],
+            undo=[_planning("encerrar_conta", bill=name)],
+        )
+
+
+def income_due(ctx: Context) -> Iterator[Offer]:
+    """O dia de uma receita fixa chegou e ela ainda não foi registrada."""
+    now = month_of(ctx.today)
+    for bill in [*bills_in(ctx, shift(now, -1)), *bills_in(ctx, now)]:
+        if bill.kind is not Kind.income or bill.paid_cents is not None:
+            continue
+        if ctx.today - LATE <= bill.due_date <= ctx.today:
+            day = f"{WEEKDAYS[bill.due_date.weekday()]}, {bill.due_date:%d/%m}"
+            yield Offer(
+                key=f"income:{bill.id}:{bill.month}",
+                title=f"{bill.name} já entrou?",
+                detail=f"{format_brl(bill.amount_cents)}, previsto para {day}. Registro nesse dia.",
+                accept="Recebi",
+                commands=[
+                    _planning(
+                        "pagar_conta",
+                        bill=str(bill.id),
+                        month=bill.month,
+                        date=bill.due_date.isoformat(),
+                    )
+                ],
+                undo=[_planning("desfazer_pagamento", bill=str(bill.id), month=bill.month)],
+            )
+
+
+def new_statement(ctx: Context) -> Iterator[Offer]:
+    """A próxima fatura de um cartão conhecido provavelmente já fechou."""
+    seen: set[str] = set()
+    for last in CardsRepository(ctx.db).statements():
+        if last.card in seen:
+            continue
+        seen.add(last.card)
+        if NEXT_FILE <= ctx.today - last.due_date <= GAVE_UP:
+            yield Offer(
+                key=f"statement:{last.card}:{last.due_date}",
+                title=f"A nova fatura {last.card} já deve ter saído",
+                detail=f"A última que você trouxe venceu em {last.due_date:%d/%m}.",
+                accept="Trazer",
+                link="/faturas",
+            )
+
+
+def check_investments(ctx: Context) -> Iterator[Offer]:
+    """O saldo estimado se afasta do real: uma vez por mês vale conferir."""
+    repo = InvestmentRepository(ctx.db)
+    moves = repo.moves()
+    old = [
+        row.name
+        for row in repo.all()
+        if moves.get(row.id) and ctx.today - max(m.date for m in moves[row.id]) > OLD
+    ]
+    if old:
+        yield Offer(
+            key=f"check:{month_of(ctx.today)}",
+            title="Vale conferir seus investimentos",
+            detail=f"Sem novidade há mais de um mês: {', '.join(old)}.",
+            accept="Conferir",
+            link="/investimentos",
+        )
+
+
+def reserve_from_investments(ctx: Context) -> Iterator[Offer]:
+    """A reserva da Liberdade ficou velha e os investimentos sabem o valor de hoje."""
+    reserve = PlanningRepository(ctx.db).reserve()
+    if reserve is None or ctx.today - reserve[0] <= OLD:
+        return
+    items = InvestmentsModule().portfolio(ctx).investments
+    total = sum(i.value_cents for i in items if i.kind is not InvestmentKind.pension)
+    if total <= 0 or total == reserve[1]:
+        return
+
+    def put(cents: int) -> Command:
+        return _planning("atualizar_liberdade", reserve=f"{cents / 100:.2f}")
+
+    yield Offer(
+        key=f"reserve:{month_of(ctx.today)}",
+        title=f"Sua reserva está com o valor de {reserve[0]:%d/%m}",
+        detail=f"Era {format_brl(reserve[1])}. Seus investimentos, sem a previdência, somam hoje"
+        f" {format_brl(total)}. Usar esse valor?",
+        accept="Usar",
+        commands=[put(total)],
+        undo=[put(reserve[1])],
+    )
+
+
+SOURCES = [
+    income_due,
+    known_payment,
+    new_statement,
+    monthly,
+    check_investments,
+    reserve_from_investments,
+]

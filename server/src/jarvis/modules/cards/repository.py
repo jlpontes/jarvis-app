@@ -116,6 +116,13 @@ class CardsRepository:
     def remove_item(self, item_id: int) -> None:
         self._db.execute("DELETE FROM card_items WHERE id = ?", (item_id,))
 
+    def attached(self) -> set[int]:
+        """Lançamentos que vieram de alguma fatura, ou que ela reconheceu."""
+        rows = self._db.query(
+            "SELECT transaction_id FROM card_items WHERE transaction_id IS NOT NULL"
+        )
+        return {row["transaction_id"] for row in rows}
+
     def matching(self, item: CardItem, taken: set[int]) -> tuple[int, str] | None:
         """Um lançamento que a pessoa já tinha feito: mesmo valor, até 2 dias de distância."""
         kind = Kind.expense if item.amount_cents > 0 else Kind.income
