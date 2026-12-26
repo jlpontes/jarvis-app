@@ -135,10 +135,12 @@ export function FinancePage() {
               </div>
             </>
           )}
-          <div>
-            <h2 className={cn(HEADING, 'mb-2')}>Seis meses</h2>
-            <MonthsChart months={overview.data.months} />
-          </div>
+          {overview.data.months.some((m) => m.income_cents + m.expense_cents > 0) && (
+            <div>
+              <h2 className={cn(HEADING, 'mb-2')}>Seis meses</h2>
+              <MonthsChart months={overview.data.months} />
+            </div>
+          )}
           <FreedomCard freedom={overview.data.freedom} />
         </>
       )}
