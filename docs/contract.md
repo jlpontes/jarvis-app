@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** 0.5.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.6.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -127,7 +127,7 @@ O servidor confere os avisos a cada 20 s (só em produção, ou com `JARVIS_NOTI
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `resumo` | `{}` | `{date, overdue: Task[], today: Task[], mode, habits: string[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
+| `resumo` | `{}` | `{date, overdue: Task[], today: Task[], mode, habits: string[], bills: Bill[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
 | `configuracao` | `{}` | `{summary_time, evening_time, review_time}`: `HH:MM`, ou `null` se desligado. Só o resumo nasce ligado (`08:00`) |
 | `configurar` | `{summary_time?, evening_time?, review_time?}` (só os enviados mudam; `null` desliga) | a configuração nova |
 | `desligar` | `{}` | desliga só o resumo do dia; devolve a configuração |
@@ -216,3 +216,22 @@ Só leitura do backup JSON do GymApp (formatos 1 a 3). O id do treino é o de l�
 | `resumo` | `{}` | `{habit_id, imported_at, exported_at, total, recent, weeks, weight_g, weight_date, weight_change_g}` |
 | `importar` | `{backup}` (o arquivo inteiro) | como `resumo`; importar de novo não duplica |
 | `ligar_habito` | `{habit_id}` (`null` desliga) | como `resumo`; vale também para os treinos já importados |
+
+## Módulo `planejamento`
+
+`Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents}`; `paid_cents`
+`null` = em aberto. Um lançamento do mês com o mesmo nome da conta também conta como pagamento.
+Valores entram em reais e saem em centavos, como em `financas`.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `panorama` | `{month?}` | `{month, expense_cents, before_cents, open_expense_cents, open_income_cents, budgets, bills, months, freedom}` |
+| `em_aberto` | `{}` | `Bill[]`: gastos que vencem em até 3 dias ou venceram há até 15 |
+| `nova_conta` | `{name, amount, day, kind? = "expense", category? = "outros"}` | como `panorama`; se o dia já passou, vale a partir do mês seguinte |
+| `editar_conta` | `{id, name, amount, day, kind?, category?}` | como `panorama` |
+| `encerrar_conta` | `{bill}` (nome ou número) | como `panorama` |
+| `pagar_conta` | `{bill, amount?, date? = hoje, month?}` | como `panorama`; cria o lançamento |
+| `definir_orcamento` | `{category, limit}` (`null` tira) | como `panorama` |
+| `atualizar_liberdade` | `{reserve?, goal_months?, monthly_cost?}` (só os enviados mudam) | como `panorama` |
+
+`open_*` são previsões e `freedom.months_to_goal` é uma projeção. Nunca entram nos totais.
