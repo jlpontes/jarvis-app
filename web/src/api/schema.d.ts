@@ -1524,6 +1524,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/previsao/sobra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** PREVÊ quanto vai sobrar no mês e se uma compra que a pessoa AINDA NÃO FEZ cabe, à vista ou parcelada. Para “posso comprar um celular de 2 mil em 10x?”, “dá pra gastar 300 hoje?” e “quanto posso gastar até o fim do mês?”. Não registra nada. Quanto resta numa CATEGORIA, como mercado, está em planejamento_panorama */
+        post: operations["previsao_sobra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/busca/tudo": {
         parameters: {
             query?: never;
@@ -3086,6 +3103,30 @@ export interface components {
             /** Saved Percent */
             saved_percent: number | null;
         };
+        /**
+         * MonthLeft
+         * @description Um mês previsto: o que entra, o que sai e o que sobra.
+         */
+        MonthLeft: {
+            /** Month */
+            month: string;
+            /** Income Cents */
+            income_cents: number;
+            /** Bills Cents */
+            bills_cents: number;
+            /** Spent Cents */
+            spent_cents: number;
+            /** Usual Cents */
+            usual_cents: number;
+            /** Installments Cents */
+            installments_cents: number;
+            /** Left Cents */
+            left_cents: number;
+            /** Purchase Cents */
+            purchase_cents: number;
+            /** After Cents */
+            after_cents: number;
+        };
         /** MonthSummary */
         MonthSummary: {
             /** Month */
@@ -3259,6 +3300,44 @@ export interface components {
         OpenedApp: {
             /** App */
             app: string;
+        };
+        /** Outlook */
+        Outlook: {
+            /** Months */
+            months: components["schemas"]["MonthLeft"][];
+            /** Income Known */
+            income_known: boolean;
+            /** Income Guessed */
+            income_guessed: boolean;
+            /** Usual Months */
+            usual_months: number;
+            /** Daily Cents */
+            daily_cents: number | null;
+            /** Price Cents */
+            price_cents: number | null;
+            /** Installments */
+            installments: number;
+            verdict: components["schemas"]["Verdict"] | null;
+            /** Saved By */
+            saved_by: string | null;
+            /** Split In */
+            split_in: number | null;
+            /** Reserve Percent */
+            reserve_percent: number | null;
+        };
+        /** OutlookArgs */
+        OutlookArgs: {
+            /**
+             * Preço
+             * @description Preço TOTAL da compra; vazio = só ver quanto sobra
+             */
+            price?: (number | string) | null;
+            /**
+             * Parcelas
+             * @description 1 = à vista
+             * @default 1
+             */
+            installments: number;
         };
         /** Overview */
         Overview: {
@@ -3662,6 +3741,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["OpenedApp"] | null;
+        };
+        /** Response[Outlook] */
+        Response_Outlook_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Outlook"] | null;
         };
         /** Response[Overview] */
         Response_Overview_: {
@@ -4426,6 +4516,11 @@ export interface components {
             /** Count */
             count: number;
         };
+        /**
+         * Verdict
+         * @enum {string}
+         */
+        Verdict: "fits" | "tight" | "short" | "unknown";
         /** ViewArgs */
         ViewArgs: {
             /**
@@ -8239,6 +8334,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_DayProposal_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previsao_sobra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutlookArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Outlook_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

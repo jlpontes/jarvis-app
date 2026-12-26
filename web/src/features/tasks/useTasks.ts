@@ -87,7 +87,11 @@ export function useCompleteTask() {
 export function useReopenTask() {
   return useOptimisticTaskMutation(
     (task: Task) => call('/api/tarefas/reabrir', { id: task.id }),
-    (tasks, task) => tasks.map((t) => (t.id === task.id ? { ...t, done: false, done_at: null } : t)),
+    (tasks, task) =>
+      tasks
+        // A próxima, que nasceu ao concluir, sai: o servidor faz o mesmo.
+        .filter((t) => t.id === task.id || t.done || !task.repeat || t.title !== task.title || t.repeat !== task.repeat)
+        .map((t) => (t.id === task.id ? { ...t, done: false, done_at: null } : t)),
   )
 }
 
