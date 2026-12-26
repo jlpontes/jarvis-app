@@ -163,6 +163,7 @@ período, o modo padrão.
 | `modo_feriado` | `{mode_id}` (`null` desliga) | `RoutineConfig` |
 | `norte` | `{text}` | `RoutineConfig` |
 | `salvar_habito`, `salvar_modo`, `salvar_regra` | sem `id` cria; com `id` troca tudo | `RoutineConfig` |
+| `lembrar` | `{habit, time?}` (vazio = parar) | `RoutineConfig`; avisa a essa hora, até 2 h depois, se o dia pede o hábito e ele não foi feito |
 | `arquivar_habito`, `remover_modo`, `remover_regra` | `{id}` | `RoutineConfig` |
 
 - `habit` e `mode` aceitam o nome (sem ligar para acento) ou o id em texto (`"3"`, `"#3"`).
@@ -291,7 +292,8 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 Uma prova ou entrega nos próximos 10 dias, na agenda ou nas tarefas, vira a oferta de até três blocos de 50
 minutos em dias espaçados, nas horas livres (nos dias úteis, depois das 18h). O título decide: "prova", "TCC" e
 "entregar trabalho" bastam; "entrega", "avaliação", "exame" e "projeto" só valem com uma matéria da agenda ou uma
-palavra de faculdade junto. `desfazer` não apaga um bloco já feito nem
+palavra de faculdade junto. Um hábito de algumas vezes por semana, sem hora na rotina nem na agenda, vira a oferta `week`: os dias que
+faltam, um por dia, como compromissos. `desfazer` não apaga um bloco já feito nem
 mexe no prazo que a pessoa mudou depois de aceitar.
 
 ## Módulo `plano`
