@@ -15,6 +15,7 @@ export type NoteKind = Schemas['NoteKind']
 export type Overview = Schemas['Overview']
 export type Budget = Schemas['Budget']
 export type Bill = Schemas['Bill']
+export type Receipt = Schemas['Receipt']
 export type Freedom = Schemas['Freedom']
 export type NoticeSettings = Schemas['NoticeSettings']
 export type Notice = Schemas['Notice']
@@ -171,6 +172,12 @@ export async function prepareVoice(fetchImpl: Fetch = fetch): Promise<void> {
 export async function transcribe(audio: Blob, fetchImpl: Fetch = fetch): Promise<string> {
   const { body } = await request('/api/voice/transcribe', { method: 'POST', body: audio }, fetchImpl)
   return (body as { data: Schemas['Transcript'] }).data.text
+}
+
+/** Um comprovante em foto → rascunho de lançamento. Nada é gravado. */
+export async function readReceipt(image: Blob, fetchImpl: Fetch = fetch): Promise<Receipt> {
+  const { body } = await request('/api/assistant/receipt', { method: 'POST', body: image }, fetchImpl)
+  return (body as { data: Receipt }).data
 }
 
 // --- Sessão ---

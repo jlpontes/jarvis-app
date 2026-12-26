@@ -12,6 +12,15 @@ from typing import Any
 
 def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
     last = messages[-1]
+    if last.get("images"):
+        read = {
+            "comprovante": True,
+            "valor": "47,80",
+            "data": "",
+            "lugar": "PADARIA DO SOL LTDA",
+            "entrou": "",
+        }
+        return {"content": json.dumps(read)}
     if last["role"] == "tool":
         waiting = "esperando o ok" in last["content"]
         return {"content": "É só aprovar no cartão." if waiting else "Feito."}

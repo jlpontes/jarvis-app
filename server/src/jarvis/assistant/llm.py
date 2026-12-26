@@ -35,6 +35,10 @@ class ChatModel(Protocol):
 
     def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply: ...
 
+    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+        """Lê uma imagem (base64) e responde no formato pedido."""
+        ...
+
 
 def _parse_calls(raw: object) -> list[ToolCall]:
     calls: list[ToolCall] = []
@@ -57,6 +61,9 @@ def _parse_calls(raw: object) -> list[ToolCall]:
 
 
 _FORMAT_NUDGE = "[Sistema: chame a ferramenta no formato certo.]"
+
+# Sem isto, 6 de 8 leituras de imagem terminaram em espaços sem fim, até o limite (medido).
+_ONE_LINE = "Responda só com o JSON, em uma única linha, sem espaços extras."
 
 
 class _BadOutput(Exception):
@@ -139,3 +146,25 @@ class OllamaModel:
             text=str(message.get("content") or "").strip(),
             tool_calls=_parse_calls(message.get("tool_calls")),
         )
+
+    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+        content = f"{prompt}\n{_ONE_LINE}"
+        body: dict[str, Any] = {
+            "model": self._model,
+            "messages": [{"role": "user", "content": content, "images": [image]}],
+            "format": schema,
+            "stream": False,
+            "think": False,
+            "keep_alive": KEEP_ALIVE,
+        }
+        for temperature in (0, 0.4):
+            # O mesmo num_ctx da conversa: outro valor faria o Ollama carregar o modelo de novo.
+            options = {"num_ctx": 16384, "num_predict": 400, "temperature": temperature}
+            try:
+                message: dict[str, Any] = self._post({**body, "options": options})["message"]
+                answer = json.loads(message["content"])
+            except _BadOutput, KeyError, TypeError, ValueError:
+                continue
+            if isinstance(answer, dict):
+                return cast(dict[str, Any], answer)
+        raise JarvisError("A IA local não conseguiu ler esta imagem.")

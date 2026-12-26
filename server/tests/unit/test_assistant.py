@@ -46,6 +46,9 @@ class FakeModel:
             raise reply
         return reply
 
+    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+        raise NotImplementedError
+
 
 def say(text: str) -> ModelReply:
     return ModelReply(text)

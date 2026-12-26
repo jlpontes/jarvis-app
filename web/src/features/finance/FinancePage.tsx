@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import type { Bill, MonthSummary, Overview, Transaction } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
+import { clearWaiting, waitingFile } from '@/features/cards/incoming'
 import { useCards } from '@/features/cards/useCards'
 import { useInvestments } from '@/features/investments/useInvestments'
 import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
@@ -25,7 +26,9 @@ const HEADING = 'text-xs font-semibold tracking-wider text-muted-foreground uppe
 export function FinancePage() {
   const today = todayISO()
   const [month, setMonth] = useState(today.slice(0, 7))
-  const [target, setTarget] = useState<SheetTarget>(null)
+  const [photo, setPhoto] = useState(waitingFile) // um comprovante enviado pela Conversa
+  const [target, setTarget] = useState<SheetTarget>(photo && 'new')
+  useEffect(clearWaiting, [])
   const summary = useMonthSummary(month)
   const items = useTransactions(month)
   const overview = useOverview(month)
@@ -131,10 +134,12 @@ export function FinancePage() {
         onClose={() => setCategory(null)}
       />
       <TransactionSheet
+        photo={photo}
         target={target ?? items.data?.find((item) => item.id === asked) ?? null}
         onClose={() => {
           setTarget(null)
           setAsked(null)
+          setPhoto(null)
         }}
       />
     </section>

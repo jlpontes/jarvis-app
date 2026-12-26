@@ -2,7 +2,7 @@
 
 import inspect
 import logging
-from collections.abc import AsyncGenerator, Callable, Generator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
@@ -20,6 +20,7 @@ from jarvis.api.headers import SecurityHeaders
 from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn
+from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.core.command import Command, ErrorResponse, Response
@@ -310,16 +311,43 @@ def create_app(
             model.prepare()
         return Response.success("Ouvindo.", None)
 
-    async def read_audio(
-        request: Request, _: Annotated[AuthMethod, Depends(authenticate)]
-    ) -> bytes:
+    def body_up_to(limit: int, too_big: str) -> Callable[..., Awaitable[bytes]]:
         """O corpo da requisição, sem nunca guardar mais que o limite na memória."""
-        body = bytearray()
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > MAX_BYTES:
-                raise ApiError(400, "Áudio longo demais: fale por até um minuto.")
-        return bytes(body)
+
+        async def read(request: Request, _: Annotated[AuthMethod, Depends(authenticate)]) -> bytes:
+            body = bytearray()
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > limit:
+                    raise ApiError(400, too_big)
+            return bytes(body)
+
+        return read
+
+    read_audio = body_up_to(MAX_BYTES, "Áudio longo demais: fale por até um minuto.")
+    read_image = body_up_to(MAX_IMAGE, "Imagem grande demais: o limite é 8 MB.")
+
+    @app.post(
+        "/api/assistant/receipt",
+        operation_id="assistant_receipt",
+        tags=["assistente"],
+        responses=_ERRORS,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}},
+            }
+        },
+    )
+    async def assistant_receipt(
+        image: Annotated[bytes, Depends(read_image)],
+        ctx: Annotated[Context, Depends(get_context)],
+    ) -> Response[Receipt]:
+        """Só lê e sugere: quem grava é a pessoa, com o Salvar do formulário."""
+        if model is None:
+            raise ApiError(400, "A IA local está desligada.")
+        receipt = await run_in_threadpool(read_receipt, ctx, model, image)
+        return Response.success("Confira antes de salvar.", receipt)
 
     @app.post(
         "/api/voice/transcribe",
