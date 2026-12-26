@@ -22,6 +22,7 @@ import { ModeChips } from '@/features/routine/ModeChips'
 import { NorthCard } from '@/features/routine/NorthCard'
 import { NowCard } from '@/features/routine/NowCard'
 import { useDay, useWeek } from '@/features/routine/useRoutine'
+import { SetupCard } from '@/features/setup/SetupCard'
 import { Suggestions } from '@/features/suggestions/Suggestions'
 import { QuickAdd } from '@/features/tasks/QuickAdd'
 import { TaskEditor } from '@/features/tasks/TaskEditor'
@@ -55,6 +56,7 @@ export function TodayPage() {
       {/* Tela larga: o dia à esquerda, o que vem e o resto à direita. */}
       <div className="grid gap-8 xl:grid-cols-2 xl:gap-10">
         <div className="flex min-w-0 flex-col gap-8">
+          <SetupCard />
           <Suggestions />
           <RitualCards hour={now.getHours()} />
           <Routine />

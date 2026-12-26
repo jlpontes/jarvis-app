@@ -43,6 +43,7 @@ export const PAGES: Command[] = [
   { label: 'Aprendizado', to: '/aprendizado', icon: BookOpen, words: 'diario notas estudo passo' },
   { label: 'Revisão da semana', to: '/revisao', icon: ListChecks, words: 'domingo tema' },
   { label: 'Treino', to: '/treino', icon: Dumbbell, words: 'academia gymapp ficha' },
+  { label: 'Primeiros passos', to: '/comecar', icon: ListChecks, words: 'comecar configurar cadastrar salario contas aulas' },
   { label: 'Ajustes da rotina', to: '/rotina/ajustes', icon: SlidersHorizontal, words: 'configurar modos habitos semestre norte' },
 ]
 

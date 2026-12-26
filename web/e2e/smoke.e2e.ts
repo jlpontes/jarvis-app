@@ -664,3 +664,33 @@ test('faculdade: conta a falta e separa o estudo antes da prova', async ({ page 
   await expect(page.getByText('Estudar: Prova de teste')).toHaveCount(3)
   await post('sugestoes/desfazer', { key: offer.key })
 })
+
+test('primeiros passos: cadastra uma aula e pula o que não usa', async ({ page }) => {
+  await login(page)
+  await page.request.post('/api/inicio/esconder', { data: { hide: false } })
+  await page.reload()
+  await page.getByRole('region', { name: 'Primeiros passos' }).getByRole('link').click()
+  await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 1 })).toBeVisible()
+  const step = (name: RegExp) => page.getByRole('listitem').filter({ has: page.getByRole('button', { name }) })
+
+  // Outro teste do mesmo banco pode já ter feito um passo: abre o que ainda falta.
+  const show = async (name: RegExp) => {
+    const button = page.getByRole('button', { name })
+    if ((await button.getAttribute('aria-expanded')) === 'false') await button.click()
+  }
+  await show(/^Aulas do semestre/)
+  await page.getByLabel('Matéria').fill('Química de teste')
+  await page.getByLabel('Dia', { exact: true }).selectOption({ label: 'Quarta' })
+  await page.getByLabel('Começa').fill('06:10')
+  await page.getByLabel('Até', { exact: true }).fill(saoPauloDate(-90))
+  await page.getByRole('button', { name: 'Salvar aula' }).click()
+  await expect(page.getByRole('list', { name: 'Aulas cadastradas agora' })).toContainText('Química de teste, quarta às 06:10')
+  await expect(page.getByRole('button', { name: /^Aulas do semestre\s*, pronto/ })).toBeVisible()
+
+  await show(/^Fatura do cartão/)
+  const statement = step(/^Fatura do cartão/)
+  if (await statement.getByRole('button', { name: 'Não uso, pular' }).isVisible()) {
+    await statement.getByRole('button', { name: 'Não uso, pular' }).click()
+    await expect(page.getByRole('button', { name: /^Fatura do cartão\s*· pulado/ })).toBeVisible()
+  }
+})
