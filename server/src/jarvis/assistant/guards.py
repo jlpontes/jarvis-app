@@ -19,6 +19,10 @@ from jarvis.modules.tasks.models import AddTaskArgs
 _NUMBER = re.compile(r"(\d[\d.,]*)\s*(mil\b|k\b)?", re.IGNORECASE)
 
 
+# "300 em 3 vezes" também diz 100. Em "5x de 40" o valor da parcela já está dito.
+_TIMES = re.compile(r"\bem (\d{1,2}) ?(?:x|vezes|parcelas)\b(?! de)")
+
+
 def amounts_in(text: str) -> set[Decimal]:
     """Os valores escritos num texto: "gastei 32,50" → {32.50}; "3 mil" → {3000}."""
     found: set[Decimal] = set()
@@ -28,6 +32,8 @@ def amounts_in(text: str) -> set[Decimal]:
         except ValueError:
             continue
         found.add(amount * 1000 if thousand else amount)
+    if (times := _TIMES.search(plain(text))) and (count := int(times[1])) > 1:
+        found |= {(amount / count).quantize(Decimal("0.01")) for amount in found}
     return found
 
 

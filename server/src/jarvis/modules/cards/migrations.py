@@ -1,0 +1,33 @@
+"""Migrations do módulo de faturas. NUNCA editar uma versão publicada: criar a próxima."""
+
+V1 = """
+CREATE TABLE card_statements (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    card        TEXT    NOT NULL CHECK (length(trim(card)) > 0),
+    due_date    TEXT    NOT NULL CHECK (date(due_date) = due_date),
+    imported_at TEXT    NOT NULL,
+    UNIQUE (card, due_date)
+);
+
+-- `amount_cents` tem sinal: positivo é cobrança, negativo é estorno ou pagamento.
+-- `owned` = 1: o lançamento nasceu da fatura e some com ela. 0: a pessoa já tinha lançado.
+CREATE TABLE card_items (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    statement_id   INTEGER NOT NULL REFERENCES card_statements (id) ON DELETE CASCADE,
+    date           TEXT    NOT NULL CHECK (date(date) = date),
+    title          TEXT    NOT NULL,
+    merchant       TEXT    NOT NULL,
+    name           TEXT    NOT NULL,
+    amount_cents   INTEGER NOT NULL CHECK (typeof(amount_cents) = 'integer' AND amount_cents <> 0),
+    kind           TEXT    NOT NULL,
+    category       TEXT    NOT NULL,
+    installment    INTEGER,
+    installments   INTEGER,
+    transaction_id INTEGER UNIQUE REFERENCES transactions (id) ON DELETE SET NULL,
+    owned          INTEGER NOT NULL DEFAULT 0 CHECK (owned IN (0, 1))
+);
+CREATE INDEX card_items_statement ON card_items (statement_id);
+CREATE INDEX card_items_merchant ON card_items (merchant);
+"""
+
+ALL = [V1]  # versão N = ALL[N - 1]

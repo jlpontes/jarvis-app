@@ -178,6 +178,8 @@ def test_risky_actions_need_ok() -> None:
         "planejamento.em_aberto",
         "planejamento.nova_conta",
         "planejamento.pagar_conta",
+        "faturas.resumo",
+        "faturas.ler",
         "aprendizado.anotar",
         "aprendizado.buscar",
         "aprendizado.relembrar",

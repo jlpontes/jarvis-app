@@ -1,5 +1,6 @@
 """Módulo "planejamento": orçamentos, contas fixas e a meta de liberdade."""
 
+import re
 from typing import Any
 
 from jarvis.core.command import Response
@@ -34,6 +35,8 @@ from jarvis.modules.planning.plan import (
     shift,
 )
 from jarvis.modules.planning.repository import BillRow, PlanningRepository
+
+_INSTALLMENT = re.compile(r"parcela\s*\d|\b\d{1,2}\s*(/|de)\s*\d{1,2}\b", re.IGNORECASE)
 
 
 def _find(ctx: Context, wanted: str) -> BillRow:
@@ -189,6 +192,11 @@ class PlanningModule(Module):
         needs_ok=False,
     )
     def nova_conta(self, ctx: Context, args: NewBillArgs) -> Response[Overview]:
+        if _INSTALLMENT.search(args.name):
+            raise JarvisError(
+                "Compra parcelada não é conta fixa: ela se repetiria todo mês, sem fim. Lance só a"
+                " primeira parcela; as outras chegam com a fatura do cartão."
+            )
         repo = PlanningRepository(ctx.db)
         month = month_of(ctx.today)
         name = args.name[0].upper() + args.name[1:]

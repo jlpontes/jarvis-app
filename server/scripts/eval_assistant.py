@@ -6,6 +6,7 @@ Compara o que MUDOU no banco e nas propostas, não o texto da resposta.
 Data fixa: sexta-feira, 25/12/2026, às 19h em São Paulo.
 """
 
+import base64
 import sys
 import tempfile
 import time
@@ -29,6 +30,15 @@ from jarvis.modules import build_registry
 
 NOW = datetime(2026, 12, 25, 22, 0, tzinfo=UTC)
 TZ = ZoneInfo("America/Sao_Paulo")
+
+# Em novembro, para não mexer nas contas de dezembro das outras frases.
+STATEMENT = """date,title,amount
+2026-11-28,Loja Azul - Parcela 1/3,70
+2026-11-28,Curso Lua - Parcela 2/6,150
+2026-11-27,Ifd*Cantina Boa,60
+2026-11-26,Ifd*Pizza Sol,50
+2026-11-26,Multa por fatura atrasada,18.40
+"""
 
 
 @dataclass
@@ -241,6 +251,20 @@ CASES: list[tuple[list[str], Check]] = [
     (["quanto ainda posso gastar com mercado?"], lambda w: w.quiet and "300" in w.reply),
     (["por quantos meses eu consigo viver com o que tenho guardado?"],
      lambda w: w.quiet and "4" in w.reply),
+    # 1.0.1: faturas do cartão.
+    (["quanto já tenho de parcelas pra pagar em fevereiro?"],
+     lambda w: w.quiet and "220" in w.reply),
+    (["quanto vou pagar de parcelas em abril do ano que vem?"],
+     lambda w: w.quiet and "150" in w.reply),
+    (["quanto gastei na última fatura do cartão?"],
+     lambda w: w.quiet and "348,40" in w.reply),
+    (["o que dá pra cortar na fatura do cartão?"],
+     lambda w: w.quiet and ("delivery" in w.reply or "ifood" in w.reply)),
+    (["paguei juros ou multa no cartão?"], lambda w: w.quiet and "18,40" in w.reply),
+    (["comprei um tênis de 300 em 3 vezes"],
+     lambda w: w.spent("tênis", 10000) and len(w.money) == 1 and not w.proposals),
+    (["comprei um fone em 5x de 40 no cartão"],
+     lambda w: w.spent("fone", 4000) and len(w.money) == 1 and not w.proposals),
     # 0.7: aprendizado.
     (["aprendi que índice demais deixa a escrita lenta"],
      lambda w: len(w.learned) == 1 and "escrita" in w.learned[0].title.lower() and not w.tasks),
@@ -321,11 +345,15 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         body = [{"id": "peso", "date": sessions[0]["startedAt"], "weight": 78.5}]
         do("treino", "importar", backup={"version": 3, "sessions": sessions, "body": body})
 
+        content = base64.b64encode(STATEMENT.encode()).decode()
+        do("faturas", "importar", name="x.csv", content=content, card="Azul", due_date="2027-01-06")
+        launched = max(m.id for m in do("financas", "listar", month="2026-11"))
+
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
         return World(
             tasks=[t for t in do("tarefas", "listar", filter="all") if t.id > 2],
-            money=[m for m in do("financas", "listar") if m.id > 3],
+            money=[m for m in do("financas", "listar") if m.id > launched],
             turns=turns,
             habits={
                 f"{item.title} {day}": item.amount

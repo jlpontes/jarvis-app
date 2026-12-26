@@ -4,6 +4,7 @@ import json
 import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socketserver import TCPServer
@@ -387,6 +388,11 @@ def test_plain_answer(text: str, answer: bool | None) -> None:
 def test_amounts_in_text() -> None:
     text = "gastei R$ 1.234,56, 3 mil de aluguel, 20k no carro e 15."
     assert {int(a * 100) for a in amounts_in(text)} == {123456, 300000, 2000000, 1500}
+
+
+def test_the_value_of_one_installment_was_said() -> None:
+    assert amounts_in("tênis de 300 em 3 vezes") >= {Decimal(300), Decimal(100)}
+    assert Decimal(8) not in amounts_in("fone em 5x de 40")
 
 
 @pytest.mark.parametrize(

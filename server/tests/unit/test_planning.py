@@ -126,3 +126,9 @@ def test_freedom_uses_only_complete_months(dispatch: Dispatch) -> None:
 @pytest.mark.parametrize("args", [{}, {"reserve": -5}, {"goal_months": 0}])
 def test_freedom_refuses_nonsense(dispatch: Dispatch, args: dict[str, Any]) -> None:
     assert not dispatch("planejamento", "atualizar_liberdade", **args).ok
+
+
+@pytest.mark.parametrize("name", ["Tênis 1/3", "Parcela 2 do sofá", "Curso (3 de 10)"])
+def test_an_installment_is_not_a_fixed_bill(dispatch: Dispatch, name: str) -> None:
+    response = dispatch("planejamento", "nova_conta", name=name, amount=100, day=25)
+    assert not response.ok and "Compra parcelada não é conta fixa" in response.message
