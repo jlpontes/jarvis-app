@@ -62,14 +62,27 @@ def _stop(label: str) -> None:
         time.sleep(0.1)
 
 
+def _start(label: str) -> None:
+    if _launchctl("bootstrap", DOMAIN, str(AGENTS / f"{label}.plist")) != 0:
+        sys.exit(f"O macOS recusou o serviço {label}. Tente de novo ou veja o runbook.")
+
+
 def install(port: int) -> None:
     AGENTS.mkdir(parents=True, exist_ok=True)
     for label, content in _agents(port).items():
-        path = AGENTS / f"{label}.plist"
         _stop(label)
-        path.write_bytes(plistlib.dumps(content))
-        if _launchctl("bootstrap", DOMAIN, str(path)) != 0:
-            sys.exit(f"O macOS recusou o serviço {label}. Tente de novo ou veja o runbook.")
+        (AGENTS / f"{label}.plist").write_bytes(plistlib.dumps(content))
+        _start(label)
+
+
+def stop_all() -> None:
+    for label in (APP, BACKUP):
+        _stop(label)
+
+
+def start_all() -> None:
+    for label in (APP, BACKUP):
+        _start(label)
 
 
 def uninstall() -> None:

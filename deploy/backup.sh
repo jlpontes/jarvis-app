@@ -9,7 +9,7 @@ set -eu
 keep="${JARVIS_BACKUP_KEEP:-14}"
 
 if [ "${1:-}" = "--loop" ]; then
-  echo "Backup diário ligado: confere a cada hora, mantém os $keep mais recentes em ${JARVIS_BACKUP_DIR:-?}."
+  echo "Backup diário ligado: confere a cada hora, mantém $keep dias e um por mês em ${JARVIS_BACKUP_DIR:-?}."
   while true; do
     jarvis backup --daily --keep "$keep" || echo "ERRO: o backup falhou; tento de novo em 1 hora." >&2
     sleep 3600

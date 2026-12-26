@@ -20,7 +20,7 @@ services:
       - ${JARVIS_BACKUP_HOST_DIR:-~/Jarvis-backups}:/backups
 
   # Backup diário: a cada hora confere se já existe o backup de hoje e, se não, grava um.
-  # Assim funciona mesmo se o computador dormiu na hora "certa". Mantém os 14 mais recentes.
+  # Assim funciona mesmo se o computador dormiu na hora "certa". Mantém 14 dias e um por mês.
   backup:
     image: jarvis-app:latest
     restart: unless-stopped

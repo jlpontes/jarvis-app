@@ -1,8 +1,24 @@
 # Jarvis App
 
-Assistente pessoal que roda no próprio computador: conversa com IA local, tarefas e finanças. É uma API em Python (FastAPI + SQLite) e um app web em
-TypeScript (React + Vite), para um usuário só. A arquitetura espelha o projeto C++ do Jarvis
-(core → módulos → clientes, `Command` → `Response`). Veja `docs/decisions/0001-python-ts-mvp.md`.
+Um assistente pessoal que mora no seu computador. Ele junta rotina, tarefas, agenda, dinheiro, treino e
+o que você aprende, e conversa com você por texto ou voz. A IA roda no próprio Mac: nada do que você
+escreve ou fala sai dele.
+
+| Momento | O que o Jarvis faz |
+|---|---|
+| **De manhã** | resumo do dia com agenda, tarefas, contas que vencem e o tema da semana |
+| **Durante o dia** | mostra o que é agora e o que vem depois; hábitos com um toque; avisos na tela do Mac |
+| **Quando o dia muda** | modos (normal, aula, viagem, caótico, fim de semana) trocam a meta sem quebrar o hábito |
+| **À noite** | uma linha sobre o dia |
+| **No domingo** | revisão da semana: o que você manteve, aprendeu e quer para a próxima |
+| **A qualquer hora** | `⌘K` abre, procura e pede; `⌘J` ouve você |
+
+Três regras do projeto: a IA cria e consulta sozinha, mas **pede o seu ok para mudar ou apagar**; o que é
+previsão nunca se mistura com o que aconteceu; e nada cobra, pune ou aparece em vermelho por atraso.
+
+É uma API em Python (FastAPI + SQLite) e um app web em TypeScript (React + Vite), para uma pessoa só. A
+arquitetura espelha o [Jarvis em C++](https://github.com/jlpontes/jarvis) (core → módulos → clientes,
+`Command` → `Response`). As decisões estão em [`docs/decisions`](docs/decisions).
 
 ## Usar no Mac
 
@@ -29,8 +45,12 @@ ele abrir aplicativos e mudar o volume, compile o `jarvis-mac` do
 
 Na primeira vez, o macOS pergunta se o Jarvis pode enviar notificações: escolha **Permitir**.
 
-Exemplos de conversa: "me lembra às 15h de ligar pro banco", "me dá o resumo do dia", "gastei 32,50 no almoço", "quanto gastei
-com mercado esse mês?", "apaga a tarefa do passaporte" (esta espera o seu ok), "abre o Spotify".
+Exemplos de conversa: "me lembra às 15h de ligar pro banco", "tenho dentista terça às 14h30", "gastei 32,50
+no almoço", "paguei a internet", "estudei 40 minutos", "hoje o dia tá caótico", "aprendi que...", "apaga a
+tarefa do passaporte" (esta espera o seu ok), "abre o Spotify".
+
+Para completar: `make agenda` mostra o Google Agenda ou o iCloud, só para ler, e `make restaurar` volta para
+um backup.
 
 ## Desenvolver
 
@@ -48,7 +68,7 @@ make setup    # instala as dependências do Python e do Node
 make dev      # API em http://localhost:8000 e web em http://localhost:5173
 ```
 
-Abra http://localhost:5173, entre com a senha do `.env` e você cai na tela **Tarefas**.
+Abra http://localhost:5173, entre com a senha do `.env` e você cai na tela **Hoje**.
 A documentação interativa da API fica em http://localhost:8000/docs.
 
 O `make setup` também baixa o Chromium do Playwright (~150 MB), usado só pelo smoke test do
@@ -95,6 +115,8 @@ O CLI usa o mesmo banco da API (`$JARVIS_DATA_DIR/jarvis.db`).
 | `make start` | modo produção: API + web numa porta só (http://127.0.0.1:8000) |
 | `make install` | instala ou atualiza o Jarvis neste Mac (http://localhost:8700) |
 | `make senha` | escolhe a senha do Jarvis instalado |
+| `make agenda` | assina um calendário (Google, iCloud), só leitura |
+| `make restaurar` | volta o Jarvis instalado para um backup |
 | `make install-logs` / `make uninstall` | logs / desliga (os dados ficam) |
 | `make deploy` | produção no Docker: constrói a imagem e sobe o app + backup diário |
 | `make stop` / `make logs` | para / mostra os logs do Docker |
@@ -152,6 +174,7 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_OWNER_NAME` | — | como o Jarvis chama você |
 | `JARVIS_MAC_BIN` | `~/.jarvis-app/bin/jarvis-mac` | programa que age no Mac |
 | `JARVIS_NOTIFIER_APP` | `~/.jarvis-app/Jarvis.app` | mini-app que mostra os avisos |
+| `JARVIS_CALENDARS` | — | calendários assinados, `Nome=endereço iCal`; use `make agenda` |
 | `JARVIS_NOTICES` | ligado em produção | avisar sozinho na hora marcada |
 | `JARVIS_COOKIE_SECURE` | ligado em produção | `false` só para abrir em http://localhost |
 | `JARVIS_CPP_DB_PATH` | `~/.jarvis/jarvis.db` | origem do `import-cpp-tasks` |

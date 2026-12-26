@@ -1,6 +1,20 @@
 # Histórico de versões
 
-O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
+O número segue `MAIOR.MENOR.CORREÇÃO`.
+
+## 1.0.0 (2026-12-26)
+
+Revisão geral: o que já existe ficou mais seguro.
+
+- **Backups que contam a história:** um por dia nos últimos 14 dias e um por mês, para sempre. Antes, um
+  dia de muitas atualizações podia apagar as semanas anteriores.
+- **`make restaurar`:** escolhe um backup numa lista, guarda o estado de agora e volta. Testado com
+  backups reais, inclusive o primeiro de todos, da versão 0.1.
+- **Navegador mais fechado:** a página só aceita código e dados do próprio Jarvis, e os seus dados não
+  ficam no cache.
+- **Menos dependências:** saiu o pacote `shadcn`, que trazia uma falha conhecida sem ser usado.
+- No celular, o modo do dia que está valendo aparece sempre, mesmo sendo o último da fila.
+- README reescrito.
 
 ## 0.9.0 (2026-12-26)
 
