@@ -14,6 +14,7 @@ from jarvis.modules.inbox.module import InboxModule
 from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.mac.module import MacModule
+from jarvis.modules.memory.module import MemoryModule
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.outlook.module import OutlookModule
 from jarvis.modules.planning.module import PlanningModule
@@ -40,6 +41,7 @@ def build_registry(
     registry.add(CardsModule())
     registry.add(InvestmentsModule())
     registry.add(LearningModule())
+    registry.add(MemoryModule())
     registry.add(RoutineModule())
     registry.add(ReviewModule())
     registry.add(TrainingModule())

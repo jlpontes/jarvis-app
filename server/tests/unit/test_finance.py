@@ -188,6 +188,8 @@ def test_risky_actions_need_ok() -> None:
         "investimentos.movimentar",
         "investimentos.atualizar",
         "aprendizado.anotar",
+        "memoria.guardar",
+        "memoria.listar",
         "aprendizado.buscar",
         "aprendizado.relembrar",
         "revisao.hoje",

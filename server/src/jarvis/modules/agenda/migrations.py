@@ -50,4 +50,9 @@ CREATE TABLE agenda_absences (
 );
 """
 
-ALL = [V1, V2, V3]  # versão N = ALL[N - 1]
+V4 = """
+-- Aniversários e datas que voltam todo ano, no mesmo dia e mês.
+ALTER TABLE agenda_events ADD COLUMN yearly INTEGER NOT NULL DEFAULT 0 CHECK (yearly IN (0, 1));
+"""
+
+ALL = [V1, V2, V3, V4]  # versão N = ALL[N - 1]

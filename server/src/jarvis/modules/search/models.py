@@ -12,6 +12,7 @@ class HitKind(StrEnum):
     event = "event"
     money = "money"
     note = "note"
+    fact = "fact"  # algo guardado na memória
     day = "day"  # a linha do diário de um dia
     week = "week"  # a revisão de uma semana
 

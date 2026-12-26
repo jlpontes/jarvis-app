@@ -1,6 +1,7 @@
 """Módulo "agenda": compromissos com dia e hora, e calendários assinados só para ler."""
 
 import logging
+from calendar import monthrange
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
@@ -36,11 +37,22 @@ log = logging.getLogger(__name__)
 PAST = timedelta(days=35)
 AHEAD = timedelta(days=180)
 WEEK = timedelta(weeks=1)
+MAX_WORDS = 8
+FOUND = 10
 MAY_MISS = 4  # um dia em cada quatro: a presença mínima nas faculdades é de 75%
+
+
+def _in_year(day: date, year: int) -> date:
+    """O mesmo dia noutro ano. 29 de fevereiro, quando não existe, é dia 28."""
+    last = monthrange(year, day.month)[1]
+    return date(year, day.month, min(day.day, last))
 
 
 def _occurrences(row: EventRow, start: date, end: date) -> list[Event]:
     days = [row.date]
+    if row.yearly:
+        years = range(max(start.year, row.date.year), end.year + 1)
+        days = [_in_year(row.date, year) for year in years]
     if row.weekly:
         # A primeira semana que toca o período, sem andar uma por uma desde o começo.
         skipped = max(0, (start - row.date).days + 6) // 7
@@ -59,6 +71,7 @@ def _occurrences(row: EventRow, start: date, end: date) -> list[Event]:
             weekly=row.weekly,
             until=row.until,
             source=None,
+            yearly=row.yearly,
         )
         for day in days
         if start <= day <= end
@@ -156,6 +169,9 @@ def attendance_line(data: Attendance) -> str:
 
 def _nearest(row: EventRow, today: date) -> Event:
     """A próxima vez que acontece ou, se já acabou, a última."""
+    if row.yearly:
+        start = max(today, row.date)
+        return _occurrences(row, start, _in_year(start, start.year + 1))[0]
     if not row.weekly:
         return _occurrences(row, row.date, row.date)[0]
     start = max(today, row.date)
@@ -189,12 +205,13 @@ def event_line(event: Event) -> str:
     return f"{hours or 'dia todo'} {event.title}" + (f" ({event.place})" if event.place else "")
 
 
-def _dated_line(event: Event) -> str:
+def _dated_line(event: Event, year: bool = False) -> str:
     owner = f"#{event.id}" if event.id else f"[{event.source}, só leitura]"
-    weekly = ", toda semana" if event.weekly else ""
+    weekly = ", toda semana" if event.weekly else ", todo ano" if event.yearly else ""
+    form = "%d/%m/%Y" if year else "%d/%m"
     weekly += ", mas neste dia NÃO tem" if event.skipped else ""
     return (
-        f"{WEEKDAYS[event.date.weekday()]} {event.date:%d/%m} {event_line(event)}{weekly} {owner}"
+        f"{WEEKDAYS[event.date.weekday()]} {event.date:{form}} {event_line(event)}{weekly} {owner}"
     )
 
 
@@ -225,7 +242,7 @@ class AgendaModule(Module):
             return _dated_line(self._occurrence(ctx, args))
         if isinstance(args, EditArgs | IdArgs):
             row = self._get(ctx, args.id)
-            return _dated_line(_occurrences(row, row.date, row.date)[0])
+            return _dated_line(self._shown(row, ctx.today))
         return None
 
     @staticmethod
@@ -234,6 +251,11 @@ class AgendaModule(Module):
         if row is None:
             raise JarvisError(f"Compromisso #{event_id} não encontrado.")
         return row
+
+    @staticmethod
+    def _shown(row: EventRow, today: date) -> Event:
+        """O dia que interessa dizer: num aniversário, o próximo; no resto, o primeiro."""
+        return _nearest(row, today) if row.yearly else _occurrences(row, row.date, row.date)[0]
 
     # --- Calendários assinados ---
 
@@ -258,7 +280,8 @@ class AgendaModule(Module):
 
     @action(
         "ver",
-        "Mostra os compromissos da agenda a partir de um dia",
+        "Mostra os compromissos da agenda a partir de um dia. Com text, acha QUANDO algo é, em"
+        " qualquer data: “quando é o aniversário da Ana?”, “que dia é a prova?”",
         args=ViewArgs,
         result=Agenda,
         needs_ok=False,
@@ -267,6 +290,12 @@ class AgendaModule(Module):
     def ver(self, ctx: Context, args: ViewArgs) -> Response[Agenda]:
         start = args.start or ctx.today
         end = start + timedelta(days=args.days - 1)
+        words = plain(args.text).split()[:MAX_WORDS]
+        if words:
+            found = search_events(ctx, words, FOUND)
+            text = "\n".join(_dated_line(e, year=True) for e in found)
+            data = Agenda(start=start, end=end, events=found, holidays=[], feeds=[])
+            return Response.success(text or f"Nada na agenda com “{args.text}”.", data)
         events, holidays = all_events(ctx.db, start, end), holidays_between(start, end)
         text = "\n".join(
             [
@@ -286,7 +315,8 @@ class AgendaModule(Module):
 
     @action(
         "criar",
-        "Marca um compromisso na agenda: consulta, aula, reunião, encontro, viagem",
+        "Marca um compromisso na agenda: consulta, aula, reunião, encontro, viagem. Aniversário"
+        " vai com yearly=true",
         args=CreateArgs,
         result=Event,
         text_arg="title",
@@ -302,9 +332,10 @@ class AgendaModule(Module):
             args.place or None,
             args.weekly,
             args.until,
+            args.yearly,
         )
         row = replace(row, id=AgendaRepository(ctx.db).save(row))
-        event = _occurrences(row, row.date, row.date)[0]
+        event = self._shown(row, ctx.today)
         return Response.success(f"Na agenda: {_dated_line(event)}", event)
 
     @action(
@@ -318,9 +349,12 @@ class AgendaModule(Module):
         changes = args.model_dump(exclude_unset=True, exclude={"id"})
         if not changes:
             raise JarvisError("Nada para mudar. Mande o nome, o dia, a hora ou o lugar.")
-        if any(changes.get(field, "") is None for field in ("title", "date", "weekly")):
+        if any(changes.get(field, "") is None for field in ("title", "date", "weekly", "yearly")):
             raise JarvisError("O nome e o dia não podem ficar vazios.")
         merged = {**vars(row), **changes}
+        for one, other in (("weekly", "yearly"), ("yearly", "weekly")):
+            if changes.get(one) and other not in changes:
+                merged[other] = False  # trocar um pelo outro
         if "end_time" not in changes and (
             not merged["start_time"] or (merged["end_time"] or "99") <= merged["start_time"]
         ):
@@ -335,7 +369,7 @@ class AgendaModule(Module):
         merged["place"] = merged["place"] or None
         row = EventRow(**merged)
         AgendaRepository(ctx.db).save(row)
-        event = _occurrences(row, row.date, row.date)[0]
+        event = self._shown(row, ctx.today)
         return Response.success(f"Mudou para: {_dated_line(event)}", event)
 
     @action(
@@ -354,7 +388,9 @@ class AgendaModule(Module):
     def _occurrence(self, ctx: Context, args: SkipArgs) -> Event:
         row = self._get(ctx, args.id)
         if not row.weekly:
-            raise JarvisError(f"{row.title} não se repete. Se não vai ter, apague o compromisso.")
+            raise JarvisError(
+                f"{row.title} não é de toda semana. Se não vai ter, apague o compromisso."
+            )
         found = _occurrences(row, args.date, args.date)
         if not found:
             raise JarvisError(f"{row.title} não acontece em {args.date:%d/%m}.")

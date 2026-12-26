@@ -3,6 +3,7 @@
 São regras simples, sem IA: dá para explicar cada uma, e nenhuma muda nada antes do ok.
 """
 
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -29,6 +30,7 @@ _CLASS_WORDS = ("aula", "disciplina", "faculdade", "laboratorio")
 _TRIP_WORDS = ("viagem", "voo")
 STUDY_AHEAD = timedelta(days=10)
 STUDY_LENGTH = 50
+GIFT = timedelta(days=3)
 WORK_END, REST_START = 18 * 60, 9 * 60  # em minutos: nos dias úteis, só depois do expediente
 
 
@@ -184,6 +186,36 @@ def study_before(ctx: Context) -> Iterator[Offer]:
         )
 
 
+def gift_before(ctx: Context) -> Iterator[Offer]:
+    """O aniversário de alguém vem aí: um lembrete a tempo de comprar o presente."""
+    waiting = [plain(t.title) for t in TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)]
+    for event in events_between(ctx, ctx.today + timedelta(days=2), ctx.today + SOON):
+        name = plain(event.title)
+        if "aniversario" not in name or re.search(r"\bmeu\b", name):
+            continue
+        if any(name in title for title in waiting):
+            continue
+        day = max(ctx.today + timedelta(days=1), event.date - GIFT)
+        yield Offer(
+            key=f"gift:{name}",
+            title=f"“{event.title}” é {_when(event.date)}",
+            detail=f"Lembrar do presente ou da mensagem {_when(day)}?",
+            accept="Lembrar",
+            commands=[
+                Command(
+                    module="tarefas",
+                    action="add",
+                    args={
+                        "title": f"Presente ou mensagem: {event.title}"[:200],
+                        "due_date": day.isoformat(),
+                    },
+                )
+            ],
+            undo_created=True,
+            renews=300,  # no ano que vem, de novo
+        )
+
+
 def _clock(minutes: int) -> str:
     return f"{minutes // 60:02}:{minutes % 60:02}"
 
@@ -234,6 +266,7 @@ def quiet_calendar(ctx: Context) -> Iterator[Offer]:
 SOURCES: list[Source] = [
     nothing_on_holiday,
     study_before,
+    gift_before,
     holiday_mode,
     mode_from_agenda,
     late_tasks,

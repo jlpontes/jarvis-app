@@ -22,6 +22,7 @@ class EventRow:
     place: str | None
     weekly: bool
     until: date | None
+    yearly: bool = False
 
 
 def _day(value: str | None) -> date | None:
@@ -38,6 +39,7 @@ def _row(row: sqlite3.Row) -> EventRow:
         place=row["place"],
         weekly=bool(row["weekly"]),
         until=_day(row["until"]),
+        yearly=bool(row["yearly"]),
     )
 
 
@@ -53,7 +55,7 @@ class AgendaRepository:
         """Os que podem acontecer entre os dois dias."""
         rows = self._db.query(
             "SELECT * FROM agenda_events WHERE date <= ?"
-            " AND (date >= ? OR (weekly = 1 AND (until IS NULL OR until >= ?)))",
+            " AND (date >= ? OR yearly = 1 OR (weekly = 1 AND (until IS NULL OR until >= ?)))",
             (end.isoformat(), start.isoformat(), start.isoformat()),
         )
         return [_row(row) for row in rows]
@@ -75,17 +77,19 @@ class AgendaRepository:
             event.place,
             int(event.weekly),
             event.until.isoformat() if event.until else None,
+            int(event.yearly),
         )
         if event.id:
             self._db.execute(
                 "UPDATE agenda_events SET title = ?, date = ?, start_time = ?, end_time = ?,"
-                " place = ?, weekly = ?, until = ? WHERE id = ?",
+                " place = ?, weekly = ?, until = ?, yearly = ? WHERE id = ?",
                 (*fields, event.id),
             )
             return event.id
         cursor = self._db.execute(
-            "INSERT INTO agenda_events (title, date, start_time, end_time, place, weekly, until)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO agenda_events"
+            " (title, date, start_time, end_time, place, weekly, until, yearly)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             fields,
         )
         return int(cursor.lastrowid or 0)
