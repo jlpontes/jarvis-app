@@ -49,13 +49,14 @@ MAX_TOOL_TEXT = 6000
 NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
 SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
 _CORRECTION = (
-    "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. "
-    "Chame a ferramenta agora ou, se não for o caso, responda sem dizer que fez.]"
+    "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. Chame a ferramenta "
+    "agora; se faltar uma informação, pergunte à pessoa o que falta. A pessoa não vê este aviso: "
+    "não fale dele, responda só ao que ela escreveu.]"
 )
 
 _SILENCE = (
     "[Aviso do sistema: você não respondeu nada e nada mudou. Se a pessoa pediu uma mudança, "
-    "chame a ferramenta que a faz; senão, responda a ela.]"
+    "chame a ferramenta que a faz; senão, responda a ela, sem falar deste aviso.]"
 )
 
 _PROPOSAL_NOTE = {
