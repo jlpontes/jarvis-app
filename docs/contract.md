@@ -217,6 +217,22 @@ Só leitura do backup JSON do GymApp (formatos 1 a 3). O id do treino é o de l�
 | `importar` | `{backup}` (o arquivo inteiro) | como `resumo`; importar de novo não duplica |
 | `ligar_habito` | `{habit_id}` (`null` desliga) | como `resumo`; vale também para os treinos já importados |
 
+## Módulo `faturas`
+
+Lê o arquivo que o banco exporta. `content` é o arquivo em base64 (até 3 MB); nada dele fica guardado além
+das linhas. Uma fatura é única por cartão e vencimento.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `resumo` | `{month?, statement?}` (`month` = mês do vencimento; padrão: a mais nova) | faturas, a escolhida, próximos meses (previsão), parcelamentos e avisos |
+| `ler` | `{name, content, card?, due_date?}` | prévia, sem gravar nada |
+| `importar` | `{name, content, card, due_date, remind?}` | como `resumo`; repetir atualiza só a diferença |
+| `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
+| `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
+
+Tipos de linha (`kind`): `purchase`, `refund` e `fee` contam como gasto; `loan` (dinheiro adiantado),
+`aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora.
+
 ## Módulo `planejamento`
 
 `Bill`: `{id, name, kind, amount_cents, category, day, month, due_date, paid_cents}`; `paid_cents`

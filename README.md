@@ -10,6 +10,7 @@ escreve ou fala sai dele.
 | **Durante o dia** | mostra o que é agora e o que vem depois; hábitos com um toque; avisos na tela do Mac |
 | **Quando o dia muda** | modos (normal, aula, viagem, caótico, fim de semana) trocam a meta sem quebrar o hábito |
 | **À noite** | uma linha sobre o dia |
+| **Quando a fatura fecha** | lê o CSV ou o Excel do banco: para onde foi, o que dá para cortar e as parcelas dos próximos meses |
 | **No domingo** | revisão da semana: o que você manteve, aprendeu e quer para a próxima |
 | **A qualquer hora** | `⌘K` abre, procura e pede; `⌘J` ouve você |
 

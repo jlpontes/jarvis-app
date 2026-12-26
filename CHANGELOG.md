@@ -2,6 +2,21 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.1 (2026-12-26)
+
+- **Faturas do cartão:** traga o CSV ou o Excel (.xlsx) que o banco exporta, pela tela Faturas ou pelo
+  clipe da Conversa. O Jarvis separa o que é gasto do que é pagamento, dívida anterior e dinheiro
+  adiantado, e lança as compras em Finanças sem repetir o que você já tinha lançado.
+- **Próximas faturas:** quanto as parcelas já comprometem em cada mês, como previsão.
+- **Avisos:** o que vale atenção (atraso, dívida que rolou, parcelamentos novos, categoria acima do limite
+  ou do normal) e o que talvez dê para cortar (delivery, assinaturas, muitas compras pequenas).
+- **Ele aprende:** corrija a categoria de um lugar uma vez e ela vale para as próximas faturas.
+- **Lembrete:** uma tarefa para pagar a fatura no dia do vencimento, se você quiser.
+- **Conversa:** "quanto já tenho de parcelas em fevereiro?", "o que dá para cortar na fatura?". Compra
+  parcelada lança só a primeira parcela; as outras chegam com a fatura.
+- **Logo novo:** uma esfera de luz com um "J". Ela pulsa enquanto o Jarvis pensa.
+- Ligação direta com o banco ficou de fora, de propósito: `docs/decisions/0007-faturas-por-arquivo.md`.
+
 ## 1.0.0 (2026-12-26)
 
 Revisão geral: o que já existe ficou mais seguro.

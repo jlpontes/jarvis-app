@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // Fundo do tema claro (src/index.css) em hex: o manifesto não aceita oklch em todo lugar.
-// Valor impresso por tools/icons/render-icons.mjs. O index.html tem a versão escura.
+// O --background claro de src/index.css, em hex. O index.html tem a versão escura.
 const BACKGROUND_LIGHT = '#fbfaf8'
 
 // https://vite.dev/config/
