@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from jarvis.core.clock import NUMBER_WORDS
-from jarvis.core.text import WEEKDAYS, plain
+from jarvis.core.text import WEEKDAYS, listed, plain
 
 _EVERY_DAY = tuple(range(7))
 _WORK_DAYS = tuple(range(5))
@@ -60,8 +60,8 @@ class Repeat:
             return "todo dia útil"
         names = [WEEKDAYS[d] for d in self.weekdays]
         every = "todo" if self.weekdays[0] > 4 else "toda"
-        listed = " e ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else names[0]
-        return f"{every} {listed}"
+        days = listed(names)
+        return f"{every} {days}"
 
     def first(self, start: date) -> date:
         """A primeira vez, de `start` em diante."""

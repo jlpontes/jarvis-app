@@ -34,6 +34,7 @@ class Outlook(BaseModel):
     income_known: bool
     income_guessed: bool  # sem receita fixa cadastrada: veio do que costuma entrar
     usual_months: int  # quantos meses completos entraram na média; 0 = sem histórico
+    notes: list[str]  # o que foi suposto, para a pessoa saber
     daily_cents: int | None  # quanto dá para gastar por dia até o fim do mês, sem a compra
     price_cents: int | None
     installments: int

@@ -2341,6 +2341,16 @@ export interface components {
             /** Hábitos feitos */
             habits?: number[];
         };
+        /** Coming */
+        Coming: {
+            /** Title */
+            title: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+        };
         /** CorrectArgs */
         CorrectArgs: {
             /**
@@ -2519,6 +2529,10 @@ export interface components {
             habits: string[];
             /** Bills */
             bills: components["schemas"]["Bill"][];
+            /** Coming */
+            coming: components["schemas"]["Coming"][];
+            /** Daily Cents */
+            daily_cents: number | null;
             /** Spent Yesterday Cents */
             spent_yesterday_cents: number;
             /** Month Expense Cents */
@@ -3500,6 +3514,8 @@ export interface components {
             income_guessed: boolean;
             /** Usual Months */
             usual_months: number;
+            /** Notes */
+            notes: string[];
             /** Daily Cents */
             daily_cents: number | null;
             /** Price Cents */

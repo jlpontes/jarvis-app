@@ -93,36 +93,48 @@ def holidays_between(start: date, end: date) -> list[Holiday]:
     return [Holiday(date=day, name=name) for day in days if (name := holiday(day))]
 
 
+def _running(rows: list[EventRow], today: date) -> list[EventRow]:
+    """As aulas em vigor. Fora do semestre, as que acabaram há pouco. O semestre passado não se
+    mistura com o atual, mesmo com o mesmo nome."""
+    current = [r for r in rows if r.date <= today and (r.until is None or r.until >= today)]
+    coming = [r for r in rows if r.date > today]
+    ended = [r for r in rows if r.until and today - PAST <= r.until < today]
+    return current or ended or coming
+
+
 def attendance(ctx: Context) -> list[Attendance]:
     """As faltas de cada aula: o que é semanal e tem fim marcado, ou já teve uma falta."""
     repo = AgendaRepository(ctx.db)
-    absences = repo.absences()
+    absences, skips = repo.absences(), repo.skips(date.min, date.max)
     groups: dict[str, list[EventRow]] = {}
     for row in repo.weekly():
-        if row.until and row.until < ctx.today - PAST:
-            continue  # um semestre que já acabou
         groups.setdefault(plain(row.title), []).append(row)
     result: list[Attendance] = []
-    for rows in groups.values():
+    for group in groups.values():
+        rows = _running(group, ctx.today)
+        if not rows:
+            continue
         ids = {row.id for row in rows}
-        missed = sorted(day for event_id, day in absences if event_id in ids)
+        # Em dias, e não em horários: duas aulas seguidas na mesma noite são um dia só.
+        missed = {day for event_id, day in absences - skips if event_id in ids}
         ends = [row.until for row in rows if row.until]
         if not missed and len(ends) < len(rows):
             continue
         classes = limit = None
         if len(ends) == len(rows):
-            skips = repo.skips(min(row.date for row in rows), max(ends))
-            # Feriado e aula cancelada não são dias de aula.
-            classes = sum(
-                (row.id, e.date) not in skips and not holiday(e.date)
+            held = {
+                e.date
                 for row in rows
                 for e in _occurrences(row, row.date, row.until or row.date)
-            )
+                if (row.id, e.date) not in skips and not holiday(e.date)
+            }
+            # Uma falta de antes de a aula mudar de dia também foi um dia de aula.
+            classes = len(held | missed)
             limit = classes // MAY_MISS
         result.append(
             Attendance(
                 title=rows[0].title,
-                missed=missed,
+                missed=sorted(missed),
                 classes=classes,
                 limit=limit,
                 left=max(0, limit - len(missed)) if limit is not None else None,
@@ -386,47 +398,68 @@ class AgendaModule(Module):
         needs_ok=False,
     )
     def faltar(self, ctx: Context, args: AbsenceArgs) -> Response[Attendance]:
-        event = self._class_on(ctx, args)
-        assert event.id is not None
-        AgendaRepository(ctx.db).set_absence(event.id, event.date, args.missed)
-        name = plain(event.title)
+        repo = AgendaRepository(ctx.db)
+        rows = self._classes(ctx, args.title)
+        if (args.date or ctx.today) > ctx.today:
+            raise JarvisError("Essa aula ainda não aconteceu.")
+        if args.missed:
+            event = self._class_on(ctx, rows, args.date)
+            assert event.id is not None
+            day = event.date
+            repo.set_absence(event.id, day, True)
+        else:  # vale mesmo que a aula tenha mudado de dia ou sido cancelada depois
+            ids = {row.id for row in rows}
+            days = [d for i, d in repo.absences() if i in ids and args.date in (None, d)]
+            if not days:
+                raise JarvisError(f"Não há falta para tirar em {rows[0].title}.")
+            day = max(days)
+            for event_id in ids:
+                repo.set_absence(event_id, day, False)
+        name = plain(rows[0].title)
         data = next(
             (a for a in attendance(ctx) if plain(a.title) == name),
-            Attendance(title=event.title, missed=[], classes=None, limit=None, left=None),
+            Attendance(title=rows[0].title, missed=[], classes=None, limit=None, left=None),
         )
         what = "Falta" if args.missed else "Presença"
-        return Response.success(f"{what} em {event.date:%d/%m}. {attendance_line(data)}.", data)
+        return Response.success(f"{what} em {day:%d/%m}. {attendance_line(data)}.", data)
 
     @staticmethod
-    def _class_on(ctx: Context, args: AbsenceArgs) -> Event:
-        """A aula daquele dia; sem dia, a última que já aconteceu."""
-        repo = AgendaRepository(ctx.db)
-        rows, text = repo.weekly(), plain(args.title.strip().removeprefix("#"))
+    def _classes(ctx: Context, title: str) -> list[EventRow]:
+        """Os horários da matéria, pelo nome ou número. As em vigor vêm antes das que acabaram."""
+        rows, text = AgendaRepository(ctx.db).weekly(), plain(title.strip().removeprefix("#"))
         if text.isdigit():
             found = [row for row in rows if row.id == int(text)]
         else:
             found = [r for r in rows if plain(r.title) == text] or [
                 r for r in rows if text in plain(r.title) or plain(r.title) in text
             ]
-        names = list(dict.fromkeys(row.title for row in found or rows))
+            found = _running(found, ctx.today) or found
         if len({plain(row.title) for row in found}) != 1:
-            problem = "Mais de uma aula parecida" if found else f"Não achei a aula “{args.title}”"
+            names = list(dict.fromkeys(row.title for row in found or rows))
+            problem = "Mais de uma aula parecida" if found else f"Não achei a aula “{title}”"
             listed = f" Toda semana tem: {', '.join(names)}." if names else ""
             raise JarvisError(f"{problem}.{listed}")
-        last = args.date or ctx.today
-        if last > ctx.today:
-            raise JarvisError("Essa aula ainda não aconteceu.")
-        first = args.date or min(row.date for row in found)
-        skips = repo.skips(first, last)
+        return found
+
+    @staticmethod
+    def _class_on(ctx: Context, rows: list[EventRow], day: date | None) -> Event:
+        """A aula daquele dia; sem dia, a última que já começou e não caiu num feriado."""
+        first, last = day or min(row.date for row in rows), day or ctx.today
+        skips = AgendaRepository(ctx.db).skips(first, last)
+        clock = f"{ctx.local_now:%H:%M}"
         held = [
             e
-            for row in found
+            for row in rows
             for e in _occurrences(row, first, last)
             if (row.id, e.date) not in skips
+            and (
+                day is not None
+                or not (holiday(e.date) or (e.date == ctx.today and (e.start_time or "") > clock))
+            )
         ]
         if not held:
-            when = f" em {args.date:%d/%m}" if args.date else " até hoje"
-            raise JarvisError(f"Não houve {names[0]}{when}.")
+            when = f" em {day:%d/%m}" if day else " até agora"
+            raise JarvisError(f"Não houve {rows[0].title}{when}.")
         return max(held, key=lambda e: (e.date, e.start_time or ""))
 
     @action(

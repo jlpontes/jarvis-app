@@ -80,7 +80,7 @@ _WRITTEN = re.compile(
     r"\b(?P<iso>\d{4})-(?P<iso_month>\d{2})-(?P<iso_day>\d{2})\b"
     r"|\b(?P<day>\d{1,2})\s*(?:[/.-]\s*(?P<month>\d{1,2})"
     r"|[/.-]?\s*(?:de\s+)?(?P<name>" + "|".join(_MONTHS) + r")[a-z]*\.?)"
-    r"(?:\s*[/.,-]?\s*(?:de\s+)?(?P<year>\d{4}|\d{2})(?![\d:]))?"
+    r"(?:\s*[/.,-]?\s*(?:de\s+)?(?P<year>\d{4}|\d{2})(?!\d|\s*[:h]))?"
 )
 
 

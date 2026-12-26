@@ -102,6 +102,11 @@ class TransactionRepository:
         )
         return [CategoryTotal(category=r["category"], total_cents=r["total"]) for r in rows]
 
+    def first_day(self) -> date | None:
+        """O dia do lançamento mais antigo: quando a pessoa começou a anotar."""
+        row = self._db.query_one("SELECT MIN(date) AS first FROM transactions")
+        return date.fromisoformat(row["first"]) if row is not None and row["first"] else None
+
     def since(self, day: date) -> list[Transaction]:
         """Do mais antigo para o mais novo."""
         rows = self._db.query(

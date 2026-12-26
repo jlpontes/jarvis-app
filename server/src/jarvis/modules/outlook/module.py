@@ -5,21 +5,33 @@ Não grava nada. As contas são simples e aparecem na resposta, para a pessoa co
 
 from calendar import monthrange
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from jarvis.core.command import Response
 from jarvis.core.module import Context, Module, action
+from jarvis.core.text import listed, plain
 from jarvis.modules.cards.module import installments_ahead
-from jarvis.modules.finance.models import Kind
+from jarvis.modules.cards.repository import CardsRepository
+from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.money import format_brl, to_cents
 from jarvis.modules.finance.places import is_installment
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.outlook.models import MonthLeft, Outlook, OutlookArgs, Verdict
 from jarvis.modules.planning.models import Bill
-from jarvis.modules.planning.plan import AVERAGE_OF, bills_in, month_of, shift
-from jarvis.modules.planning.repository import PlanningRepository
+from jarvis.modules.planning.plan import (
+    bills_in,
+    complete_months,
+    day_in,
+    month_of,
+    pays,
+    shift,
+)
+from jarvis.modules.planning.repository import BillRow, PlanningRepository
 
 SHOWN = 3  # meses mostrados quando ninguém pergunta de uma compra
 AHEAD = 12  # até onde vale somar as sobras: mais longe que isso é chute
+CLOSED = timedelta(days=7)  # uma fatura recém-fechada ainda está em dia
+GAVE_UP = timedelta(days=75)  # depois disso, a pessoa parou de trazer faturas
 TIGHT = 0.1  # sobrar menos que isso da renda é apertado
 
 
@@ -29,15 +41,24 @@ class _Known:
     últimos dias do anterior: senão um mês teria dois salários, e o outro, nenhum."""
 
     income: int
+    fixed_income: int  # a parte que vem de receitas fixas
     bills: int
-    fixed_income: bool
     spent: int  # gastos soltos, com as parcelas
-    everyday: int  # gastos soltos, sem as parcelas
+    everyday: int  # gastos soltos, sem as parcelas nem o que é de uma conta fixa
+
+
+def _is_refund(item: Transaction) -> bool:
+    """Dinheiro que voltou não é renda: ele desfaz um gasto."""
+    return item.kind is Kind.income and plain(item.description).startswith("estorno")
 
 
 class _Reader:
     def __init__(self, ctx: Context) -> None:
         self._ctx = ctx
+        self._money = TransactionRepository(ctx.db)
+        planning = PlanningRepository(ctx.db)
+        self.rows = planning.bills()
+        self._aliases, self._refusals = planning.aliases(), planning.refusals()
         self._bills: dict[str, list[Bill]] = {}
 
     def bills(self, month: str) -> list[Bill]:
@@ -45,28 +66,70 @@ class _Reader:
             self._bills[month] = bills_in(self._ctx, month)
         return self._bills[month]
 
-    def known(self, month: str) -> _Known:
-        near = (shift(month, i) for i in (-1, 0, 1))
-        paying = {b.transaction_id for m in near for b in self.bills(m)}
-        loose = [
-            t for t in TransactionRepository(self._ctx.db).list_month(month) if t.id not in paying
-        ]
-        spent = [t for t in loose if t.kind is Kind.expense]
+    def _is_from(self, row: BillRow, item: Transaction) -> bool:
+        return (
+            row.kind is item.kind
+            and (row.id, item.id) not in self._refusals
+            and pays(row, item.description, item.amount_cents, self._aliases) is not None
+        )
 
-        def total(kind: Kind) -> int:
+    def known(self, month: str) -> _Known:
+        near = [b for i in (-1, 0, 1) for b in self.bills(shift(month, i))]
+        paying = {b.transaction_id for b in near}
+        # O mesmo valor com outro nome: enquanto a pessoa não confirma, conta uma vez só.
+        paying |= {b.lookalike.id for b in near if b.lookalike}
+        loose = [t for t in self._money.list_month(month) if t.id not in paying]
+        spent = [t for t in loose if t.kind is Kind.expense]
+        refunds = sum(t.amount_cents for t in loose if _is_refund(t))
+        total = sum(t.amount_cents for t in spent)
+        everyday = sum(
+            t.amount_cents
+            for t in spent
+            if not is_installment(t.description) and not any(self._is_from(r, t) for r in self.rows)
+        )
+
+        def fixed(kind: Kind) -> int:
             return sum(
                 b.amount_cents if b.paid_cents is None else b.paid_cents
                 for b in self.bills(month)
                 if b.kind is kind
             )
 
+        other = sum(t.amount_cents for t in loose if t.kind is Kind.income and not _is_refund(t))
         return _Known(
-            income=total(Kind.income) + sum(t.amount_cents for t in loose if t.kind is Kind.income),
-            bills=total(Kind.expense),
-            fixed_income=any(b.kind is Kind.income for b in self.bills(month)),
-            spent=sum(t.amount_cents for t in spent),
-            everyday=sum(t.amount_cents for t in spent if not is_installment(t.description)),
+            income=fixed(Kind.income) + other + max(0, refunds - total),
+            fixed_income=fixed(Kind.income),
+            bills=fixed(Kind.expense),
+            spent=max(0, total - refunds),
+            everyday=max(0, everyday - refunds),
         )
+
+    def late(self, month: str) -> list[BillRow]:
+        """Contas cadastradas depois do vencimento: começam a valer no mês que vem, mas neste o
+        dinheiro também entrou ou saiu. Só as que não têm um lançamento parecido."""
+        others = {b.transaction_id for i in (-1, 1) for b in self.bills(shift(month, i))}
+        items = [t for t in self._money.list_month(month) if t.id not in others]
+        return [
+            row
+            for row in self.rows
+            if row.first_month == shift(month, 1)
+            and not any(b.id == row.id for b in self.bills(month))
+            and not any(
+                t.kind is row.kind and (t.amount_cents == row.amount_cents or self._is_from(row, t))
+                for t in items
+            )
+        ]
+
+
+def _last_purchase(ctx: Context) -> date | None:
+    """Até que dia as faturas contam os gastos. None: não usa faturas, ou elas estão em dia."""
+    repo = CardsRepository(ctx.db)
+    last: dict[str, date] = {}
+    for statement in repo.statements():
+        if plain(statement.card) not in last:
+            last[plain(statement.card)] = max(i.date for i in repo.items(statement.id))
+    waiting = [day for day in last.values() if CLOSED < ctx.today - day <= GAVE_UP]
+    return min(waiting, default=None)
 
 
 def _average(values: list[int]) -> int:
@@ -81,34 +144,44 @@ def _split(price: int, parts: int) -> list[int]:
 
 def forecast(ctx: Context, args: OutlookArgs) -> Outlook:
     read, now = _Reader(ctx), month_of(ctx.today)
-    money = TransactionRepository(ctx.db)
-    # Só meses completos, como no custo de vida: o corrente ainda não terminou.
-    past = [shift(now, -i) for i in range(1, AVERAGE_OF + 1)]
-    complete = [read.known(m) for m in past if money.total(m, Kind.expense)]
+    learned = complete_months(ctx)
+    behind = _last_purchase(ctx)
+    if behind is not None:  # um mês sem a fatura dele parece barato
+        learned = [m for m in learned if day_in(m, 31) <= behind + CLOSED] or learned
+    complete = [read.known(m) for m in learned]
+    current = read.known(now)
     usual = _average([k.everyday for k in complete])
     # Na primeira vez não há mês completo: vale o que já entrou neste.
-    earned = _average([k.income for k in complete if k.income]) or read.known(now).income
+    earned = _average([k.income for k in complete if k.income]) or current.income
+    late = read.late(now)
+    expected = sum(r.amount_cents for r in late if r.kind is Kind.income)
     # Uma compra de dezembro vai na fatura que vence em janeiro.
     ahead = {shift(m.month, -1): m.total_cents for m in installments_ahead(ctx)}
 
     price = to_cents(args.price) if args.price is not None else None
-    count = max(SHOWN, args.installments, AHEAD)
-    fixed = any(read.known(shift(now, i)).fixed_income for i in (0, 1))
+    count = SHOWN if price is None else max(args.installments, AHEAD)
+    fixed = any(row.kind is Kind.income for row in read.rows)
     days = monthrange(ctx.today.year, ctx.today.month)[1]
     to_go = days - ctx.today.day + 1
+    rest = round(usual * to_go / days)
     months: list[MonthLeft] = []
     for i in range(count):
         month = shift(now, i)
-        known = read.known(month)
+        known = current if i == 0 else read.known(month)
         income = known.income if fixed else max(known.income, earned)
-        still = round(usual * to_go / days) if i == 0 else usual
+        bills, still = known.bills, usual
+        if i == 0:
+            income = max(income, known.fixed_income + expected)
+            bills += sum(r.amount_cents for r in late if r.kind is Kind.expense)
+            # Com a fatura por vir, o que falta aparecer pode já ter sido gasto.
+            still = rest if behind is None else max(rest, usual - known.everyday)
         installments = ahead.get(month, 0)
-        left = income - known.bills - known.spent - still - installments
+        left = income - bills - known.spent - still - installments
         months.append(
             MonthLeft(
                 month=month,
                 income_cents=income,
-                bills_cents=known.bills,
+                bills_cents=bills,
                 spent_cents=known.spent,
                 usual_cents=still,
                 installments_cents=installments,
@@ -118,14 +191,23 @@ def forecast(ctx: Context, args: OutlookArgs) -> Outlook:
             )
         )
 
-    income_known = any(m.income_cents for m in months)
-    first = months[0]
-    daily = max(0, first.left_cents + first.usual_cents) // to_go if income_known else None
+    income_known = fixed or earned > 0
+    daily = max(0, months[0].left_cents + rest) // to_go if income_known else None
+    notes: list[str] = []
+    if late:
+        notes.append(
+            f"Contei {listed([row.name for row in late])} também neste mês, mesmo sem o lançamento."
+        )
+    if behind is not None and usual:
+        notes.append(
+            f"As faturas contam até {behind:%d/%m}: daí em diante, usei o gasto de costume."
+        )
     result = Outlook(
         months=months[:SHOWN],
         income_known=income_known,
         income_guessed=income_known and not fixed,
         usual_months=len(complete),
+        notes=notes,
         daily_cents=daily,
         price_cents=price,
         installments=args.installments,
@@ -233,6 +315,7 @@ def outlook_text(data: Outlook) -> str:
         lines.append("Não há receita fixa cadastrada: usei o que costuma entrar.")
     if not data.usual_months:
         lines.append("Ainda não há um mês completo de gastos: o dia a dia ficou de fora da conta.")
+    lines += data.notes
     if data.reserve_percent is not None:
         lines.append(f"A compra equivale a {data.reserve_percent}% da reserva.")
     return "\n".join(lines)

@@ -9,7 +9,7 @@ from datetime import date
 from jarvis.core.command import Response
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
-from jarvis.core.text import WEEKDAYS
+from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.module import events_between
 from jarvis.modules.dayplan.models import DayProposal, PlanArgs, Slot, SlotKind
 from jarvis.modules.routine.models import DayItem, Unit
@@ -21,6 +21,7 @@ from jarvis.modules.training.module import next_workout
 # Em minutos desde a meia-noite.
 MORNING, NIGHT = 8 * 60, 22 * 60
 MIDNIGHT = 24 * 60
+EARLY = "04:00"  # antes disso ainda é a noite de ontem
 EVENT_LENGTH = 60  # compromisso sem hora de fim
 ITEM_LENGTH = 30  # horário da rotina sem fim, como "Acordar"
 TASK_LENGTH = 30
@@ -78,6 +79,10 @@ def _fixed(ctx: Context, items: list[DayItem], tasks: list[Task], args: PlanArgs
     for item in items:
         # "Aula, 19:00" na rotina e "Cálculo, 19:00" na agenda são a mesma coisa.
         same = item.habit_id is None and item.start_time in starts
+        # "Dormir, 00:30" é o fim deste dia, e não o começo: ali o plano já acabou.
+        bedtime = item.habit_id is None and plain(item.title).startswith("dormir")
+        if bedtime and (item.start_time or "") < EARLY:
+            continue
         if item.start_time and not same and item.level not in KEPT:
             kind = SlotKind.habit if item.habit_id else SlotKind.routine
             slots.append(
@@ -177,7 +182,7 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
     slots = _fixed(ctx, items, tasks, args)
     timed = {s.id for s in slots if s.kind is SlotKind.task}
 
-    routine = [_minutes(i.start_time) for i in items if i.start_time]
+    routine = [_minutes(i.start_time) for i in items if i.start_time and i.start_time >= EARLY]
     start, end = min([MORNING, *routine]), max([NIGHT, *routine])
     if day == ctx.today:
         now = ctx.local_now.hour * 60 + ctx.local_now.minute

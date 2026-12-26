@@ -24,6 +24,11 @@ class NoticeSettings(BaseModel):
     review_time: str | None  # aos domingos: convite para a revisão da semana
 
 
+class Coming(BaseModel):
+    title: str
+    date: date
+
+
 class DaySummary(BaseModel):
     date: date
     events: list[Event]  # a agenda do dia
@@ -32,6 +37,8 @@ class DaySummary(BaseModel):
     mode: str | None  # o modo do dia; None = rotina ainda vazia
     habits: list[str]  # hábitos em aberto
     bills: list[Bill]  # contas fixas que vencem em breve ou seguem em aberto
+    coming: list[Coming]  # provas e entregas dos próximos dias
+    daily_cents: int | None  # PREVISTO: quanto dá para gastar por dia; None = sem renda fixa
     spent_yesterday_cents: int
     month_expense_cents: int
     month_balance_cents: int

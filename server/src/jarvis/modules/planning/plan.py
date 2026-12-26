@@ -14,6 +14,7 @@ from jarvis.modules.planning.models import Bill, Budget, Freedom, Lookalike, Mon
 from jarvis.modules.planning.repository import BillRow, PlanningRepository
 
 AVERAGE_OF = 3  # meses completos na média do custo de vida
+FIRST_DAYS = 5  # quem começou a anotar até este dia tem o mês inteiro
 SHOWN_MONTHS = 6
 # Uma conta aparece em Hoje um pouco antes de vencer e não some logo depois.
 SOON = timedelta(days=3)
@@ -165,14 +166,23 @@ def flow(ctx: Context, month: str) -> MonthFlow:
     )
 
 
+def complete_months(ctx: Context) -> list[str]:
+    """Os últimos meses que ensinam o normal, do mais novo para o mais antigo. O corrente ainda não
+    terminou, e o primeiro só vale se foi anotado desde o começo: puxariam a média para baixo."""
+    money, now = TransactionRepository(ctx.db), month_of(ctx.today)
+    first = money.first_day()
+    if first is None:
+        return []
+    begin = month_of(first) if first.day <= FIRST_DAYS else shift(month_of(first), 1)
+    recent = [shift(now, -i) for i in range(1, AVERAGE_OF + 1)]
+    return [m for m in recent if m >= begin and money.total(m, Kind.expense)]
+
+
 def freedom(ctx: Context) -> Freedom:
     repo = PlanningRepository(ctx.db)
     reserve = repo.reserve()
     goal_months, informed = repo.settings()
-    now = month_of(ctx.today)
-    # Só meses completos: o mês corrente ainda não terminou e puxaria a média para baixo.
-    recent = [flow(ctx, shift(now, -i)) for i in range(1, AVERAGE_OF + 1)]
-    complete = [f for f in recent if f.expense_cents]
+    complete = [flow(ctx, month) for month in complete_months(ctx)]
     average = round(sum(f.expense_cents for f in complete) / len(complete)) if complete else None
     cost = informed or average
     with_income = [f for f in complete if f.income_cents]

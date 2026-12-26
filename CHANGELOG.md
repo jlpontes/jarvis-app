@@ -2,6 +2,23 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.13 (2026-12-26)
+
+Contas certas nos casos difíceis.
+
+- **O resumo da manhã olha para a frente:** diz as provas e entregas dos próximos 7 dias e quanto dá para gastar por
+  dia até o fim do mês.
+- **Previsão mais fiel:** o salário cadastrado depois do dia dele conta já neste mês, estorno não vira renda, um
+  valor igual a uma conta fixa não conta duas vezes, e fatura atrasada não faz o mês parecer barato. Quando ele supõe
+  algo, avisa.
+- **Contas fixas que começam no mês que vem** aparecem em Finanças, em vez de parecer que não foram salvas.
+- **Faltas:** duas aulas da mesma matéria no mesmo dia são uma falta só. Sem dizer o dia, vale a última aula que já
+  aconteceu, pulando feriados.
+- **Provas:** "Entrega do sofá", "Avaliação médica" e "Corrigir provas" não viram mais plano de estudo.
+- **Primeiros passos:** trocar de passo não apaga o que foi digitado, e turno da noite funciona.
+- **Comprovante:** a leitura não passa por cima do que você já escreveu.
+- **Calendário parado:** se um calendário assinado falha há mais de um dia, o Jarvis avisa em Hoje.
+
 ## 1.0.12 (2026-12-26)
 
 Primeiros passos.

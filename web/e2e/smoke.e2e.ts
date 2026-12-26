@@ -470,8 +470,12 @@ test('comprovante: a foto preenche o lançamento e só entra ao salvar', async (
   // A mesma foto de novo: ele avisa que já existe.
   await page.getByRole('button', { name: 'Lançar' }).click()
   await expect(sheet.getByRole('img')).toHaveCount(0)
+  await sheet.getByLabel('Descrição').fill('Café da manhã')
   await sheet.getByLabel('Foto do comprovante').setInputFiles(photo)
   await expect(sheet.getByRole('status')).toContainText('Já existe um lançamento assim: “Padaria do Sol”.')
+  // O que a pessoa já tinha escrito fica; o resto vem da foto.
+  await expect(sheet.getByLabel('Descrição')).toHaveValue('Café da manhã')
+  await expect(sheet.getByLabel('Valor (R$)')).toHaveValue('47,80')
 })
 
 test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', async ({ page }) => {
@@ -633,11 +637,26 @@ test('posso comprar? responde com a conta e não lança nada', async ({ page }) 
   await expect(card).toContainText('Ainda não cabe. R$ 90.000,00 à vista')
   await expect(card).toContainText('faltariam')
 
+  // Um preço sem sentido avisa, e a previsão continua na tela.
+  await card.getByLabel('Posso comprar?').fill('caro')
+  await card.getByRole('button', { name: 'Ver' }).click()
+  await expect(card.getByRole('alert')).toBeVisible()
+  await expect(card).toContainText('deve sobrar neste mês')
+
   await card.getByLabel('Posso comprar?').fill('500')
   await card.getByLabel('Como').selectOption('10')
   await card.getByRole('button', { name: 'Ver' }).click()
   await expect(card).toContainText('Cabe. R$ 500,00 em 10x')
   await expect(card).toContainText('Nada foi lançado.')
+
+  // Venceu antes de ser cadastrada: só vale no mês que vem, e a tela diz isso.
+  if (Number(saoPauloDate().slice(8)) > 1) {
+    await page.request.post('/api/planejamento/nova_conta', { data: { name: 'Aluguel de teste', amount: 10, day: 1 } })
+    await page.reload()
+    await expect(page.getByText(/^A partir de .*Aluguel de teste/)).toBeVisible()
+    await expect(card).toContainText('Aluguel de teste também neste mês')
+    await page.request.post('/api/planejamento/encerrar_conta', { data: { bill: 'Aluguel de teste' } })
+  }
   await page.request.post('/api/planejamento/encerrar_conta', { data: { bill: 'Salário de teste' } })
 })
 
@@ -680,6 +699,11 @@ test('primeiros passos: cadastra uma aula e pula o que não usa', async ({ page 
   }
   await show(/^Aulas do semestre/)
   await page.getByLabel('Matéria').fill('Química de teste')
+  // Olhar outro passo não apaga o que foi digitado.
+  await page.getByRole('button', { name: /^Fatura do cartão/ }).click()
+  await expect(page.getByLabel('Matéria')).toBeHidden()
+  await show(/^Aulas do semestre/)
+  await expect(page.getByLabel('Matéria')).toHaveValue('Química de teste')
   await page.getByLabel('Dia', { exact: true }).selectOption({ label: 'Quarta' })
   await page.getByLabel('Começa').fill('06:10')
   await page.getByLabel('Até', { exact: true }).fill(saoPauloDate(-90))

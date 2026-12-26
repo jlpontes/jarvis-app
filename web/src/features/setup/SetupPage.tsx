@@ -52,8 +52,8 @@ export function SetupPage() {
               step={step}
               open={open === step.key}
               onToggle={() => setChosen(open === step.key ? 'none' : step.key)}
-              onDone={() => setChosen(null)}
-              onStay={() => setChosen(step.key)}
+              onDone={() => setChosen((now) => (now === step.key ? null : now))}
+              onStay={() => setChosen((now) => now ?? step.key)}
             />
           ))}
         </ol>
@@ -69,6 +69,9 @@ function StepRow({ step, open, onToggle, onDone, onStay }: RowProps) {
   const skip = useSetupAction('/api/inicio/pular')
   const done = step.state === 'done'
   const screen = SCREENS[step.key]
+  // Aberto uma vez, continua montado: fechar para olhar outro passo não apaga o que foi digitado.
+  const [seen, setSeen] = useState(open)
+  if (open && !seen) setSeen(true)
   return (
     <li>
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left">
@@ -88,8 +91,9 @@ function StepRow({ step, open, onToggle, onDone, onStay }: RowProps) {
         </span>
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
-      {open && (
-        <div className="flex flex-col gap-4 px-4 pb-5 sm:pl-13">
+      {seen && (
+        <div hidden={!open}>
+          <div className="flex flex-col gap-4 px-4 pb-5 sm:pl-13">
           <StepForm step={step} onDone={onDone} onStay={onStay} />
           <div className="flex flex-wrap items-center gap-x-4">
             {(done || step.key === 'statement' || step.key === 'investments') && (
@@ -107,6 +111,7 @@ function StepRow({ step, open, onToggle, onDone, onStay }: RowProps) {
                 {step.state === 'todo' ? 'Não uso, pular' : 'Quero este passo'}
               </Button>
             )}
+          </div>
           </div>
         </div>
       )}
