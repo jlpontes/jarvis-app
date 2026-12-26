@@ -116,3 +116,17 @@ def test_timed_tasks_are_never_lost_or_repeated(dispatch: Dispatch) -> None:
     ok(dispatch, "tarefas", "add", title="Amanhã", due_date="2026-11-18", due_time="10:00")
     assert plan(dispatch) == [("12:00", "12:30", "Cedo", True)]
     assert plan(dispatch, date="2026-11-18") == [("10:00", "10:30", "Amanhã", False)]
+
+
+def test_bedtime_after_midnight_closes_the_day(dispatch: Dispatch) -> None:
+    read = habit(dispatch, "Leitura")
+    items = [
+        {"title": "Dormir", "start_time": "00:30"},
+        {"title": "Acordar", "start_time": "08:00"},
+        {"title": "Trabalho", "start_time": "09:00", "end_time": "18:00"},
+        {"habit_id": read, "target": 20},
+    ]
+    routine(dispatch, *items)
+    slots = plan(dispatch, date="2026-11-18")
+    assert ("08:30", "08:50", "Leitura", True) in slots
+    assert not any(title == "Dormir" for _, _, title, _ in slots)

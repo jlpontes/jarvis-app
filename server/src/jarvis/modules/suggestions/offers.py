@@ -3,7 +3,6 @@
 São regras simples, sem IA: dá para explicar cada uma, e nenhuma muda nada antes do ok.
 """
 
-import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -14,6 +13,8 @@ from jarvis.core.module import Context
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.models import Event
 from jarvis.modules.agenda.module import events_between, holidays_between
+from jarvis.modules.agenda.repository import AgendaRepository
+from jarvis.modules.dayplan.exams import STUDY, Work, exams_until, subject_words
 from jarvis.modules.dayplan.module import free_time
 from jarvis.modules.routine.models import Mode
 from jarvis.modules.routine.plan import Planner
@@ -23,13 +24,9 @@ from jarvis.modules.tasks.repository import TaskRepository
 
 SOON = timedelta(days=10)
 MANY_LATE = 3
+QUIET = timedelta(days=1)
 _CLASS_WORDS = ("aula", "disciplina", "faculdade", "laboratorio")
 _TRIP_WORDS = ("viagem", "voo")
-_EXAM = re.compile(r"\b(provas?|p[1-4]|vestibular|certificacao|avaliacao)\b")
-_NOT_EXAM = re.compile(r"\bprova de (roupa|vestido|terno|bolo|doces?)\b|\bavaliacao fisica\b")
-_DELIVERY = re.compile(r"\b(entreg(a|ar)|seminario)\b")
-_STUDY = re.compile(r"\b(estud(ar|o)|revisar|revisao|adiantar)\b")
-_GENERIC = {"prova", "provas", "avaliacao", "entrega", "entregar", "trabalho", "seminario"}
 STUDY_AHEAD = timedelta(days=10)
 STUDY_LENGTH = 50
 WORK_END, REST_START = 18 * 60, 9 * 60  # em minutos: nos dias úteis, só depois do expediente
@@ -145,29 +142,13 @@ def nothing_on_holiday(ctx: Context) -> Iterator[Offer]:
             )
 
 
-def _exams(ctx: Context) -> Iterator[tuple[str, date]]:
-    """As provas e entregas dos próximos dias, na agenda ou nas tarefas."""
-    last = ctx.today + STUDY_AHEAD
-    found = [(e.title, e.date) for e in events_between(ctx, ctx.today, last) if not e.weekly]
-    found += [
-        (t.title, t.due_date)
-        for t in TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
-        if t.due_date and t.due_date <= last and not t.repeat
-    ]
-    for title, day in sorted(found, key=lambda pair: pair[1]):
-        name = plain(title)
-        exam = _EXAM.search(name) and not _NOT_EXAM.search(name)
-        if day > ctx.today and (exam or _DELIVERY.search(name)) and not _STUDY.search(name):
-            yield title, day
-
-
 def study_before(ctx: Context) -> Iterator[Offer]:
     """Uma prova ou entrega vem aí: separar tempo antes dela, em dias espaçados."""
     waiting = [plain(t.title) for t in TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)]
-    for title, exam in _exams(ctx):
+    for title, exam, work in exams_until(ctx, ctx.today + STUDY_AHEAD):
         name = plain(title)
-        subject = {w for w in re.findall(r"\w+", name) if len(w) > 3} - _GENERIC
-        if any(_STUDY.search(t) and (name in t or subject & set(t.split())) for t in waiting):
+        subject = subject_words(title)
+        if any(STUDY.search(t) and (name in t or subject & subject_words(t)) for t in waiting):
             continue  # já se organizou para esta
         free: list[tuple[date, int]] = []
         for i in range(1, (exam - ctx.today).days):
@@ -180,7 +161,7 @@ def study_before(ctx: Context) -> Iterator[Offer]:
             continue
         # Espaçado fixa mais que tudo na véspera: o primeiro, o do meio e o último dia livre.
         chosen = list(dict.fromkeys([free[0], free[len(free) // 2], free[-1]]))
-        verb = "Adiantar" if _DELIVERY.search(name) and not _EXAM.search(name) else "Estudar"
+        verb = "Adiantar" if work is Work.delivery else "Estudar"
         when = "; ".join(f"{_when(day)}, às {_clock(at)}" for day, at in chosen)
         yield Offer(
             key=f"study:{name}:{exam.isoformat()}",
@@ -230,6 +211,25 @@ def late_tasks(ctx: Context) -> Iterator[Offer]:
     )
 
 
+def quiet_calendar(ctx: Context) -> Iterator[Offer]:
+    """Um calendário assinado parou de responder: a agenda pode estar velha sem parecer."""
+    for feed in AgendaRepository(ctx.db).feeds():
+        if feed.error and (feed.fetched_at is None or ctx.now - feed.fetched_at > QUIET):
+            since = (
+                f"A última cópia é de {feed.fetched_at.astimezone(ctx.tz):%d/%m}."
+                if feed.fetched_at
+                else "Ainda não consegui ler nenhuma vez."
+            )
+            yield Offer(
+                key=f"calendar:{feed.name}",
+                title=f"O calendário {feed.name} parou de atualizar",
+                detail=f"{since} O endereço pode ter mudado: no Mac, rode make agenda.",
+                accept="Ver",
+                link="/agenda",
+                again=3,
+            )
+
+
 # Na ordem em que aparecem.
 SOURCES: list[Source] = [
     nothing_on_holiday,
@@ -237,4 +237,5 @@ SOURCES: list[Source] = [
     holiday_mode,
     mode_from_agenda,
     late_tasks,
+    quiet_calendar,
 ]

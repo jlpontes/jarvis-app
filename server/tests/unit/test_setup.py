@@ -34,7 +34,8 @@ def test_everything_is_missing_at_first(dispatch: Dispatch) -> None:
         ("income", "planejamento", "nova_conta",
          {"name": "Salário", "amount": 3000, "day": 5, "kind": "income"}),
         ("bills", "planejamento", "nova_conta", {"name": "Internet", "amount": 100, "day": 5}),
-        ("classes", "agenda", "criar", {"title": "Cálculo", "date": "2026-11-17", "weekly": True}),
+        ("classes", "agenda", "criar",
+         {"title": "Cálculo", "date": "2026-11-17", "weekly": True, "until": "2026-12-15"}),
         ("reserve", "planejamento", "atualizar_liberdade", {"reserve": 5000}),
         ("investments", "investimentos", "novo", {"name": "CDB", "rate": 100, "balance": 10}),
         ("routine", "rotina", "salvar_modo",
@@ -82,3 +83,22 @@ def test_a_bad_routine_leaves_nothing_behind(dispatch: Dispatch) -> None:
     assert not dispatch("inicio", "montar_rotina", habits=[{**GYM, "target": None}]).ok
     config = ok(dispatch, "rotina", "configuracao").data
     assert config.habits == [] and not any(m.items for m in config.modes)
+
+
+def test_the_night_shift_crosses_midnight(dispatch: Dispatch) -> None:
+    ok(dispatch, "inicio", "montar_rotina", work_start="22:00", work_end="06:00", habits=[])
+    modes = ok(dispatch, "rotina", "configuracao").data.modes
+    work = [(i.start_time, i.end_time) for i in modes[0].items]
+    assert sorted(work) == [("00:00", "06:00"), ("22:00", "23:59")]
+
+
+def test_a_weekly_appointment_is_not_a_semester(dispatch: Dispatch) -> None:
+    ok(dispatch, "agenda", "criar", title="Terapia", date="2026-11-17", weekly=True)
+    assert states(dispatch)["classes"] == "todo"
+
+
+def test_a_known_habit_takes_the_new_choices(dispatch: Dispatch) -> None:
+    ok(dispatch, "rotina", "salvar_habito", name="Academia", unit="minutes", weekly_target=2)
+    ok(dispatch, "inicio", "montar_rotina", habits=[GYM])
+    [gym] = ok(dispatch, "rotina", "configuracao").data.habits
+    assert gym.weekly_target == 3

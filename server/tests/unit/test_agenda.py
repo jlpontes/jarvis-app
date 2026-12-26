@@ -1,6 +1,6 @@
 """Agenda: compromissos próprios e calendários assinados. FIXED_NOW é terça-feira, 17/11/2026."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
@@ -160,7 +160,7 @@ def semester(dispatch: Dispatch, title: str = "Cálculo") -> None:
 
 def test_absences_count_against_the_limit(dispatch: Dispatch) -> None:
     semester(dispatch)
-    said = ok(dispatch, "faltar", title="calculo")  # sem dia: a última aula, que é hoje
+    said = ok(dispatch, "faltar", title="calculo", date="2026-11-17")
     assert said.message == (
         "Falta em 17/11. Cálculo: 1 falta em 14 dias de aula, limite 3; ainda dá para faltar 2."
     )
@@ -182,10 +182,16 @@ def test_absences_count_against_the_limit(dispatch: Dispatch) -> None:
 def test_a_class_that_did_not_happen_is_not_an_absence(dispatch: Dispatch) -> None:
     semester(dispatch)
     ok(dispatch, "pular", id=1, date="2026-11-17")
-    data = ok(dispatch, "faltar", title="Cálculo").data
+    data = ok(dispatch, "faltar", title="Cálculo").data  # sem dia: a última que teve
     assert [d.day for d in data.missed] == [12] and data.classes == 13
     refused = dispatch("agenda", "faltar", title="Cálculo", date="2026-11-17")
     assert refused.message == "Não houve Cálculo em 17/11."
+    # Cancelada depois de marcada: a falta deixa de contar, e volta se a aula voltar.
+    ok(dispatch, "pular", id=2, date="2026-11-12")
+    [after] = ok(dispatch, "faltas").data
+    assert after.missed == [] and after.classes == 12
+    ok(dispatch, "faltar", title="Cálculo", date="2026-11-12", missed=False)
+    assert "Não há falta" in dispatch("agenda", "faltar", title="Cálculo", missed=False).message
 
 
 def test_absence_needs_a_known_class(dispatch: Dispatch) -> None:
@@ -204,3 +210,49 @@ def test_without_the_end_of_the_semester_there_is_no_limit(dispatch: Dispatch) -
     assert said.data.limit is None and "não sei o limite" in said.message
     ok(dispatch, "faltar", title="Inglês", missed=False)
     assert ok(dispatch, "faltas").data == []
+
+
+def test_without_a_day_the_absence_is_in_the_last_class_held(dispatch: Dispatch) -> None:
+    ok(dispatch, "criar", title="Física", date="2026-10-26", start_time="19:00", weekly=True,
+       until="2026-12-14")  # fmt: skip
+    # Dia 3: a segunda anterior foi Finados, então vale a de 26/10.
+    after_holiday = datetime(2026, 11, 3, 15, 0, tzinfo=UTC)
+    assert ok(dispatch, "faltar", title="Física", now=after_holiday).message.startswith(
+        "Falta em 26/10."
+    )
+    # Dia 9, ao meio-dia: a aula de hoje, às 19h, ainda não aconteceu.
+    today = datetime(2026, 11, 9, 15, 0, tzinfo=UTC)
+    assert "Falta em 26/10" in ok(dispatch, "faltar", title="Física", now=today).message
+    night = datetime(2026, 11, 9, 23, 0, tzinfo=UTC)
+    assert "Falta em 09/11" in ok(dispatch, "faltar", title="Física", now=night).message
+
+
+def test_two_classes_in_one_night_are_one_day(dispatch: Dispatch) -> None:
+    for start in ("19:00", "20:50"):
+        ok(dispatch, "criar", title="Cálculo", date="2026-11-03", start_time=start, weekly=True,
+           until="2026-12-15")  # fmt: skip
+    data = ok(dispatch, "faltar", title="Cálculo", date="2026-11-10").data
+    assert (data.classes, data.limit, len(data.missed), data.left) == (7, 1, 1, 0)
+    assert ok(dispatch, "faltar", title="Cálculo", date="2026-11-10", missed=False).data.left == 1
+
+
+def test_an_absence_survives_a_change_of_day(dispatch: Dispatch) -> None:
+    ok(dispatch, "criar", title="Redes", date="2026-11-02", weekly=True, until="2026-12-16")
+    ok(dispatch, "faltar", title="Redes", date="2026-11-09")
+    ok(dispatch, "editar", id=1, date="2026-11-18")
+    [data] = ok(dispatch, "faltas").data
+    assert len(data.missed) == 1 and data.classes == 6
+    ok(dispatch, "faltar", title="Redes", date="2026-11-09", missed=False)
+    assert ok(dispatch, "faltas").data[0].missed == []
+
+
+def test_last_semester_stays_out(dispatch: Dispatch) -> None:
+    ok(dispatch, "criar", title="Cálculo I", date="2026-08-03", weekly=True, until="2026-11-09")
+    ok(dispatch, "criar", title="Inglês", date="2026-08-04", weekly=True, until="2026-11-10")
+    ok(dispatch, "faltar", title="Inglês", date="2026-11-10")
+    ok(dispatch, "criar", title="Cálculo II", date="2026-11-11", weekly=True, until="2026-12-16")
+    ok(dispatch, "criar", title="Inglês", date="2026-11-11", weekly=True, until="2026-12-16")
+    said = ok(dispatch, "faltar", title="cálculo")
+    assert said.data.title == "Cálculo II"
+    english = next(a for a in ok(dispatch, "faltas").data if a.title == "Inglês")
+    assert english.missed == [] and english.classes == 6

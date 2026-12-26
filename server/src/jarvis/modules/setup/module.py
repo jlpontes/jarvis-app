@@ -43,6 +43,7 @@ STEPS: list[tuple[StepKey, str, str]] = [
     (StepKey.statement, "Fatura do cartão", "Separa os gastos e mostra as próximas parcelas."),
     (StepKey.investments, "Investimentos", "Estima o rendimento de cada dia pelo CDI."),
 ]
+LONGEST_SHIFT = 14  # horas; mais que isso é hora trocada
 _HIDDEN = "setup:hidden"
 
 
@@ -59,7 +60,8 @@ def _is_done(ctx: Context, key: StepKey) -> bool:
             return any(bill.kind is kind for bill in PlanningRepository(ctx.db).bills())
         case StepKey.classes:
             repo = AgendaRepository(ctx.db)
-            return bool(repo.weekly()) or bool(repo.feeds())
+            # Terapia toda semana não é aula: aula tem fim de semestre.
+            return any(row.until for row in repo.weekly()) or bool(repo.feeds())
         case StepKey.reserve:
             return PlanningRepository(ctx.db).reserve() is not None
         case StepKey.statement:
@@ -85,6 +87,17 @@ def setup(ctx: Context) -> Setup:
     ]
     left = sum(step.state is StepState.todo for step in steps)
     return Setup(steps=steps, left=left, hidden=_HIDDEN in skipped)
+
+
+def _work(start: str, end: str | None) -> list[dict[str, Any]]:
+    """O turno da noite vira dois pedaços, um de cada lado da meia-noite."""
+    if end is None or end > start:
+        return [{"title": "Trabalho", "start_time": start, "end_time": end}]
+    hours = 24 + int(end[:2]) - int(start[:2])
+    if hours > LONGEST_SHIFT:
+        raise JarvisError(f"De {start} às {end} seriam {hours} horas de trabalho. Confira.")
+    night = {"title": "Trabalho", "start_time": start, "end_time": "23:59"}
+    return [night, {"title": "Trabalho", "start_time": "00:00", "end_time": end}]
 
 
 def _line(habit: HabitIn, habit_id: int, small: bool) -> dict[str, Any]:
@@ -164,9 +177,8 @@ class SetupModule(Module):
                 raise JarvisError("Há dois hábitos com o mesmo nome.")
             known = {plain(h.name): h.id for h in RoutineRepository(ctx.db).habits()}
             for habit in args.habits:
-                if plain(habit.name) not in known:
-                    fields = habit.model_dump(include={"name", "unit", "weekly_target", "north"})
-                    self._run(ctx, "salvar_habito", **fields)
+                fields = habit.model_dump(include={"name", "unit", "weekly_target", "north"})
+                self._run(ctx, "salvar_habito", id=known.get(plain(habit.name)), **fields)
             ids = {plain(h.name): h.id for h in RoutineRepository(ctx.db).habits()}
             for mode in modes:
                 items = self._items(mode, args, ids)
@@ -187,9 +199,7 @@ class SetupModule(Module):
         if args.wake and not (weekend or trip):
             items.append({"title": "Acordar", "start_time": args.wake})
         if args.work_start and not (weekend or trip):
-            items.append(
-                {"title": "Trabalho", "start_time": args.work_start, "end_time": args.work_end}
-            )
+            items += _work(args.work_start, args.work_end)
         for habit in args.habits:
             if habit.where is not Where.all and (habit.where is Where.weekend) != weekend:
                 continue

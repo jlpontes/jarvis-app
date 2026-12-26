@@ -16,6 +16,7 @@ from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
 from jarvis.modules.agenda.module import AgendaModule
+from jarvis.modules.cards.module import CardsModule
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.notices.module import NoticesModule
@@ -54,6 +55,7 @@ class World:
             AgendaModule(),
             FinanceModule(),
             PlanningModule(),
+            CardsModule(),
             LearningModule(),
             RoutineModule(),
             ReviewModule(),
@@ -331,3 +333,17 @@ def test_one_broken_notice_does_not_silence_the_others(
     world.do("07:00", "avisos", "configurar", summary_time="08:00")
     world.do("07:00", "tarefas", "add", title="Ligar", due_time="09:00")
     assert world.tick("09:00") == [("Lembrete das 09:00", "Ligar")]
+
+
+def test_summary_looks_ahead(world: World) -> None:
+    world.do("07:00", "agenda", "criar", title="Prova de Cálculo", date="2026-11-20")
+    world.do("07:00", "agenda", "criar", title="Prova final", date="2026-11-30")  # ainda longe
+    world.do("07:00", "tarefas", "add", title="Entregar o projeto", due_date="2026-11-18")
+    world.do("07:00", "planejamento", "nova_conta", name="Salário", amount=1400, day=25,
+             kind="income")  # fmt: skip
+    data = world.do("08:00", "avisos", "resumo")
+    assert "Vem aí: Entregar o projeto amanhã, Prova de Cálculo em 3 dias." in data.message
+    assert "Previsto: dá para gastar até R$ 100,00 por dia neste mês." in data.message
+    world.do("07:00", "avisos", "configurar", summary_time="8h")
+    [(_, text)] = world.tick("08:00")
+    assert "Vem aí: Entregar o projeto amanhã." in text and "R$ 100,00 por dia" in text

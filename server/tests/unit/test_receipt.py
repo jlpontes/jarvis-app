@@ -79,6 +79,8 @@ def test_a_receipt_becomes_a_draft(ctx: Context, dispatch: Dispatch) -> None:
         ({"data": "05/NOV/2026"}, "date", date(2026, 11, 5)),
         ({"data": "05/11 09:14"}, "date", date(2026, 11, 5)),
         ({"data": "20 dez"}, "date", date(2025, 12, 20)),
+        ({"data": "05/11 14h30"}, "date", date(2026, 11, 5)),  # 14 é a hora, não o ano
+        ({"data": "5 nov, 14h30"}, "date", date(2026, 11, 5)),
         ({"data": "2026 19:41:07"}, "date", None),  # o dia ficou fora da foto
         ({"data": "31/02/2026"}, "date", None),
         ({"data": "16/12/2026"}, "date", None),  # no futuro: leu errado

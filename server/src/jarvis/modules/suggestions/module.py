@@ -84,13 +84,12 @@ class SuggestionsModule(Module):
 
     @staticmethod
     def _gone(ctx: Context, command: Command) -> bool:
-        """A tarefa foi apagada depois de aceita: as outras ainda podem voltar."""
+        """A tarefa foi apagada ou, na hora de apagar, já estava feita: fica como está."""
         task_id = command.args.get("id")
-        return (
-            command.module == "tarefas"
-            and isinstance(task_id, int)
-            and TaskRepository(ctx.db).find(task_id) is None
-        )
+        if command.module != "tarefas" or not isinstance(task_id, int):
+            return False
+        task = TaskRepository(ctx.db).find(task_id)
+        return task is None or (command.action == "remover" and task.done)
 
     def _result(self, ctx: Context, message: str, undo: bool = False) -> Response[SuggestionResult]:
         return Response.success(message, SuggestionResult(left=self._shown(ctx), can_undo=undo))

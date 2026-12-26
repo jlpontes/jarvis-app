@@ -5,8 +5,10 @@ from typing import Any
 
 import pytest
 
+from jarvis.core.database import Database
 from jarvis.core.holidays import holiday
 from jarvis.core.module import Context
+from jarvis.modules.agenda.repository import AgendaRepository
 from jarvis.modules.suggestions import offers
 from tests.conftest import FIXED_NOW, Dispatch
 
@@ -340,6 +342,28 @@ def test_study_blocks_before_an_exam(dispatch: Dispatch) -> None:
         ("Prova de roupa", "2026-11-20", False),
         ("Estudar para a prova", "2026-11-20", False),
         ("Dentista", "2026-11-20", False),
+        ("Prova final de Química", "2026-11-20", True),
+        ("Seminário de História", "2026-11-20", True),
+        ("Entregar relatório de estágio", "2026-11-20", True),
+        ("Avaliação bimestral", "2026-11-20", True),
+        *(
+            (title, "2026-11-20", False)
+            for title in (
+                "Entrega do sofá",
+                "Receber entrega da loja",
+                "Entregar as chaves",
+                "Avaliação médica",
+                "Avaliação do imóvel",
+                "Avaliação de desempenho",
+                "Prova de vida",
+                "Corrigir provas",
+                "Aplicar prova do 2º ano",
+                "Resultado da prova",
+                "Corrida P3",
+                "Exame de sangue",
+                "Projeto da cozinha",
+            )
+        ),
         ("Prova de História", "2026-11-18", False),  # é amanhã: não há dia no meio
         ("Prova de História", "2026-12-10", False),  # ainda longe
     ],
@@ -362,3 +386,38 @@ def test_two_exams_do_not_share_the_same_hour(dispatch: Dispatch) -> None:
     ok(dispatch, "sugestoes", "aceitar", key=study(dispatch)[0].key)
     ok(dispatch, "sugestoes", "aceitar", key=study(dispatch)[0].key)
     assert [t.due_time for t in ok(dispatch, "tarefas", "listar").data] == ["18:00", "18:50"]
+
+
+def test_a_calendar_that_stopped(dispatch: Dispatch, db: Database) -> None:
+    repo = AgendaRepository(db)
+    repo.replace_feed("Faculdade", [], FIXED_NOW - timedelta(hours=20))
+    repo.feed_failed("Faculdade", "sem resposta")
+    assert titles(dispatch) == []  # uma falha passageira não incomoda
+    later = FIXED_NOW + timedelta(hours=5)
+    assert titles(dispatch, later) == ["O calendário Faculdade parou de atualizar"]
+    repo.replace_feed("Faculdade", [], later)
+    assert titles(dispatch, later) == []
+
+
+def test_subjects_of_the_week_help_to_recognize(dispatch: Dispatch) -> None:
+    exam(dispatch, "Redes de computadores", "2026-11-12", weekly=True, until="2026-12-17")
+    for title in ("Avaliação de Redes", "Trabalho de Redes", "Exame de sangue"):
+        exam(dispatch, title, "2026-11-20")
+    assert len(study(dispatch)) == 2
+    ok(dispatch, "sugestoes", "aceitar", key=study(dispatch)[0].key)
+
+
+def test_organizing_one_exam_keeps_the_offer_of_the_other(dispatch: Dispatch) -> None:
+    exam(dispatch, "Prova final de Física", "2026-11-23")
+    exam(dispatch, "Prova final de Química", "2026-11-25")
+    ok(dispatch, "sugestoes", "aceitar", key=study(dispatch)[0].key)
+    assert [s.title for s in study(dispatch)] == ["“Prova final de Química” é quarta, 25/11"]
+
+
+def test_undo_keeps_what_was_already_studied(dispatch: Dispatch) -> None:
+    exam(dispatch, "Prova de Física", "2026-11-23")
+    offer = study(dispatch)[0].key
+    ok(dispatch, "sugestoes", "aceitar", key=offer)
+    ok(dispatch, "tarefas", "feito", id=1)
+    ok(dispatch, "sugestoes", "desfazer", key=offer)
+    assert [t.id for t in ok(dispatch, "tarefas", "listar", filter="all").data] == [1]
