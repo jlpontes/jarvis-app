@@ -2503,9 +2503,14 @@ export interface components {
         };
         /**
          * CloseDayArgs
-         * @description `text` ausente não mexe na nota do dia.
+         * @description `text` ausente não mexe na nota do dia. `date`: a tela pode ter virado a meia-noite.
          */
         CloseDayArgs: {
+            /**
+             * Dia
+             * @description Vazio = hoje
+             */
+            date?: string | null;
             /** Como foi o dia */
             text?: string | null;
             /** Hábitos feitos */

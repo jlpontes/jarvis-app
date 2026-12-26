@@ -68,9 +68,12 @@ export function TodayPage() {
             <>
               <SetupCard />
               <Suggestions />
-              <RitualCards hour={now.getHours()} />
             </>
           )}
+          {/* Só escondido: o que a pessoa já escreveu sobre o dia não se perde. */}
+          <div className={focus ? 'hidden' : 'contents'}>
+            <RitualCards hour={now.getHours()} />
+          </div>
           <Routine focusing={focus !== null} />
           <PlanCard today={todayISO(now)} />
           {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}

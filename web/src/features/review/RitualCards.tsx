@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { formatAmount, isKept } from '@/features/routine/day'
 import { useDay } from '@/features/routine/useRoutine'
-import { formatWeek, todayISO } from '@/lib/dates'
+import { formatDue, formatWeek, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useDayClosed } from './useDayClosed'
 import { useCloseDay, useRituals } from './useReview'
@@ -18,9 +18,13 @@ const LATE = 21
 
 /** Os rituais na hora deles: a revisão no domingo, a linha do dia à noite. Fora disso, nada. */
 export function RitualCards({ hour }: { hour: number }) {
-  const rituals = useRituals()
-  if (!rituals.data) return null
-  const { note, focus, review_week } = rituals.data
+  const today = todayISO()
+  const rituals = useRituals(today)
+  // O que a pessoa começou a escrever segura o cartão como estava, mesmo que o dia vire no meio.
+  const [draft, setDraft] = useState<Closing | null>(null)
+  if (!rituals.data && !draft) return null
+  const { note = null, focus = null, review_week = null, usual = [] } = rituals.data ?? {}
+  const closing = draft ?? { day: today, saved: note, usual }
   return (
     <>
       {review_week && (
@@ -42,26 +46,39 @@ export function RitualCards({ hour }: { hour: number }) {
           <span className="font-medium break-words">{focus}</span>
         </p>
       )}
-      {hour >= EVENING && <CloseDay key={note ?? ''} saved={note} usual={rituals.data.usual} late={hour >= LATE} />}
+      {(hour >= EVENING || draft) && (
+        <CloseDay
+          key={`${closing.day}:${closing.saved ?? ''}`}
+          {...closing}
+          today={today}
+          latest={closing.day === today ? note : closing.saved}
+          late={hour >= LATE || draft !== null}
+          onDraft={(started) => setDraft(started ? closing : null)}
+        />
+      )}
     </>
   )
 }
 
+type Closing = { day: string; saved: string | null; usual: number[] }
+type CloseDayProps = Closing & { today: string; latest: string | null; late: boolean; onDraft: (started: boolean) => void }
+
 /** Tudo de uma vez: os hábitos em aberto como fichas e uma linha sobre o dia. */
-function CloseDay({ saved, usual, late }: { saved: string | null; usual: number[]; late: boolean }) {
-  const day = useDay(todayISO())
-  const open = (day.data?.items ?? []).filter((item) => item.habit_id !== null && item.target && !isKept(item) && !item.optional)
+function CloseDay({ day, saved, usual, today, latest, late, onDraft }: CloseDayProps) {
+  const plan = useDay(day)
+  const open = (plan.data?.items ?? []).filter((item) => item.habit_id !== null && item.target && !isKept(item) && !item.optional)
   // Só o que a pessoa quase sempre faz já vem marcado, e ela vê antes de confirmar.
   const [touched, setTouched] = useState<Record<number, boolean>>({})
   const marked = (item: DayItem) => touched[item.habit_id ?? 0] ?? usual.includes(item.habit_id ?? 0)
   const [text, setText] = useState(saved ?? '')
   const [editing, setEditing] = useState(false)
-  const [closed, setClosed] = useDayClosed(todayISO())
+  const [closed, setClosed] = useDayClosed(day)
   const [opened, setOpened] = useState(false)
   const close = useCloseDay(
     () => {
       setEditing(false)
       setClosed(true)
+      onDraft(false)
     },
     () => setClosed(false),
   )
@@ -113,10 +130,13 @@ function CloseDay({ saved, usual, late }: { saved: string | null; usual: number[
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
+    // A conversa pode ter acrescentado algo ao diário enquanto a pessoa escrevia aqui.
+    const added = latest?.startsWith(saved ?? '') ? latest.slice((saved ?? '').length).trim() : ''
     close.mutate({
-      ...(text.trim() !== (saved ?? '') && { text }),
+      day,
+      ...(text.trim() !== (saved ?? '') && { text: [text.trim(), added].filter(Boolean).join('\n') }),
       done: open.filter((item) => marked(item)),
-      before: saved,
+      before: latest,
     })
   }
   const nothing = text.trim() === (saved ?? '') && !open.some(marked)
@@ -127,7 +147,7 @@ function CloseDay({ saved, usual, late }: { saved: string | null; usual: number[
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
             <Moon className="size-4 text-primary" aria-hidden />
-            Hoje também teve:
+            <span className="first-letter:uppercase">{formatDue(day, today)} também teve:</span>
           </legend>
           <div className="flex flex-wrap gap-2">
             {open.map((item) => (
@@ -135,7 +155,10 @@ function CloseDay({ saved, usual, late }: { saved: string | null; usual: number[
                 key={item.habit_id}
                 type="button"
                 aria-pressed={marked(item)}
-                onClick={() => setTouched({ ...touched, [item.habit_id ?? 0]: !marked(item) })}
+                onClick={() => {
+                  setTouched({ ...touched, [item.habit_id ?? 0]: !marked(item) })
+                  onDraft(true)
+                }}
                 className={cn(
                   'flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm text-muted-foreground transition-colors',
                   marked(item) && 'border-primary bg-accent font-medium text-accent-foreground',
@@ -151,12 +174,16 @@ function CloseDay({ saved, usual, late }: { saved: string | null; usual: number[
       )}
       <label htmlFor="day-note" className="flex items-center gap-2 text-sm font-medium">
         {open.length === 0 && <Moon className="size-4 text-primary" aria-hidden />}
-        Como foi o dia? {open.length > 0 && <span className="font-normal text-muted-foreground">(opcional)</span>}
+        {day === today ? 'Como foi o dia?' : `Como foi o dia (${formatDue(day, today)})?`}{' '}
+        {open.length > 0 && <span className="font-normal text-muted-foreground">(opcional)</span>}
       </label>
       <Textarea
         id="day-note"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value)
+          onDraft(e.target.value.trim() !== (saved ?? ''))
+        }}
         placeholder="Uma linha basta: o que valeu, o que aprendi."
         maxLength={4000}
         className="min-h-14"

@@ -256,6 +256,21 @@ test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ pa
   await expect(page.getByText('Escolhido por você')).toBeHidden()
 })
 
+test('fechar o dia: a meia-noite não apaga nem troca o dia', async ({ page }) => {
+  const today = new Date(`${saoPauloDate()}T00:01:00-03:00`)
+  await page.clock.install({ time: new Date(today.getTime() - 5 * 60_000) }) // ontem, 23:56
+  await login(page)
+  await page.getByLabel('Como foi o dia?').fill('Um dia longo')
+  await page.clock.fastForward('10:00')
+  const note = page.getByLabel('Como foi o dia (ontem)?')
+  await expect(note).toHaveValue('Um dia longo')
+  const sent = page.waitForRequest('**/api/revisao/fechar_dia')
+  await page.getByRole('button', { name: 'Fechar o dia' }).click()
+  const { date } = (await sent).postDataJSON() as { date: string }
+  expect(date < saoPauloDate()).toBe(true)
+  await expect(note).toBeHidden() // hoje mal começou
+})
+
 test('rituais: traz o treino, fecha o dia e revê a semana', async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${saoPauloDate()}T20:00:00-03:00`)) // a tela só oferece à noite
   await login(page)
@@ -292,6 +307,10 @@ test('rituais: traz o treino, fecha o dia e revê a semana', async ({ page }) =>
   await page.getByRole('link', { name: /^Revisão da semana/ }).click()
   await expect(page.getByRole('list', { name: 'Diário da semana' })).toContainText('Aprendi a ler um dump')
   await page.getByLabel('O que eu aprendi nesta semana').fill('Dumps contam uma história')
+  await page.getByRole('button', { name: 'Semana anterior' }).click()
+  await expect(page.getByLabel('O que eu aprendi nesta semana')).toHaveValue('')
+  await page.getByRole('button', { name: 'Próxima semana' }).click()
+  await expect(page.getByLabel('O que eu aprendi nesta semana')).toHaveValue('Dumps contam uma história')
   await page.getByRole('combobox', { name: /^Modo de/ }).first().selectOption({ label: 'Viagem' })
   await expect(page.getByRole('combobox', { name: /^Modo de/ }).first()).toBeEnabled()
   await page.getByLabel('Tema da próxima semana', { exact: true }).fill('Automação')

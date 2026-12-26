@@ -23,6 +23,8 @@ export function ReviewPage() {
   const asked = params.get('semana') ?? ''
   const monday = mondayOf(ISO_DATE.test(asked) ? asked : today)
   const review = useReview(monday)
+  // Por semana: olhar a anterior no meio da revisão não apaga o que já foi escrito.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const go = (weeks: number) => setParams({ semana: addDays(monday, weeks * 7) }, { replace: true })
 
   return (
@@ -53,7 +55,16 @@ export function ReviewPage() {
       </header>
       {review.isPending && <LoadingRows />}
       {review.isError && <ErrorState message={review.error.message} onRetry={() => void review.refetch()} />}
-      {review.data && <Steps key={monday} monday={monday} review={review.data} today={today} />}
+      {review.data && (
+        <Steps
+          key={monday}
+          monday={monday}
+          review={review.data}
+          today={today}
+          draft={drafts[monday] ?? {}}
+          onDraft={(draft) => setDrafts({ ...drafts, [monday]: { ...drafts[monday], ...draft } })}
+        />
+      )}
       <History current={monday} />
     </section>
   )
@@ -73,12 +84,15 @@ function Step({ number, title, children }: { number: number; title: string; chil
   )
 }
 
-type StepsProps = { monday: string; review: WeekReview; today: string }
+type Draft = { learned?: string; focus?: string }
+type StepsProps = { monday: string; review: WeekReview; today: string; draft: Draft; onDraft: (draft: Draft) => void }
 
-function Steps({ monday, review, today }: StepsProps) {
+function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
   const navigate = useNavigate()
-  const [learned, setLearned] = useState(review.learned ?? '')
-  const [focus, setFocus] = useState(review.focus ?? '')
+  const learned = draft.learned ?? review.learned ?? ''
+  const focus = draft.focus ?? review.focus ?? ''
+  const setLearned = (text: string) => onDraft({ learned: text })
+  const setFocus = (text: string) => onDraft({ focus: text })
   const save = useSaveReview(monday, () => void navigate('/hoje'))
   const submit = (event: FormEvent) => {
     event.preventDefault()

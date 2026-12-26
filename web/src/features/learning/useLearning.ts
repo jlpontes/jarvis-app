@@ -31,5 +31,7 @@ export function useLearningAction<P extends LearningPath>(path: P) {
       void queryClient.invalidateQueries({ queryKey: learningKey })
       void queryClient.invalidateQueries({ queryKey: ['rotina', 'revisao'] })
     },
+    // Ao salvar, a própria folha mostra o erro, ao lado do que foi escrito.
+    onError: (error) => path !== '/api/aprendizado/salvar' && toast({ message: error.message, tone: 'error' }),
   })
 }
