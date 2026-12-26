@@ -2,6 +2,15 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.28 (2026-12-26)
+
+Corrigir o que você acabou de dizer.
+
+- **"Coloquei 500 no CDB" e "na verdade foi 300":** o Jarvis troca o valor do aporte, com o seu ok. Antes ele somava os dois e ainda
+  lançava uma receita.
+- **Uma correção sem gasto parecido vira pergunta,** e não um lançamento novo.
+- **"O que tenho amanhã?" e depois "cancela"** mostra o cartão do compromisso que apareceu.
+
 ## 1.0.27 (2026-12-26)
 
 O Jarvis entende melhor a conversa do dia a dia.

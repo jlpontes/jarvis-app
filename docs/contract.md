@@ -288,6 +288,7 @@ aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`
 | `movimentar` | `{investment, amount, kind? = own, date?}` (`own`, `company`, `withdraw`) | registra o que entrou ou saiu |
 | `atualizar` | `{investment, balance` ou `earned, date?}` | o saldo real: a estimativa recomeça dele |
 | `editar` | `{id, name, kind, rate, taxed, note}` | |
+| `corrigir_movimento` | `{investment, amount, move?}` (sem `move`, o último aporte ou retirada) | troca o valor de um movimento e mantém o dia; pede ok |
 | `aporte_mensal` | `{investment, own, company?, day}` | o mesmo que `aporte_automatico`, pelo nome; sem `company`, o da empresa fica como está; pede ok |
 | `aporte_automatico` | `{id, own, company? = 0, day}` | vale daqui para a frente; zero nos dois desliga |
 | `remover_movimento`, `remover` | `{id}` | |
