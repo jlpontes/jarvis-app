@@ -57,12 +57,13 @@ def pays(row: BillRow, name: str, cents: int, aliases: Mapping[str, int]) -> int
     return 2 if near and not is_installment(name) and resembles(row.name, name) else None
 
 
-def _payers(ctx: Context, month: str) -> tuple[dict[int, list[Transaction]], list[Transaction]]:
+def _payers(
+    ctx: Context, month: str, rows: list[BillRow]
+) -> tuple[dict[int, list[Transaction]], list[Transaction]]:
     """Os lançamentos soltos que pagariam cada conta neste mês, e os que não são de nenhuma.
     "Internet celular" é da conta com esse nome, e não da conta "Internet"."""
     repo, money = PlanningRepository(ctx.db), TransactionRepository(ctx.db)
     linked, aliases, refusals = repo.linked(), repo.aliases(), repo.refusals()
-    rows = repo.bills()
     found: dict[int, list[Transaction]] = {row.id: [] for row in rows}
     strays: list[Transaction] = []
     for item in (t for i in (-1, 0, 1) for t in money.list_month(shift(month, i))):
@@ -89,10 +90,11 @@ def bills_in(ctx: Context, month: str, also: int | None = None) -> list[Bill]:
     `also`: uma conta para incluir mesmo que tenha sido cadastrada depois."""
     repo = PlanningRepository(ctx.db)
     paid, refusals = repo.paid(month), repo.refusals()
-    payers, strays = _payers(ctx, month)
+    rows = repo.bills()  # uma leitura só: outra tela pode criar uma conta enquanto isto roda
+    payers, strays = _payers(ctx, month, rows)
     used: set[int] = set()
     result: list[Bill] = []
-    for row in repo.bills():
+    for row in rows:
         if month < row.first_month and row.id not in paid and row.id != also:
             continue
         found = paid.get(row.id)

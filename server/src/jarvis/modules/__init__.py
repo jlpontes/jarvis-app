@@ -15,6 +15,7 @@ from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.mac.module import MacModule
 from jarvis.modules.notices.module import NoticesModule
+from jarvis.modules.outlook.module import OutlookModule
 from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
@@ -42,6 +43,7 @@ def build_registry(
     registry.add(ReviewModule())
     registry.add(TrainingModule())
     registry.add(DayPlanModule())
+    registry.add(OutlookModule())
     registry.add(SearchModule())
     entrance = InboxModule(inbox, registry.dispatch)
     registry.add(entrance)
