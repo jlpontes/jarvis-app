@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { call } from '@/api/client'
+import { call, type Suggestion } from '@/api/client'
 import { useToast } from '@/components/Toast'
 
 const key = ['sugestoes'] as const
@@ -25,13 +25,14 @@ export function useAnswer() {
     onError,
   })
   const accept = useMutation({
-    mutationFn: (id: string) => call('/api/sugestoes/aceitar', { key: id }),
-    onSuccess: ({ message, data }, id) => {
+    mutationFn: (offer: Suggestion) => call('/api/sugestoes/aceitar', { key: offer.key }),
+    onSuccess: ({ message, data }, offer) => {
       queryClient.setQueryData(key, data.left)
+      if (offer.link) return // só abriu uma tela: nada mudou
       toast({
         message,
         durationMs: 8000,
-        ...(data.can_undo && { action: { label: 'Desfazer', onClick: () => undo.mutate(id) } }),
+        ...(data.can_undo && { action: { label: 'Desfazer', onClick: () => undo.mutate(offer.key) } }),
       })
       void queryClient.invalidateQueries()
     },

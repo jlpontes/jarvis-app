@@ -620,6 +620,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planejamento/ligar_pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diz que um lançamento que já existe pagou uma conta fixa. Vale para os próximos meses */
+        post: operations["planejamento_ligar_pagamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/desfazer_pagamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reabre uma conta fixa do mês. Um lançamento que já existia antes continua nas finanças */
+        post: operations["planejamento_desfazer_pagamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/planejamento/atualizar_liberdade": {
         parameters: {
             query?: never;
@@ -1743,9 +1777,9 @@ export interface components {
             kind: components["schemas"]["Kind"];
             /**
              * Categoria
-             * @default outros
+             * @description Vazio = o Jarvis escolhe pelo nome do lugar
              */
-            category: string;
+            category?: string | null;
             /**
              * Data
              * @description Vazio = hoje
@@ -1824,6 +1858,10 @@ export interface components {
             due_date: string;
             /** Paid Cents */
             paid_cents: number | null;
+            /** On Card */
+            on_card: boolean;
+            /** Transaction Id */
+            transaction_id: number | null;
         };
         /** BillArgs */
         BillArgs: {
@@ -1832,6 +1870,19 @@ export interface components {
              * @description Nome ou número
              */
             bill: string;
+        };
+        /** BillMonthArgs */
+        BillMonthArgs: {
+            /**
+             * Conta
+             * @description Nome ou número
+             */
+            bill: string;
+            /**
+             * Mês da conta
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
         };
         /** Budget */
         Budget: {
@@ -2223,9 +2274,15 @@ export interface components {
             kind: components["schemas"]["Kind"];
             /**
              * Categoria
-             * @default outros
+             * @description Vazio = o Jarvis escolhe pelo nome do lugar
              */
-            category: string;
+            category?: string | null;
+            /**
+             * No cartão
+             * @description true só se é cobrada sozinha no cartão
+             * @default false
+             */
+            on_card: boolean;
             /** Id */
             id: number;
         };
@@ -2726,6 +2783,16 @@ export interface components {
             /** Hábito */
             habit_id: number | null;
         };
+        /** LinkBillArgs */
+        LinkBillArgs: {
+            /**
+             * Conta
+             * @description Nome ou número
+             */
+            bill: string;
+            /** Lançamento */
+            transaction_id: number;
+        };
         /** ListTasksArgs */
         ListTasksArgs: {
             /**
@@ -2885,9 +2952,15 @@ export interface components {
             kind: components["schemas"]["Kind"];
             /**
              * Categoria
-             * @default outros
+             * @description Vazio = o Jarvis escolhe pelo nome do lugar
              */
-            category: string;
+            category?: string | null;
+            /**
+             * No cartão
+             * @description true só se é cobrada sozinha no cartão
+             * @default false
+             */
+            on_card: boolean;
         };
         /** NewInvestmentArgs */
         NewInvestmentArgs: {
@@ -3878,6 +3951,8 @@ export interface components {
             detail: string;
             /** Accept */
             accept: string;
+            /** Link */
+            link: string | null;
         };
         /** SuggestionResult */
         SuggestionResult: {
@@ -5615,6 +5690,90 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PayBillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_ligar_pagamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_desfazer_pagamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillMonthArgs"];
             };
         };
         responses: {

@@ -1,4 +1,5 @@
 import { Sparkles, X } from 'lucide-react'
+import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useAnswer, useSuggestions } from './useSuggestions'
 
@@ -6,8 +7,14 @@ import { useAnswer, useSuggestions } from './useSuggestions'
 export function Suggestions() {
   const suggestions = useSuggestions()
   const { accept, dismiss, busy } = useAnswer()
+  const navigate = useNavigate()
   const [first, ...rest] = suggestions.data ?? []
   if (!first) return null
+
+  const answer = () => {
+    accept.mutate(first)
+    if (first.link) void navigate(first.link)
+  }
 
   return (
     <section aria-label="Sugestão" className="rounded-2xl border border-primary/30 bg-card p-4">
@@ -30,7 +37,7 @@ export function Suggestions() {
         </Button>
       </div>
       <div className="mt-3 flex items-center gap-2 pl-7">
-        <Button className="h-11 px-5" disabled={busy} onClick={() => accept.mutate(first.key)}>
+        <Button className="h-11 px-5" disabled={busy} onClick={answer}>
           {first.accept}
         </Button>
         <Button variant="ghost" className="h-11 px-4" disabled={busy} onClick={() => dismiss.mutate({ key: first.key, forever: false })}>
