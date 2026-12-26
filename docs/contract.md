@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** 0.1.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.2.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -68,6 +68,7 @@ A API **nunca** responde 422: erros de validação também vêm como 400 + `Resp
   "id": 3,
   "title": "Comprar pão",
   "due_date": "2026-11-20",
+  "due_time": "15:00",
   "priority": "high",
   "done": false,
   "created_at": "2026-11-17T15:00:00Z",
@@ -75,15 +76,16 @@ A API **nunca** responde 422: erros de validação também vêm como 400 + `Resp
 }
 ```
 
-`priority` ∈ `low | medium | high`; `due_date` e `done_at` podem ser `null`.
+`priority` ∈ `low | medium | high`; `due_date`, `due_time` e `done_at` podem ser `null`. `due_time` é `HH:MM`
+no fuso `JARVIS_TZ`, só existe junto de `due_date` e é a hora do aviso.
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `add` | `{title, due_date?, priority? = "medium"}` | `Task` |
+| `add` | `{title, due_date?, due_time?, priority? = "medium"}` | `Task` |
 | `listar` | `{filter? = "pending"}`, `filter` ∈ `pending \| all \| today` | `Task[]` |
 | `feito` | `{id}` | `Task` (concluída) |
 | `reabrir` | `{id}` | `Task` (pendente) |
-| `editar` | `{id, title?, due_date?, priority?}` | `Task` (atualizada) |
+| `editar` | `{id, title?, due_date?, due_time?, priority?}` | `Task` (atualizada) |
 | `remover` | `{id}` | `Task` (como estava antes de apagar) |
 
 Regras:
@@ -95,9 +97,11 @@ Regras:
   `pendentes | todas | hoje`. A saída é sempre em inglês.
 - Campos desconhecidos no corpo são 400.
 - `listar`, ordem: pendentes antes de concluídas; atrasadas primeiro; prioridade alta → baixa;
-  prazo mais próximo (sem prazo por último); id. `today` = pendentes com prazo até hoje
+  prazo mais próximo (sem prazo por último); hora (sem hora por último); id. `today` = pendentes com prazo até hoje
   (atrasadas e de hoje). "Hoje" é calculado no fuso `JARVIS_TZ`.
-- `editar` muda só os campos enviados. `"due_date": null` apaga o prazo; corpo só com `id` é 400.
+- `editar` muda só os campos enviados. `"due_date": null` apaga o prazo e a hora; corpo só com `id` é 400.
+- `due_time` aceita `15:00`, `9:30`, `15h` e `15h30`. Sem `due_date`, vale a próxima vez que o
+  relógio marcar essa hora (hoje ou amanhã).
 - `feito` numa tarefa concluída e `reabrir` numa pendente são 400.
 
 ## Módulo `financas`
@@ -114,6 +118,22 @@ Regras:
 | `categorias` | `{}` | `string[]` |
 | `editar` | `{id, description?, amount?, kind?, category?, date?}` | `Transaction` |
 | `remover` | `{id}` | `Transaction` (como estava antes de apagar) |
+
+## Módulo `avisos`
+
+O servidor confere os avisos a cada 20 s (só em produção, ou com `JARVIS_NOTICES=true`).
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `resumo` | `{}` | `{date, overdue: Task[], today: Task[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
+| `configuracao` | `{}` | `{summary_time}`: `HH:MM`, ou `null` se desligado. Começa em `08:00` |
+| `configurar` | `{summary_time}` | a configuração nova |
+| `desligar` | `{}` | `{summary_time: null}` |
+| `listar` | `{}` | os 20 últimos: `{id, title, text, created_at, sent_at}[]` |
+| `testar` | `{}` | `null`; mostra um aviso agora |
+
+`sent_at` preenchido quer dizer "entregue ao macOS". Se as notificações do Jarvis estiverem
+bloqueadas nos Ajustes, o servidor não tem como saber.
 
 ## Módulo `mac`
 

@@ -23,4 +23,10 @@ CREATE TABLE task_imports (
 );
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+# Hora do aviso, "HH:MM" no fuso da pessoa. Só faz sentido junto de due_date (regra no módulo).
+V2 = """
+ALTER TABLE tasks ADD COLUMN due_time TEXT
+    CHECK (due_time IS NULL OR strftime('%H:%M', due_time) = due_time);
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

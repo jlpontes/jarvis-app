@@ -25,8 +25,14 @@ export function addDays(iso: string, days: number): string {
   return toISODate(date)
 }
 
+/** O prazo com a hora, se houver: `hoje 15:00`, `sex 20/11`. */
+export function formatDue(iso: string, today: string, time: string | null = null): string {
+  const day = formatDay(iso, today)
+  return time ? `${day} ${time}` : day
+}
+
 /** `hoje`, `amanhã`, `ontem` ou `sex 20/11` (com o ano quando não é o ano corrente). */
-export function formatDue(iso: string, today: string): string {
+function formatDay(iso: string, today: string): string {
   if (iso === today) return 'hoje'
   if (iso === addDays(today, 1)) return 'amanhã'
   if (iso === addDays(today, -1)) return 'ontem'
@@ -35,7 +41,7 @@ export function formatDue(iso: string, today: string): string {
   return iso.slice(0, 4) === today.slice(0, 4) ? base : `${base}/${date.getFullYear()}`
 }
 
-type Groupable = { due_date: string | null; done: boolean; done_at: string | null }
+type Groupable = { due_date: string | null; due_time: string | null; done: boolean; done_at: string | null }
 
 export type TaskGroups<T> = {
   overdue: T[]
@@ -47,7 +53,7 @@ export type TaskGroups<T> = {
 
 /**
  * Separa as tarefas nas seções da tela. Mantém a ordem do servidor (prioridade) dentro de cada
- * seção; "Próximas" fica por data e "Concluídas" pela conclusão mais recente.
+ * seção; "Próximas" fica por data e hora, e "Concluídas" pela conclusão mais recente.
  */
 export function groupTasks<T extends Groupable>(tasks: readonly T[], today: string): TaskGroups<T> {
   const groups: TaskGroups<T> = { overdue: [], today: [], upcoming: [], noDate: [], done: [] }
@@ -59,9 +65,17 @@ export function groupTasks<T extends Groupable>(tasks: readonly T[], today: stri
     else groups.upcoming.push(task)
   }
   // sort é estável: empates mantêm a ordem do servidor.
-  groups.upcoming.sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''))
+  // Sem hora vai para o fim do dia: '~' vem depois de qualquer número.
+  const when = (task: T) => `${task.due_date} ${task.due_time ?? '~'}`
+  groups.upcoming.sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0))
   groups.done.sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''))
   return groups
+}
+
+/** Data e hora de um instante UTC, no fuso do navegador: `hoje 15:00`. */
+export function formatMoment(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso)
+  return formatDue(toISODate(date), todayISO(now), `${pad(date.getHours())}:${pad(date.getMinutes())}`)
 }
 
 const MONTHS = [

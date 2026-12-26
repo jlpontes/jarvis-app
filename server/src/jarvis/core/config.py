@@ -53,11 +53,16 @@ class Settings(BaseSettings):
     # As "mãos" no Mac: o programa jarvis-mac, do projeto em C++.
     mac_bin: Path = Path.home() / ".jarvis-app" / "bin" / "jarvis-mac"
 
+    # Mini-app "Jarvis" que mostra os avisos na tela (o make install cria).
+    notifier_app: Path = Path.home() / ".jarvis-app" / "Jarvis.app"
+    # Mandar avisos sozinho. Vazio = só em produção: o `make dev` não deve avisar em dobro.
+    notices: bool | None = None
+
     # Cookie só por HTTPS. Vazio = ligado em produção. Desligue apenas quando o Jarvis é
     # aberto em http://localhost, no próprio computador (o Safari recusa o cookie seguro ali).
     cookie_secure: bool | None = None
 
-    @field_validator("data_dir", "web_dir", "cpp_db_path", "backup_dir", "mac_bin")
+    @field_validator("data_dir", "web_dir", "cpp_db_path", "backup_dir", "mac_bin", "notifier_app")
     @classmethod
     def expand_home(cls, value: Path | None) -> Path | None:
         """Aceita `~/...` no .env, como no shell."""
@@ -83,6 +88,10 @@ class Settings(BaseSettings):
     @property
     def backups_path(self) -> Path:
         return self.backup_dir or self.data_dir / "backups"
+
+    @property
+    def use_notices(self) -> bool:
+        return self.env is Environment.production if self.notices is None else self.notices
 
     @property
     def use_secure_cookie(self) -> bool:

@@ -54,6 +54,7 @@ export function useAddTask() {
         id: --tempId,
         title: args.title.trim(),
         due_date: args.due_date ?? null,
+        due_time: args.due_time ?? null,
         priority: args.priority,
         done: false,
         created_at: nowISO(),
@@ -88,6 +89,7 @@ export function useEditTask() {
               ...t,
               ...(args.title != null && { title: args.title.trim() }),
               ...(args.due_date !== undefined && { due_date: args.due_date }),
+              ...(args.due_time !== undefined && { due_time: args.due_time }),
               ...(args.priority != null && { priority: args.priority }),
             }
           : t,

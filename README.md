@@ -27,7 +27,9 @@ ele abrir aplicativos e mudar o volume, compile o `jarvis-mac` do
 [Jarvis em C++](https://github.com/jlpontes/jarvis) numa pasta `Jarvis` ao lado desta antes do
 `make install`. Detalhes em [`docs/runbook.md`](docs/runbook.md).
 
-Exemplos de conversa: "me lembra de pagar a luz sexta", "gastei 32,50 no almoço", "quanto gastei
+Na primeira vez, o macOS pergunta se o Jarvis pode enviar notificações: escolha **Permitir**.
+
+Exemplos de conversa: "me lembra às 15h de ligar pro banco", "me dá o resumo do dia", "gastei 32,50 no almoço", "quanto gastei
 com mercado esse mês?", "apaga a tarefa do passaporte" (esta espera o seu ok), "abre o Spotify".
 
 ## Desenvolver
@@ -149,6 +151,8 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_AI_URL` | `http://127.0.0.1:11434` | endereço do Ollama |
 | `JARVIS_OWNER_NAME` | — | como o Jarvis chama você |
 | `JARVIS_MAC_BIN` | `~/.jarvis-app/bin/jarvis-mac` | programa que age no Mac |
+| `JARVIS_NOTIFIER_APP` | `~/.jarvis-app/Jarvis.app` | mini-app que mostra os avisos |
+| `JARVIS_NOTICES` | ligado em produção | avisar sozinho na hora marcada |
 | `JARVIS_COOKIE_SECURE` | ligado em produção | `false` só para abrir em http://localhost |
 | `JARVIS_CPP_DB_PATH` | `~/.jarvis/jarvis.db` | origem do `import-cpp-tasks` |
 

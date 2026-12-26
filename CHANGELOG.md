@@ -2,6 +2,17 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.2.0 (2026-12-25)
+
+- **Hora nas tarefas:** "me lembra às 15h de ligar pro banco", "daqui a 20 minutos...". Na hora, o
+  Jarvis avisa na tela do Mac. Se o Mac estava dormindo, avisa ao acordar.
+- **Resumo do dia** às 8h: tarefas de hoje, atrasadas e gastos de ontem. A hora muda pela conversa
+  ou pelo sino da tela Hoje.
+- **Conversa:** "já almocei" não conclui mais uma tarefa sem relação; "quinta gastei 60" usa sempre
+  a quinta passada.
+- `make install` grava um backup antes de mudar de versão.
+- Precisa do `jarvis-mac` 0.2.0.
+
 ## 0.1.0 (2026-12-25)
 
 Primeira versão numerada.

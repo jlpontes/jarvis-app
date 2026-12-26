@@ -1,7 +1,9 @@
-"""Datas citadas numa frase, calculadas por regra: modelos locais erram essa conta."""
+"""Datas e horas citadas numa frase, calculadas por regra: modelos locais erram essa conta."""
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+
+from jarvis.assistant.clock import clocks_in
 
 _WEEKDAYS = {
     "segunda": 0,
@@ -31,6 +33,12 @@ _PATTERN = re.compile(
     r"|dia (?P<monthday>\d{1,2})(?![\d/]))\b",
     re.IGNORECASE,
 )
+
+
+_PAST = re.compile(
+    r"\b(gastei|paguei|comprei|recebi|ganhei|vendi|abasteci|pagaram|depositaram)\b", re.IGNORECASE
+)
+_FUTURE = re.compile(r"\b(lembr\w+|preciso|tenho|vou|avis\w+|anot\w+)\b", re.IGNORECASE)
 
 
 def _valid(year: int, month: int, day: int) -> date | None:
@@ -69,14 +77,25 @@ def _resolve(match: re.Match[str], today: date) -> tuple[date | None, date | Non
     return _around([_valid(today.year + i, month, day) for i in (-1, 0, 1)], today)
 
 
-def date_notes(text: str, today: date) -> str:
-    """De "me lembra sexta" sai "sexta = 2027-01-01 (a passada foi 2026-12-18)"."""
+def date_notes(text: str, now: datetime) -> str:
+    """De "me lembra sexta às 3" sai "sexta = 2027-01-01 (a passada foi ...); às 3 = 15:00".
+
+    `now` no fuso da pessoa.
+    """
+    today = now.date()
+    only_past = bool(_PAST.search(text)) and not _FUTURE.search(text)
     notes: dict[str, str] = {}
     for match in _PATTERN.finditer(text):
         after, before = _resolve(match, today)
         word = match[0].lower()
         if after and after == before:
             notes[word] = f"{word} = {after.isoformat()}"
+        elif before and only_past and after != today:
+            notes[word] = f"{word} = {before.isoformat()}"
         elif after and before:
             notes[word] = f"{word} = {after.isoformat()} (a passada foi {before.isoformat()})"
+    dated = any(word != "hoje" for word in notes)
+    for clock in clocks_in(text, now, dated=dated):
+        day = f"{clock.moment.date().isoformat()} às " if clock.moment else ""
+        notes[clock.words] = f"{clock.words} = {day}{clock.options[0]}"
     return "; ".join(notes.values())

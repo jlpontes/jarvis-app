@@ -3,7 +3,7 @@
 import json
 import threading
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from socketserver import TCPServer
@@ -204,6 +204,28 @@ def test_failure_after_an_action_still_tells_what_was_done(
 
 
 @pytest.mark.parametrize(
+    ("said", "related"),
+    [
+        ("já liguei pro dentista", True),
+        ("LIGUEI", True),
+        ("já almocei", False),
+        ("já tomei banho", False),
+        ("a primeira já foi", True),
+        ("essa eu já fiz", True),
+        ("conclui a 1", True),
+        ("pronto", True),
+    ],
+)
+def test_done_needs_the_person_to_mean_that_task(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch, said: str, related: bool
+) -> None:
+    dispatch("tarefas", "add", title="Ligar para o dentista")
+    reply = "Falta o seu ok." if related else "Boa."
+    jarvis = assistant(registry, use(("tarefas_feito", {"id": 1})), say(reply))
+    assert len(jarvis.ask(ctx, said).proposals) == (1 if related else 0)
+
+
+@pytest.mark.parametrize(
     ("reply", "changed", "proposed", "false"),
     [
         ("Marquei como feito. Aguardo seu ok no cartão.", False, False, True),
@@ -261,11 +283,9 @@ def _ollama(statuses: list[int]) -> tuple[TCPServer, list[Any]]:
 
 @pytest.mark.parametrize(
     ("statuses", "works", "calls"),
-    [([500, 200], True, 2), ([500, 500], False, 2), ([404], False, 1)],
+    [([500, 200], True, 2), ([500] * 3, False, 3), ([404], False, 1)],
 )
-def test_unreadable_model_output_is_retried_once(
-    statuses: list[int], works: bool, calls: int
-) -> None:
+def test_unreadable_model_output_is_retried(statuses: list[int], works: bool, calls: int) -> None:
     server, seen = _ollama(statuses)
     model = OllamaModel(f"http://127.0.0.1:{server.server_address[1]}", "m", timeout=5)
     try:
@@ -278,8 +298,8 @@ def test_unreadable_model_output_is_retried_once(
         server.shutdown()
         server.server_close()
     assert len(seen) == calls
-    if calls == 2:
-        assert seen[1]["options"]["temperature"] > seen[0]["options"]["temperature"]
+    # Só as novas tentativas levam o lembrete de formato.
+    assert [len(request["messages"]) for request in seen] == [0, 1, 1][:calls]
 
 
 def test_model_remembers_and_knows_what_happened_to_proposals(
@@ -372,12 +392,71 @@ def test_amounts_in_text() -> None:
         ("dia 31", "dia 31 = 2026-12-31 (a passada foi 2026-10-31)"),  # novembro não tem 31
         ("dia 25", "dia 25 = 2026-12-25 (a passada foi 2026-11-25)"),
         ("31/02 e 45/99", ""),
-        ("gastei 32,50 em 1/2 kg de sextante", "1/2 = 2027-02-01 (a passada foi 2026-02-01)"),
+        ("gastei 32,50 em 1/2 kg de sextante", "1/2 = 2026-02-01"),
         ("nada aqui", ""),
+        ("quinta gastei 60", "quinta = 2026-12-24"),
+        ("dia 25 paguei a luz", "dia 25 = 2026-12-25 (a passada foi 2026-11-25)"),
+        (
+            "gastei 60 e me lembra quinta de abastecer",
+            "quinta = 2026-12-31 (a passada foi 2026-12-24)",
+        ),
     ],
 )
 def test_date_notes(text: str, notes: str) -> None:
-    assert date_notes(text, date(2026, 12, 25)) == notes
+    assert date_notes(text, datetime(2026, 12, 25, 19, 0)) == notes
+
+
+@pytest.mark.parametrize(
+    ("text", "note"),
+    [
+        # Agora são 19:00 de 25/12/2026.
+        ("às 15h30", "15:30"),
+        ("9:30", "21:30"),  # idem
+        ("09:30", "09:30"),
+        ("às 3", "15:00"),
+        ("às 8", "20:00"),  # sem dia: a próxima vez que o relógio marcar 8
+        ("8 da noite", "20:00"),
+        ("às 9 e meia da manhã", "09:30"),
+        ("às 12 da noite", "00:00"),
+        ("meio-dia e meia", "12:30"),
+        ("daqui a 20 minutos", "2026-12-25 às 19:20"),
+        ("daqui a uma hora e meia", "2026-12-25 às 20:30"),
+        ("em meia hora", "2026-12-25 às 19:30"),
+        ("daqui a 6 horas", "2026-12-26 às 01:00"),
+        ("apaga as 3 tarefas", None),
+        ("2 horas de reunião", None),
+        ("às 25", None),
+        ("mercado 212,40 e uber 23,90", None),
+    ],
+)
+def test_clock_notes(text: str, note: str | None) -> None:
+    notes = date_notes(text, datetime(2026, 12, 25, 19, 0))
+    assert notes == "" if note is None else notes.endswith(f" = {note}")
+
+
+def test_day_in_the_phrase_changes_how_the_hour_is_read() -> None:
+    notes = date_notes("amanhã às 8", datetime(2026, 12, 25, 19, 0))
+    assert notes == "amanhã = 2026-12-26; às 8 = 08:00"
+
+
+def test_time_that_nobody_said_becomes_a_proposal(ctx: Context, registry: ModuleRegistry) -> None:
+    def remind(at: str) -> ModelReply:
+        return use(("tarefas_add", {"title": "Ligar", "due_date": "2026-11-18", "due_time": at}))
+
+    invented = assistant(registry, remind("09:00"), say("Esperando o ok."))
+    turn = invented.ask(ctx, "me lembra amanhã de manhã de ligar")
+    assert turn.actions == [] and len(turn.proposals) == 1
+
+    said = assistant(registry, remind("15:00"), say("Anotado.")).ask(ctx, "amanhã às 3 me lembra")
+    assert [a.message for a in said.actions] == ["Tarefa #1 adicionada: Ligar (amanhã às 15:00)"]
+
+
+def test_reminder_in_the_past_goes_back_to_the_model(
+    ctx: Context, registry: ModuleRegistry
+) -> None:
+    past = {"title": "x", "due_date": "2026-11-17", "due_time": "09:00"}  # agora são 12:00
+    turn = assistant(registry, use(("tarefas_add", past)), say("Para amanhã?")).ask(ctx, "hoje 9h")
+    assert turn.actions == [] and turn.proposals == [] and turn.reply == "Para amanhã?"
 
 
 def test_dates_go_to_the_model_but_not_to_the_history(

@@ -65,7 +65,7 @@ def test_modules_describe_actions(client: TestClient) -> None:
     modules = client.get("/api/modules").json()["data"]
     tasks = next(m for m in modules if m["name"] == "tarefas")
     add = next(a for a in tasks["actions"] if a["name"] == "add")
-    assert add["description"] == "Adiciona uma tarefa"
+    assert add["description"].startswith("Adiciona uma tarefa")
     assert add["text_arg"] == "title"
     assert add["args_schema"]["required"] == ["title"]
     assert "title" in add["result_schema"]["properties"]

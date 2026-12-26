@@ -19,6 +19,14 @@ mkdir -p "$home/bin" "$app" "$logs"
 echo "1/5 Compilando o app web"
 (cd "$repo/web" && npm run build >/dev/null)
 
+# Versão nova pode mudar o formato do banco: guarda um backup antes, com o programa antigo.
+new_version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$repo/server/pyproject.toml")"
+old_version="$("$app/venv/bin/python" -c 'from importlib.metadata import version; print(version("jarvis"))' 2>/dev/null || true)"
+if [ -f "$home/jarvis.db" ] && [ "$old_version" != "$new_version" ]; then
+  echo "    Atualizando de ${old_version:-versão desconhecida} para $new_version"
+  "$home/bin/jarvis" backup
+fi
+
 echo "2/5 Instalando o servidor"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -35,6 +43,7 @@ cp -R "$repo/web/dist" "$app/web"
 
 if [ -x "$mac_bin" ]; then
   install -m 700 "$mac_bin" "$home/bin/jarvis-mac"
+  "$repo/deploy/mac/build_notifier.sh" "$home/Jarvis.app" "$port"
 else
   echo "    Aviso: jarvis-mac não encontrado; o Jarvis fica sem as mãos no Mac (veja o runbook)."
 fi

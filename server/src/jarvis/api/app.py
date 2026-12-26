@@ -14,6 +14,7 @@ from pydantic import BaseModel, JsonValue
 from jarvis import __version__
 from jarvis.api.auth import Auth, AuthMethod
 from jarvis.api.errors import ApiError, install_error_handlers
+from jarvis.api.notice_loop import NoticeLoop
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn
 from jarvis.assistant.service import Assistant
@@ -24,6 +25,7 @@ from jarvis.core.database import Database
 from jarvis.core.module import ActionInfo, Context
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
+from jarvis.modules.notices.module import NoticesModule
 
 log = logging.getLogger(__name__)
 
@@ -140,7 +142,7 @@ def create_app(
     model: ChatModel | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    registry = registry or build_registry(settings.mac_bin)
+    registry = registry or build_registry(settings.mac_bin, settings.notifier_app)
     if model is None and settings.ai_model:
         model = OllamaModel(settings.ai_url, settings.ai_model)
     assistant = Assistant(registry, model, settings.owner_name)
@@ -155,7 +157,14 @@ def create_app(
         with Database.open(settings.db_path) as db:
             registry.init_all(db)  # migrations, uma vez na subida
             ConversationStore.init(db)
+        notices = registry.get("avisos")
+        loop = None
+        if settings.use_notices and isinstance(notices, NoticesModule):
+            loop = NoticeLoop(notices, settings.db_path, settings.zone)
+            loop.start()
         yield
+        if loop is not None:
+            loop.stop()
 
     app = FastAPI(title="Jarvis", version=__version__, lifespan=lifespan)
     auth = Auth(settings)

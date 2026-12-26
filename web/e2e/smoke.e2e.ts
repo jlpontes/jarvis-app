@@ -90,3 +90,30 @@ test('finanças: lança e corrige pela tela', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(row).toContainText('R$ 99,90')
 })
+
+test('avisos: hora na tarefa e resumo do dia', async ({ page }, info) => {
+  const title = `Ligar pro banco ${info.repeatEachIndex}`
+  await login(page)
+  await open(page, 'Tarefas')
+  await page.getByLabel('Nova tarefa').fill(title)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('checkbox', { name: `Concluir “${title}”` })).toBeEnabled()
+
+  // Sem dia não há hora.
+  await page.getByRole('button', { name: new RegExp(title) }).click()
+  await expect(page.getByLabel('Hora do aviso')).toBeDisabled()
+  await page.getByRole('button', { name: 'Amanhã', exact: true }).click()
+  await page.getByLabel('Hora do aviso').fill('15:00')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('button', { name: new RegExp(title) })).toContainText('amanhã 15:00')
+
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await page.getByRole('button', { name: 'Avisos' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Avisos' })
+  await expect(sheet.getByLabel('Resumo do dia')).toHaveValue(/^\d{2}:\d{2}$/)
+  await sheet.getByLabel('Resumo do dia').fill('07:15')
+  await sheet.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByText('Resumo do dia às 07:15.')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Desligar' }).click()
+  await expect(sheet.getByLabel('Resumo do dia (desligado)')).toBeVisible()
+})

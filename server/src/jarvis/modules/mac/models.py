@@ -28,6 +28,11 @@ class VolumeArgs(_Args):
     muted: Annotated[bool | None, Field(title="Mudo")] = None
 
 
+class NotifyArgs(_Args):
+    title: Annotated[str, StringConstraints(min_length=1, max_length=60), Field(title="Título")]
+    text: Annotated[str, StringConstraints(min_length=1, max_length=400), Field(title="Texto")]
+
+
 class OpenedApp(BaseModel):
     app: str
 

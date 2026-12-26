@@ -7,6 +7,7 @@ import { AskBox } from '@/features/assistant/AskBox'
 import { useAssistant } from '@/features/assistant/useAssistant'
 import { CategoryBars } from '@/features/finance/CategoryBars'
 import { useMonthSummary } from '@/features/finance/useFinance'
+import { NoticesSheet } from '@/features/notices/NoticesSheet'
 import { TaskRow } from '@/features/tasks/TaskRow'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
 import { formatMonth, groupTasks, todayISO } from '@/lib/dates'
@@ -26,9 +27,12 @@ export function TodayPage() {
 
   return (
     <section className="flex flex-col gap-8">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight">{greeting(now.getHours())}</h1>
-        <p className="text-sm text-muted-foreground first-letter:uppercase">{date}</p>
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">{greeting(now.getHours())}</h1>
+          <p className="text-sm text-muted-foreground first-letter:uppercase">{date}</p>
+        </div>
+        <NoticesSheet />
       </header>
       {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
       <DueTasks />

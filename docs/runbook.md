@@ -17,6 +17,7 @@ navegador ──▶ 127.0.0.1:8700 (br.jarvis.app) ──▶ Ollama 127.0.0.1:11
 | instalar ou atualizar | `make install` (os dados ficam) |
 | trocar a senha | `make senha` |
 | ler os logs | `make install-logs` |
+| testar os avisos | `~/.jarvis-app/bin/jarvis avisos testar` |
 | desligar | `make uninstall` (os dados ficam) |
 | usar pelo terminal | `~/.jarvis-app/bin/jarvis tarefas listar` |
 | backup agora | `~/.jarvis-app/bin/jarvis backup` |
@@ -37,6 +38,11 @@ O banco anterior fica guardado como `pre-restore-*.db` na pasta de backups.
 - **"Não consegui falar com a IA local":** `brew services start ollama`.
 - **"O modelo não está instalado":** `ollama pull <modelo>`.
 - **A primeira resposta demora:** o modelo sai da memória 15 minutos depois do último uso.
+- **Os avisos não aparecem:** em *Ajustes do Sistema → Notificações → Jarvis*, permita os avisos (o
+  macOS pergunta na primeira vez) e veja se o Foco não está ligado. Se a lista não tem "Jarvis",
+  rode `make install` e depois o teste acima.
+- **"Os avisos na tela não estão instalados":** o `jarvis-mac` é antigo ou falta o
+  `~/.jarvis-app/Jarvis.app`. Compile o projeto em C++ de novo e rode `make install`.
 - **Ele não abre aplicativos:** compile o `jarvis-mac` no projeto em C++
   (`cmake --preset release && cmake --build --preset release`) e rode `make install`.
 

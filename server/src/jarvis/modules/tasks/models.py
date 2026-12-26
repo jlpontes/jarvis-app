@@ -1,5 +1,6 @@
 """Formas de dados do módulo de tarefas: a Task e os argumentos de cada ação."""
 
+import re
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Any
@@ -47,6 +48,21 @@ def _parse_task_id(value: object) -> object:
     raise ValueError(f"Id inválido: '{value}'. Use um número, ex.: 3 ou #3.")
 
 
+_TIME = re.compile(r"(\d{1,2})(?::(\d{2})|h(\d{2})?)", re.IGNORECASE)
+
+
+def parse_time(value: object) -> object:
+    """Aceita "15:00", "9:30", "15h" e "15h30"; guarda sempre "HH:MM"."""
+    if value is None:
+        return None
+    match = _TIME.fullmatch(value.strip()) if isinstance(value, str) else None
+    if match:
+        hour, minute = int(match[1]), int(match[2] or match[3] or 0)
+        if hour < 24 and minute < 60:
+            return f"{hour:02}:{minute:02}"
+    raise ValueError("Hora inválida. Use HH:MM, ex.: 15:00.")
+
+
 TaskId = Annotated[int, BeforeValidator(_parse_task_id), Field(title="Id", gt=0)]
 Title = Annotated[
     str,
@@ -55,12 +71,18 @@ Title = Annotated[
 ]
 PriorityIn = Annotated[Priority, _alias(_PRIORITY_ALIASES), Field(title="Prioridade")]
 DueDate = Annotated[date | None, Field(title="Prazo")]
+DueTime = Annotated[
+    str | None,
+    BeforeValidator(parse_time),
+    Field(title="Hora", description="HH:MM. O Jarvis avisa nessa hora"),
+]
 
 
 class Task(BaseModel):
     id: int
     title: str
     due_date: date | None
+    due_time: str | None  # "HH:MM", no fuso da pessoa; só existe junto de due_date
     priority: Priority
     done: bool
     created_at: datetime  # UTC
@@ -74,6 +96,7 @@ class _Args(BaseModel):
 class AddTaskArgs(_Args):
     title: Title
     due_date: DueDate = None
+    due_time: DueTime = None
     priority: PriorityIn = Priority.medium
 
 
@@ -88,10 +111,11 @@ class TaskIdArgs(_Args):
 
 
 class EditTaskArgs(_Args):
-    """Só os campos enviados mudam. `due_date: null` apaga o prazo."""
+    """Só os campos enviados mudam. `due_date: null` apaga o prazo e a hora."""
 
     id: TaskId
     # O rótulo (title=...) vai no campo: dentro de `X | None`, o do tipo se perde.
     title: Annotated[Title | None, Field(title="Título")] = None
     due_date: DueDate = None
+    due_time: DueTime = None
     priority: Annotated[PriorityIn | None, Field(title="Prioridade")] = None

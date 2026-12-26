@@ -34,8 +34,10 @@ def make_settings(data_dir: Path, **overrides: Any) -> Settings:
         "password": TEST_PASSWORD,
         "api_token": TEST_TOKEN,
         "secret_key": TEST_SECRET_KEY,
+        "web_dir": data_dir / "web",  # nunca o web/dist de verdade: há teste que escreve aqui
         "cpp_db_path": data_dir / "nao-existe" / "jarvis.db",
         "mac_bin": data_dir / "nao-existe" / "jarvis-mac",
+        "notifier_app": data_dir / "nao-existe" / "Jarvis.app",
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)  # pyright: ignore[reportCallIssue]
@@ -47,6 +49,7 @@ def _no_real_data_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data-padrao"))
     monkeypatch.setenv("JARVIS_CPP_DB_PATH", str(tmp_path / "cpp-padrao" / "jarvis.db"))
     monkeypatch.setenv("JARVIS_MAC_BIN", str(tmp_path / "nao-existe" / "jarvis-mac"))
+    monkeypatch.setenv("JARVIS_NOTIFIER_APP", str(tmp_path / "nao-existe" / "Jarvis.app"))
 
 
 @pytest.fixture
