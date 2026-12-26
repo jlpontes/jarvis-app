@@ -14,6 +14,8 @@ from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
+from jarvis.modules.agenda.models import Event
+from jarvis.modules.agenda.repository import AgendaRepository
 from jarvis.modules.suggestions import migrations, money, offers
 from jarvis.modules.suggestions.models import (
     DismissArgs,
@@ -68,27 +70,33 @@ class SuggestionsModule(Module):
             for o in self._offers(ctx)[:SHOWN]
         ]
 
-    def _run(self, ctx: Context, commands: list[Command]) -> tuple[str, list[Task]]:
-        """Todos ou nenhum. Devolve a mensagem do último e as tarefas que passaram por aqui."""
+    def _run(self, ctx: Context, commands: list[Command]) -> tuple[str, list[Command]]:
+        """Todos ou nenhum. Devolve a mensagem do último e como apagar o que passou por aqui."""
         commands = [c for c in commands if not self._gone(ctx, c)]
-        message, tasks = "", list[Task]()
+        message, remove = "", list[Command]()
         with ctx.db.transaction():
             for command in commands:
                 response = self._dispatch(command, ctx)
                 if not response.ok:
                     raise JarvisError(response.message)
                 message = response.message
-                if isinstance(response.data, Task):
-                    tasks.append(response.data)
-        return message, tasks
+                if isinstance(response.data, Task | Event):
+                    remove.append(
+                        Command(
+                            module=command.module, action="remover", args={"id": response.data.id}
+                        )
+                    )
+        return message, remove
 
     @staticmethod
     def _gone(ctx: Context, command: Command) -> bool:
-        """A tarefa foi apagada ou, na hora de apagar, já estava feita: fica como está."""
-        task_id = command.args.get("id")
-        if command.module != "tarefas" or not isinstance(task_id, int):
+        """O item foi apagado ou, na hora de apagar, a tarefa já estava feita: fica como está."""
+        item_id = command.args.get("id")
+        if not isinstance(item_id, int) or command.module not in ("tarefas", "agenda"):
             return False
-        task = TaskRepository(ctx.db).find(task_id)
+        if command.module == "agenda":
+            return AgendaRepository(ctx.db).find(item_id) is None
+        task = TaskRepository(ctx.db).find(item_id)
         return task is None or (command.action == "remover" and task.done)
 
     @staticmethod
@@ -134,14 +142,10 @@ class SuggestionsModule(Module):
             repo.answer(offer.key, "later", ctx.now, until=ctx.today + timedelta(days=offer.again))
             return self._result(ctx, "Aberto.")
         with ctx.db.transaction():
-            message, tasks = self._run(ctx, offer.commands)
+            message, remove = self._run(ctx, offer.commands)
             if len(offer.commands) > 1:
                 message = "Feito."
-            back = offer.undo
-            if offer.undo_created:
-                back = [
-                    Command(module="tarefas", action="remover", args={"id": t.id}) for t in tasks
-                ]
+            back = remove if offer.undo_created else offer.undo
             undo = _COMMANDS.dump_json(back).decode() if back else None
             until = ctx.today + timedelta(days=offer.renews) if offer.renews else None
             repo.answer(offer.key, "accepted", ctx.now, undo=undo, until=until)

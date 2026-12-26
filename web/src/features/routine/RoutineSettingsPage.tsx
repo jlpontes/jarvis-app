@@ -63,6 +63,7 @@ function Settings({ config }: { config: RoutineConfig }) {
               UNIT_LABEL[habit.unit],
               habit.weekly_target && `${habit.weekly_target}x por semana`,
               habit.north && 'soma no Norte',
+              habit.remind_at && `lembra às ${habit.remind_at}`,
               habit.note,
             ]}
             onOpen={() => setOpen({ kind: 'habit', value: habit })}

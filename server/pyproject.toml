@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "1.0.16"
+version = "1.0.17"
 description = "Jarvis App: API (FastAPI + SQLite)"
 authors = [
     { name = "jlpontes", email = "joaolmpneto@gmail.com" }

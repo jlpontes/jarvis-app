@@ -161,6 +161,17 @@ def without_invented_time[T: BaseModel](args: T, user_texts: Iterable[str], now:
     return args.model_copy(update=dict.fromkeys(fields))
 
 
+_REMIND = re.compile(r"\bme (lembr|avis)\w+")
+
+
+def forgotten_time(args: BaseModel, said: str, now: datetime) -> str | None:
+    """A única hora de um "me lembra às 20h", se a tarefa veio sem ela. Sem hora não há aviso."""
+    if not isinstance(args, AddTaskArgs) or args.due_time or not _REMIND.search(plain(said)):
+        return None
+    clocks = list(clocks_in(said, now))
+    return clocks[0].options[0] if len(clocks) == 1 and clocks[0].options else None
+
+
 def mistake_in(args: BaseModel, now: datetime) -> str | None:
     """Erro certo, que a IA deve corrigir antes de executar. "Quinta gastei 60" é a que passou."""
     if isinstance(args, AddTransactionArgs) and args.date and args.date > now.date():

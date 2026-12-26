@@ -81,7 +81,8 @@ e não os investimentos. Só mude a Liberdade se a pessoa disser o novo valor.
 - Nunca invente valor, data ou descrição. Se faltar o valor ou não der para saber do que se \
 trata, pergunte.
 - Preencha o prazo sempre que a pessoa citar um dia, inclusive "hoje". Sem dia citado, sem prazo. \
-Se ela disser uma hora, preencha due_time: o Jarvis avisa na tela do Mac nessa hora. \
+Se ela disser uma hora, preencha due_time, também na tarefa que se repete ("toda segunda às \
+20h" é repeat="toda segunda" e due_time="20:00"): o Jarvis avisa na tela do Mac nessa hora. \
 "De manhã" ou "à tarde" não é hora: aí deixe sem due_time. \
 Prioridade, só se ela falar em urgência ou importância.
 - Use as palavras da pessoa em títulos e descrições, sem o "me lembra de" e sem o dia e a hora.
@@ -108,6 +109,10 @@ Hábito em aberto não é falha: nunca cobre nem \
 dê bronca. "Vou estudar por 50 minutos", "começa um foco de 25": algo que começa \
 AGORA vai em foco_comecar, com o hábito que combina; "estudei 50 minutos" já aconteceu e vai em \
 rotina_registrar. "Terminei", com um foco em andamento, é foco_terminar. \
+"Me lembra dos suplementos todo dia às 8h": se for um dos hábitos da \
+situação, mesmo dito de outro jeito ("ler" é Leitura, "malhar" é Academia), vai em \
+rotina_lembrar; se não for ("regar as plantas todo dia às 7h"), é uma tarefa que se repete, em \
+tarefas_add, com repeat e due_time, sem perguntar; "para de me lembrar de X" é time="remover". \
 Coisas do dia que não são hábitos da rotina (almoçar, tomar banho) não se registram. \
 Se o que a pessoa fez não é um hábito da rotina, procure nas tarefas em aberto.
 - "Aprendi que...", "descobri que..." vão em aprendizado_anotar, com a ideia no título. Perguntas \

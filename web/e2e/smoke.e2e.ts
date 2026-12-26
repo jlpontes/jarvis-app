@@ -214,9 +214,10 @@ test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ pa
   await page.getByLabel('Nome').fill('Estudo')
   await page.getByLabel('Medida').selectOption('minutes')
   await page.getByLabel('Os minutos somam no Norte').click()
+  await page.getByLabel('Lembrar às').fill('21:30')
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByRole('button', { name: /^Estudo/ })).toContainText('soma no Norte')
+  await expect(page.getByRole('button', { name: /^Estudo/ })).toContainText('soma no Norte · lembra às 21:30')
 
   // Os dois modos que podem valer hoje (dia útil ou fim de semana) ganham o hábito.
   for (const mode of ['Normal', 'Fim de semana']) {

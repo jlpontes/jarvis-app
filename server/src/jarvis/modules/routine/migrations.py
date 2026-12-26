@@ -86,4 +86,12 @@ ALTER TABLE routine_settings ADD COLUMN holiday_mode_id INTEGER
     REFERENCES routine_modes (id) ON DELETE SET NULL;
 """
 
-ALL = [V1, V2]  # versão N = ALL[N - 1]
+V3 = """
+-- A hora de um aviso diário, se a pessoa quiser. `remind_since`: quando ela escolheu, para uma hora
+-- que já tinha passado não virar um aviso atrasado.
+ALTER TABLE routine_habits ADD COLUMN remind_at TEXT
+    CHECK (remind_at IS NULL OR strftime('%H:%M', remind_at) = remind_at);
+ALTER TABLE routine_habits ADD COLUMN remind_since TEXT;
+"""
+
+ALL = [V1, V2, V3]  # versão N = ALL[N - 1]

@@ -40,6 +40,7 @@ def _habit(row: sqlite3.Row) -> Habit:
         note=row["note"],
         weekly_target=row["weekly_target"],
         north=bool(row["north"]),
+        remind_at=row["remind_at"],
     )
 
 
@@ -87,20 +88,37 @@ class RoutineRepository:
         sql = "SELECT 1 FROM routine_checkins WHERE habit_id = ? LIMIT 1"
         return self._db.query_one(sql, (habit_id,)) is not None
 
-    def save_habit(self, habit_id: int | None, habit: Habit) -> None:
+    def save_habit(self, habit_id: int | None, habit: Habit) -> int:
         values = (habit.name, habit.unit.value, habit.note, habit.weekly_target, int(habit.north))
         if habit_id is None:
-            self._db.execute(
+            cursor = self._db.execute(
                 "INSERT INTO routine_habits (name, unit, note, weekly_target, north)"
                 " VALUES (?, ?, ?, ?, ?)",
                 values,
             )
-        else:
-            self._db.execute(
-                "UPDATE routine_habits SET name = ?, unit = ?, note = ?, weekly_target = ?,"
-                " north = ?, archived = 0 WHERE id = ?",
-                (*values, habit_id),
-            )
+            return int(cursor.lastrowid or 0)
+        self._db.execute(
+            "UPDATE routine_habits SET name = ?, unit = ?, note = ?, weekly_target = ?,"
+            " north = ?, archived = 0 WHERE id = ?",
+            (*values, habit_id),
+        )
+        return habit_id
+
+    def remind(self, habit_id: int, at: str | None, now: datetime) -> None:
+        """A mesma hora de antes não conta como uma escolha nova."""
+        self._db.execute(
+            "UPDATE routine_habits SET remind_at = ?, remind_since = ?"
+            " WHERE id = ? AND remind_at IS NOT ?",
+            (at, to_db_timestamp(now) if at else None, habit_id, at),
+        )
+
+    def reminders(self) -> list[tuple[int, str, datetime]]:
+        """(hábito, hora, quando foi escolhida)."""
+        rows = self._db.query(
+            "SELECT id, remind_at, remind_since FROM routine_habits"
+            " WHERE archived = 0 AND remind_at IS NOT NULL ORDER BY remind_at, id"
+        )
+        return [(r["id"], r["remind_at"], datetime.fromisoformat(r["remind_since"])) for r in rows]
 
     def archive_habit(self, habit_id: int) -> None:
         self._db.execute("DELETE FROM routine_items WHERE habit_id = ?", (habit_id,))

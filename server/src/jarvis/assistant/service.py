@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from jarvis.assistant.guards import (
     doubt_about,
     false_claim,
+    forgotten_time,
     mistake_in,
     plain_answer,
     unrelated,
@@ -80,6 +81,7 @@ class _Work:
     proposed: int = 0
     changed: bool = False  # alguma ação que muda algo deu certo
     corrected: bool = False
+    reminded: bool = False  # já avisei a IA de que faltou a hora
     seen: set[str] = field(default_factory=set[str])
 
 
@@ -235,6 +237,15 @@ class Assistant:
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
+        time = forgotten_time(args, work.user_texts[0], ctx.local_now)
+        if time and not work.reminded:  # uma vez só: a hora pode ser de outra coisa
+            work.reminded = True
+            work.seen.discard(key)
+            return {
+                **result,
+                "content": f"Erro: faltou a hora. Chame de novo com due_time={time!r}. Se essa hora"
+                " não for a do lembrete, repita a chamada como estava.",
+            }
 
         cmd = Command(
             module=module_name,

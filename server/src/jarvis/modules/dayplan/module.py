@@ -104,14 +104,14 @@ def _fixed(ctx: Context, items: list[DayItem], tasks: list[Task], args: PlanArgs
     return slots
 
 
-def _wishes(ctx: Context, items: list[DayItem], loose: list[Task]) -> list[_Wish]:
-    """O que falta e não tem hora, na ordem em que vale encaixar."""
+def _wishes(ctx: Context, items: list[DayItem], loose: list[Task], marked: set[str]) -> list[_Wish]:
+    """O que falta e não tem hora, na ordem em que vale encaixar. `marked`: já está na agenda."""
     workout = next_workout(ctx)
     habits: list[tuple[bool, _Wish]] = []
     for item in items:
         if item.habit_id is None or item.start_time or item.optional or item.level in KEPT:
             continue
-        if item.unit is not Unit.minutes or not item.target:
+        if item.unit is not Unit.minutes or not item.target or plain(item.title) in marked:
             continue
         length = max(SHORTEST, item.target - item.amount)
         least = max(SHORTEST, (item.min_target or item.target) - item.amount)
@@ -195,10 +195,11 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
         slots = [s for s in slots if _minutes(s.end) > now]
         timed &= {s.id for s in slots if s.kind is SlotKind.task}
     loose = [t for t in tasks if t.id not in timed]
+    marked = {plain(e.title) for e in events_between(ctx, day, day) if e.start_time}
     windows = _windows(slots, start, end)
     left: list[str] = []
     placed_tasks = 0
-    for wish in _wishes(ctx, items, loose):
+    for wish in _wishes(ctx, items, loose, marked):
         too_many = wish.kind is SlotKind.task and placed_tasks >= MOST_TASKS
         spot = None if too_many else _spot(windows, wish)
         if spot is None:
