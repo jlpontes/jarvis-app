@@ -2,6 +2,24 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.8 (2026-12-26)
+
+Hoje mais leve.
+
+- **Tarefas sem sair de Hoje:** anote na caixa embaixo da lista (sem dia, vale hoje) e toque numa tarefa para
+  editar ali mesmo.
+- **Adiar com um toque:** na folha da tarefa, "Hoje", "Amanhã" e "Sem prazo" já salvam.
+- **Desfazer em mais lugares:** salvar ou remover uma tarefa, marcar um aviso pelo plano do dia e dispensar uma
+  sugestão. Remover não pede mais confirmação.
+- **"Paguei" pergunta antes de repetir:** se já existe um lançamento com o mesmo valor e outro nome ("Smartfit"
+  para a conta "Academia"), ele oferece ligar os dois em vez de lançar de novo.
+- **Sugestões mais educadas:** o X quer dizer "agora não". "Não sugerir mais" vale de verdade, também no dia
+  seguinte. E a sugestão some assim que você resolve o assunto em outro lugar da tela.
+- **Fechar o dia** fica recolhido até as 21h, e o Jarvis lembra que você já fechou.
+- **No celular:** botões maiores, a data entendida na frente do título, e "Sair" foi para dentro dos Avisos,
+  longe do polegar.
+- **Se a rede falhar** ao anotar uma tarefa, o texto volta para a caixa.
+
 ## 1.0.7 (2026-12-26)
 
 Contas certas. Só correções, achadas numa revisão do que as versões anteriores trouxeram.
