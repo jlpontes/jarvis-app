@@ -2,6 +2,17 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.24 (2026-12-26)
+
+O Jarvis entende o que não aconteceu.
+
+- **"Hoje não vou treinar"** e "não consegui estudar" não registram mais nada. Antes, ele às vezes marcava o hábito como feito.
+- **"Ainda não paguei a internet"** não marca a conta como paga. "Vou pagar amanhã" vira um lembrete para amanhã.
+- **Não diz mais que fez o que não fez:** "cancelado" sem ter cancelado, ou "já apaguei" com o cartão ainda esperando o seu ok.
+- **"Cancela o compromisso de amanhã"** funciona sem dizer o nome dele.
+- **"Me lembra 1 hora antes"** cria o lembrete na hora certa, sem pedir confirmação.
+- "Quanto gasto por mês, em média?" e "por dia?" respondem com a conta pronta.
+
 ## 1.0.23 (2026-12-26)
 
 Quanto foi com isso?
