@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-_NUMBERS = {
+NUMBER_WORDS = {
     "um": 1,
     "uma": 1,
     "dois": 2,
@@ -19,7 +19,7 @@ _NUMBERS = {
     "trinta": 30,
     "quarenta": 40,
 }
-_AMOUNT = r"\d{1,3}|" + "|".join(_NUMBERS)
+_AMOUNT = r"\d{1,3}|" + "|".join(NUMBER_WORDS)
 _PERIOD = r"(?:\s+(?:da|de)\s+(?P<{0}>manhã|manha|tarde|noite|madrugada))?"
 
 # A ordem importa: a duração vem antes, para "daqui a 2h" não virar "2 horas da tarde".
@@ -55,7 +55,7 @@ def _duration(match: re.Match[str], now: datetime) -> Clock:
         delta = timedelta(minutes=30)
     else:
         text = match["amount"].lower()
-        amount = int(text) if text.isdigit() else _NUMBERS[text]
+        amount = int(text) if text.isdigit() else NUMBER_WORDS[text]
         hours = match["unit"].lower().startswith("h")
         delta = timedelta(hours=amount) if hours else timedelta(minutes=amount)
         if match["and_half"]:

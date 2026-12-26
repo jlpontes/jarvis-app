@@ -1,13 +1,20 @@
 import { ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import type { Task } from '@/api/client'
+import type { DayItem, Task } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { AskBox } from '@/features/assistant/AskBox'
 import { useAssistant } from '@/features/assistant/useAssistant'
 import { CategoryBars } from '@/features/finance/CategoryBars'
 import { useMonthSummary } from '@/features/finance/useFinance'
 import { NoticesSheet } from '@/features/notices/NoticesSheet'
+import { AmountSheet } from '@/features/routine/AmountSheet'
+import { HabitList } from '@/features/routine/HabitList'
+import { ModeChips } from '@/features/routine/ModeChips'
+import { NorthCard } from '@/features/routine/NorthCard'
+import { NowCard } from '@/features/routine/NowCard'
+import { EmptyRoutine } from '@/features/routine/RoutinePage'
+import { useDay, useWeek } from '@/features/routine/useRoutine'
 import { TaskRow } from '@/features/tasks/TaskRow'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
 import { formatMonth, groupTasks, todayISO } from '@/lib/dates'
@@ -34,8 +41,10 @@ export function TodayPage() {
         </div>
         <NoticesSheet />
       </header>
+      <Routine />
       {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
       <DueTasks />
+      <North />
       <MonthMoney />
     </section>
   )
@@ -51,6 +60,29 @@ function SectionLink({ to, children }: { to: string; children: string }) {
       <ChevronRight className="size-4" aria-hidden />
     </Link>
   )
+}
+
+function Routine() {
+  const day = useDay(todayISO())
+  const [open, setOpen] = useState<DayItem | null>(null)
+  if (day.isPending) return <LoadingRows rows={3} />
+  if (day.isError) return <ErrorState message={day.error.message} onRetry={() => void day.refetch()} />
+  const plan = day.data
+  const habits = plan.items.filter((item) => item.habit_id !== null)
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ModeChips plan={plan} />
+      {plan.items.length === 0 ? <EmptyRoutine mode={plan.mode_name} /> : <NowCard plan={plan} />}
+      {habits.length > 0 && <HabitList items={habits} date={plan.date} onOpen={setOpen} />}
+      <AmountSheet item={open} date={plan.date} onClose={() => setOpen(null)} />
+    </div>
+  )
+}
+
+function North() {
+  const week = useWeek(todayISO())
+  return week.data ? <NorthCard north={week.data.north} /> : null
 }
 
 function DueTasks() {

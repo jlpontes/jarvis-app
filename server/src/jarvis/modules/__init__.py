@@ -6,6 +6,7 @@ from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.mac.module import MacModule
 from jarvis.modules.notices.module import NoticesModule
+from jarvis.modules.routine.module import RoutineModule
 from jarvis.modules.tasks.module import TasksModule
 
 
@@ -13,6 +14,7 @@ def build_registry(mac_bin: Path | None = None, notifier_app: Path | None = None
     registry = ModuleRegistry()
     registry.add(TasksModule())
     registry.add(FinanceModule())
+    registry.add(RoutineModule())
     mac = MacModule(mac_bin, notifier_app)
     registry.add(NoticesModule(mac.notify))
     registry.add(mac)

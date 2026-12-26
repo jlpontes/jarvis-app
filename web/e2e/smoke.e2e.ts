@@ -117,3 +117,56 @@ test('avisos: hora na tarefa e resumo do dia', async ({ page }, info) => {
   await sheet.getByRole('button', { name: 'Desligar' }).click()
   await expect(sheet.getByLabel('Resumo do dia (desligado)')).toBeVisible()
 })
+
+test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ page }) => {
+  await login(page)
+  await open(page, 'Rotina')
+  await page.getByRole('link', { name: 'Ajustes', exact: true }).click()
+  await page.getByLabel('Norte').fill('Trabalhar com liberdade')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByText('Norte salvo.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Novo hábito' }).click()
+  await page.getByLabel('Nome').fill('Estudo')
+  await page.getByLabel('Medida').selectOption('minutes')
+  await page.getByLabel('Os minutos somam no Norte').click()
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByRole('button', { name: /^Estudo/ })).toContainText('soma no Norte')
+
+  // Os dois modos que podem valer hoje (dia útil ou fim de semana) ganham o hábito.
+  for (const mode of ['Normal', 'Fim de semana']) {
+    await page.getByRole('listitem').getByRole('button', { name: new RegExp(`^${mode}`) }).first().click()
+    await page.getByLabel('Adicionar hábito').selectOption({ label: 'Estudo' })
+    await page.getByLabel('Meta (min)').fill('60')
+    await page.getByLabel('Mínimo (min)').fill('20')
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  const habit = page.getByRole('button', { name: 'Registrar “Estudo”', exact: true })
+  const row = page.getByRole('list', { name: 'Hábitos' }).getByRole('listitem')
+  await page.getByRole('button', { name: /só o mínimo de “Estudo”/ }).click()
+  await expect(habit).toHaveAttribute('aria-pressed', 'true')
+  await expect(row).toContainText('mínimo mantido')
+  await expect(page.getByRole('region', { name: 'Norte' })).toContainText('20 min')
+
+  // Desfazer devolve a quantidade que estava lá.
+  await habit.click()
+  await expect(habit).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(row).toContainText('20 min de 1h')
+
+  // A quantidade exata, tocando no nome.
+  await page.getByRole('button', { name: /^Estudo/ }).click()
+  await page.getByLabel('Minutos').fill('75')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(row).toContainText('1h15')
+
+  await page.getByRole('button', { name: 'Viagem', exact: true }).click()
+  await expect(page.getByText('Escolhido por você')).toBeVisible()
+  await expect(row).toContainText('1h15') // o que foi feito continua contando
+  await page.getByRole('button', { name: 'voltar ao automático' }).click()
+  await expect(page.getByText('Escolhido por você')).toBeHidden()
+})

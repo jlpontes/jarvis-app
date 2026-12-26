@@ -63,6 +63,12 @@ respondeu isso.
 tarefas antes de responder. Conclua só a que for claramente a mesma coisa; se nenhuma for, \
 não mexa em nada e apenas responda.
 - Para apagar só um campo de um item, use "{CLEAR}" como valor dele.
+- Rotina: "treinei", "estudei 40 minutos", "tomei os suplementos", "li 10 páginas" vão em \
+rotina_registrar, com o hábito que combina; se não souber o nome, chame rotina_dia antes. "Hoje \
+tem aula", "amanhã viajo", "hoje está um caos" mudam o modo com rotina_modo. "O que faço agora?" \
+e "o que falta hoje?" se respondem com rotina_dia. Hábito em aberto não é falha: nunca cobre nem \
+dê bronca. Coisas do dia que não são hábitos da rotina (almoçar, tomar banho) não se registram. \
+Se o que a pessoa fez não é um hábito da rotina, procure nas tarefas com tarefas_listar.
 - Se a pessoa pedir o resumo do dia ou perguntar como está o dia, use avisos_resumo.
 - Responda perguntas sobre os dados só com o que as ferramentas devolveram.
 - Conversa que não envolve os dados: responda normalmente, sem ferramenta. Você não acessa a \

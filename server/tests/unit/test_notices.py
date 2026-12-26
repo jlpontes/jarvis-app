@@ -17,6 +17,7 @@ from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.notices.module import NoticesModule
+from jarvis.modules.routine.module import RoutineModule
 from jarvis.modules.tasks.module import TasksModule
 from tests.conftest import make_settings
 
@@ -44,7 +45,7 @@ class World:
         self.screen = Screen()
         self.notices = NoticesModule(self.screen)
         self.registry = ModuleRegistry()
-        for module in (TasksModule(), FinanceModule(), self.notices):
+        for module in (TasksModule(), FinanceModule(), RoutineModule(), self.notices):
             self.registry.add(module)
         self.registry.init_all(db)
 
@@ -221,7 +222,7 @@ def test_loop_survives_errors_and_stops(tmp_path: Path, settings: Settings) -> N
     time.sleep(0.1)
     now = datetime.now(UTC)
     with Database.open(path) as db:
-        for item in (TasksModule(), FinanceModule(), module):
+        for item in (TasksModule(), FinanceModule(), RoutineModule(), module):
             item.init(db)
         local = (now - timedelta(minutes=1)).astimezone(settings.zone)
         db.execute(

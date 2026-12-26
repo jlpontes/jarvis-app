@@ -1,0 +1,465 @@
+"""Módulo "rotina": o modo de cada dia, os hábitos que ele pede e o que já foi feito."""
+
+from collections.abc import Iterable
+from datetime import date, timedelta
+from typing import Any
+
+from jarvis.core.command import Response
+from jarvis.core.database import Database
+from jarvis.core.errors import JarvisError
+from jarvis.core.module import Context, Module, action
+from jarvis.core.text import WEEKDAYS, plain
+from jarvis.modules.routine import migrations
+from jarvis.modules.routine.models import (
+    CheckinArgs,
+    ChooseModeArgs,
+    CorrectArgs,
+    DayArgs,
+    DayItem,
+    DayPlan,
+    DayRangeArgs,
+    Habit,
+    HabitIdArgs,
+    ItemIn,
+    Level,
+    Mode,
+    ModeIdArgs,
+    NoArgs,
+    NorthArgs,
+    RoutineConfig,
+    Rule,
+    RuleIdArgs,
+    SaveHabitArgs,
+    SaveModeArgs,
+    SaveRuleArgs,
+    Unit,
+    Week,
+)
+from jarvis.modules.routine.plan import KEPT, Planner, day_plan, week
+from jarvis.modules.routine.repository import Checkin, RoutineRepository
+
+MAX_RANGE = timedelta(days=92)
+
+
+def _pick[T: (Habit, Mode)](options: Iterable[T], text: str, kind: str) -> T:
+    """Acha pelo nome, sem ligar para acento, ou por "#id"."""
+    options = list(options)
+    wanted = plain(text).strip()
+    if wanted.removeprefix("#").isdigit():
+        found = [o for o in options if o.id == int(wanted.removeprefix("#"))]
+    else:
+        found = [o for o in options if plain(o.name) == wanted] or [
+            o for o in options if wanted in plain(o.name) or plain(o.name) in wanted
+        ]
+    if len(found) == 1:
+        return found[0]
+    names = ", ".join(
+        f"{o.name} ({o.note})" if isinstance(o, Habit) and o.note else o.name for o in options
+    )
+    if not names:
+        raise JarvisError("Nenhum hábito ainda. Crie o primeiro em Rotina → Ajustes.")
+    raise JarvisError(f'Não achei {kind} "{text}". Os que existem: {names}.')
+
+
+def _amount_text(amount: int, unit: Unit | None) -> str:
+    if unit is Unit.minutes:
+        return f"{amount} min"
+    if unit is Unit.pages:
+        return "1 página" if amount == 1 else f"{amount} páginas"
+    return "feito" if amount else "não feito"
+
+
+def _state_text(item: DayItem) -> str:
+    if item.unit is None:
+        return ""
+    weekly = f", {item.week_count} de {item.weekly_target} na semana" if item.weekly_target else ""
+    if item.level in KEPT:
+        done = _amount_text(item.amount, item.unit)
+        return f": {done if item.level is Level.full else f'mínimo mantido, {done}'}{weekly}"
+    if item.optional:
+        return f": meta da semana já cumprida{weekly}"
+    goal = ""
+    if item.target is not None and item.unit is not Unit.check:
+        goal = f", meta {_amount_text(item.target, item.unit)}"
+        if item.min_target:
+            goal += f" (mínimo {item.min_target})"
+    started = f" ({_amount_text(item.amount, item.unit)} até agora)" if item.amount else ""
+    return f": em aberto{started}{goal}{weekly}"
+
+
+def _day_text(plan: DayPlan) -> str:
+    label = f" ({plan.mode_label})" if plan.mode_label else ""
+    head = f"{WEEKDAYS[plan.date.weekday()]}, {plan.date:%d/%m}, modo {plan.mode_name}{label}."
+    lines = [head[0].upper() + head[1:]]
+    if not plan.items:
+        lines.append("Este modo ainda está vazio: preencha em Rotina → Ajustes.")
+    for item in plan.items:
+        clock = f"{item.start_time}{f' às {item.end_time}' if item.end_time else ''} "
+        note = f" [{item.note}]" if item.note else ""
+        lines.append(f"- {clock if item.start_time else ''}{item.title}{note}{_state_text(item)}")
+    return "\n".join(lines)
+
+
+def _week_text(data: Week) -> str:
+    lines = [f"Semana de {data.start:%d/%m}:"]
+    for habit in data.habits:
+        goal = f" de {habit.weekly_target}" if habit.weekly_target else ""
+        lines.append(f"- {habit.name}: {habit.count}{goal} {'dia' if habit.count == 1 else 'dias'}")
+    lines.append("Modos: " + ", ".join(f"{d.date:%d/%m} {d.mode_name}" for d in data.days) + ".")
+    north = data.north
+    if north.text or north.total_minutes:
+        goal = f" ({north.text})" if north.text else ""
+        lines.append(
+            f"Norte{goal}: {_hours(north.week_minutes)} na semana,"
+            f" {_hours(north.month_minutes)} no mês, {_hours(north.total_minutes)} no total."
+        )
+    return "\n".join(lines)
+
+
+def _hours(minutes: int) -> str:
+    return f"{minutes // 60}h{minutes % 60:02}" if minutes % 60 else f"{minutes // 60}h"
+
+
+def _span_text(start: date, end: date, ctx: Context) -> str:
+    if start != end:
+        return f"De {start:%d/%m} a {end:%d/%m}"
+    return "Hoje" if start == ctx.today else f"{start:%d/%m}"
+
+
+def _range(ctx: Context, args: DayRangeArgs) -> list[date]:
+    start = args.date or ctx.today
+    end = args.until or start
+    if end < start:
+        raise JarvisError("O último dia precisa ser depois do primeiro.")
+    if end - start > MAX_RANGE:
+        raise JarvisError("São dias demais: para um período longo, use o semestre nos Ajustes.")
+    return [start + timedelta(days=i) for i in range((end - start).days + 1)]
+
+
+class RoutineModule(Module):
+    name = "rotina"
+
+    def init(self, db: Database) -> None:
+        for version, sql in enumerate(migrations.ALL, start=1):
+            db.migrate(self.name, version, sql)
+
+    def describe_target(self, ctx: Context, args: Any) -> str | None:
+        if isinstance(args, CorrectArgs | CheckinArgs):
+            repo, day = RoutineRepository(ctx.db), args.date or ctx.today
+            habit = _pick(repo.habits(), args.habit, "o hábito")
+            amount = Planner(repo, day, day).amount(day, habit.id)
+            return f"{habit.name} em {day:%d/%m}: {_amount_text(amount, habit.unit)}"
+        return None
+
+    # --- Consultar ---
+
+    @action(
+        "dia",
+        "A rotina de um dia: modo, horários, hábitos feitos e em aberto",
+        args=DayArgs,
+        result=DayPlan,
+        needs_ok=False,
+        reads=True,
+    )
+    def dia(self, ctx: Context, args: DayArgs) -> Response[DayPlan]:
+        plan = day_plan(ctx, args.date or ctx.today)
+        return Response.success(_day_text(plan), plan)
+
+    @action(
+        "semana",
+        "Os hábitos da semana, o modo de cada dia e as horas investidas no Norte (a meta de vida)",
+        args=DayArgs,
+        result=Week,
+        needs_ok=False,
+        reads=True,
+    )
+    def semana(self, ctx: Context, args: DayArgs) -> Response[Week]:
+        data = week(ctx, args.date or ctx.today)
+        return Response.success(_week_text(data), data)
+
+    # --- Registrar ---
+
+    def _put(self, ctx: Context, habit: Habit, day: date, amount: int) -> Response[DayPlan]:
+        repo = RoutineRepository(ctx.db)
+        target, minimum = Planner(repo, day, day).goal(day, habit.id)
+        repo.put_checkin(Checkin(habit.id, day, amount, target, minimum), ctx.now)
+        plan = day_plan(ctx, day)
+        item = next((i for i in plan.items if i.habit_id == habit.id), None)
+        state = _state_text(item) if item else ": sem registro"
+        return Response.success(f"{habit.name}{state}.", plan)
+
+    @action(
+        "registrar",
+        "Registra que a pessoa fez um hábito da rotina (treino, estudo, suplementos, leitura...)",
+        args=CheckinArgs,
+        result=DayPlan,
+        text_arg="habit",
+        needs_ok=False,
+    )
+    def registrar(self, ctx: Context, args: CheckinArgs) -> Response[DayPlan]:
+        """Soma ao que já havia no dia. Sem quantidade, completa a meta (ou o mínimo)."""
+        day = args.date or ctx.today
+        if day > ctx.today:
+            raise JarvisError("Esse dia ainda não chegou.")
+        with ctx.db.transaction():
+            repo = RoutineRepository(ctx.db)
+            habit = _pick(repo.habits(), args.habit, "o hábito")
+            planner = Planner(repo, day, day)
+            done = planner.amount(day, habit.id)
+            if habit.unit is Unit.check:
+                return self._put(ctx, habit, day, 1)
+            if args.amount is not None:
+                return self._put(ctx, habit, day, min(done + args.amount, 1440))
+            target, minimum = planner.goal(day, habit.id)
+            goal = (minimum or target) if args.minimum else target
+            if goal is None:
+                unit = "minutos" if habit.unit is Unit.minutes else "páginas"
+                raise JarvisError(
+                    f"O modo desse dia não tem meta para {habit.name}: diga quantos(as) {unit}."
+                )
+            return self._put(ctx, habit, day, max(done, goal))
+
+    @action(
+        "corrigir",
+        "Corrige ou apaga (0) o que foi registrado num hábito em um dia",
+        args=CorrectArgs,
+        result=DayPlan,
+    )
+    def corrigir(self, ctx: Context, args: CorrectArgs) -> Response[DayPlan]:
+        day = args.date or ctx.today
+        if day > ctx.today:
+            raise JarvisError("Esse dia ainda não chegou.")
+        with ctx.db.transaction():
+            habit = _pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
+            amount = min(args.amount, 1) if habit.unit is Unit.check else args.amount
+            return self._put(ctx, habit, day, amount)
+
+    # --- Modo do dia ---
+
+    def _refresh_goals(self, ctx: Context, days: Iterable[date]) -> None:
+        """Mudou o modo: o que já foi registrado passa a valer contra a meta nova."""
+        repo = RoutineRepository(ctx.db)
+        for day in days:
+            if day > ctx.today:
+                continue
+            planner = Planner(repo, day, day)
+            for old in repo.checkins(day, day):
+                target, minimum = planner.goal(day, old.habit_id)
+                repo.put_checkin(Checkin(old.habit_id, day, old.amount, target, minimum), ctx.now)
+
+    @action(
+        "modo",
+        "Muda o modo do dia da pessoa (normal, aula, viagem, caótico...), hoje ou em outros dias",
+        args=ChooseModeArgs,
+        result=DayPlan,
+        text_arg="mode",
+        needs_ok=False,
+    )
+    def modo(self, ctx: Context, args: ChooseModeArgs) -> Response[DayPlan]:
+        days = _range(ctx, args)
+        with ctx.db.transaction():
+            repo = RoutineRepository(ctx.db)
+            mode = _pick(repo.modes(), args.mode, "o modo")
+            for day in days:
+                repo.choose(day, mode.id)
+            self._refresh_goals(ctx, days)
+        text = f"{_span_text(days[0], days[-1], ctx)}: modo {mode.name}."
+        return Response.success(text, day_plan(ctx, days[0]))
+
+    @action(
+        "modo_automatico",
+        "Volta um ou mais dias para o modo da semana ou do semestre",
+        args=DayRangeArgs,
+        result=DayPlan,
+        for_ai=False,
+    )
+    def modo_automatico(self, ctx: Context, args: DayRangeArgs) -> Response[DayPlan]:
+        days = _range(ctx, args)
+        with ctx.db.transaction():
+            RoutineRepository(ctx.db).unchoose(days[0], days[-1])
+            self._refresh_goals(ctx, days)
+        plan = day_plan(ctx, days[0])
+        text = f"{_span_text(days[0], days[-1], ctx)}: modo automático ({plan.mode_name})."
+        return Response.success(text, plan)
+
+    # --- Ajustes (só na tela) ---
+
+    def _config(self, ctx: Context, message: str) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        data = RoutineConfig(
+            north=repo.north(), modes=repo.modes(), habits=repo.habits(), rules=repo.rules()
+        )
+        return Response.success(message, data)
+
+    @action(
+        "configuracao",
+        "Modos, hábitos, semana e Norte, como estão nos Ajustes",
+        args=NoArgs,
+        result=RoutineConfig,
+        needs_ok=False,
+        reads=True,
+        for_ai=False,
+    )
+    def configuracao(self, ctx: Context, args: NoArgs) -> Response[RoutineConfig]:
+        return self._config(ctx, "Ajustes da rotina.")
+
+    @action(
+        "norte",
+        "Define a frase do Norte: a meta que dá sentido à rotina",
+        args=NorthArgs,
+        result=RoutineConfig,
+        text_arg="text",
+        for_ai=False,
+    )
+    def norte(self, ctx: Context, args: NorthArgs) -> Response[RoutineConfig]:
+        RoutineRepository(ctx.db).set_north(args.text)
+        return self._config(ctx, "Norte salvo." if args.text else "Norte apagado.")
+
+    @action(
+        "salvar_habito",
+        "Cria ou muda um hábito",
+        args=SaveHabitArgs,
+        result=RoutineConfig,
+        text_arg="name",
+        for_ai=False,
+    )
+    def salvar_habito(self, ctx: Context, args: SaveHabitArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        with ctx.db.transaction():
+            habits = {h.id: h for h in repo.habits()}
+            habit_id = args.id
+            if habit_id is not None and habit_id not in habits:
+                raise JarvisError(f"Hábito #{habit_id} não encontrado.")
+            if any(plain(h.name) == plain(args.name) and h.id != habit_id for h in habits.values()):
+                raise JarvisError(f'Já existe um hábito chamado "{args.name}".')
+            if habit_id is None:  # recriar um hábito arquivado traz o histórico de volta
+                habit_id = repo.archived_habit(args.name, args.unit)
+            elif habits[habit_id].unit is not args.unit:
+                in_use = any(i.habit_id == habit_id for m in repo.modes() for i in m.items)
+                if in_use or repo.has_checkins(habit_id):
+                    raise JarvisError(
+                        "Este hábito já está em uso e a medida não pode mudar. Crie outro hábito."
+                    )
+            repo.save_habit(
+                habit_id,
+                Habit(
+                    id=habit_id or 0,
+                    name=args.name,
+                    unit=args.unit,
+                    note=args.note,
+                    weekly_target=args.weekly_target,
+                    north=args.north,
+                ),
+            )
+        return self._config(ctx, f"Hábito salvo: {args.name}.")
+
+    @action(
+        "arquivar_habito",
+        "Tira um hábito da rotina e guarda o histórico",
+        args=HabitIdArgs,
+        result=RoutineConfig,
+        text_arg="id",
+        for_ai=False,
+    )
+    def arquivar_habito(self, ctx: Context, args: HabitIdArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        with ctx.db.transaction():
+            habit = next((h for h in repo.habits() if h.id == args.id), None)
+            if habit is None:
+                raise JarvisError(f"Hábito #{args.id} não encontrado.")
+            repo.archive_habit(habit.id)
+        return self._config(ctx, f"Hábito arquivado: {habit.name}. O histórico foi guardado.")
+
+    @staticmethod
+    def _checked(items: list[ItemIn], habits: dict[int, Habit]) -> list[ItemIn]:
+        checked: list[ItemIn] = []
+        seen: set[int] = set()
+        for item in items:
+            if item.habit_id is None:
+                checked.append(item.model_copy(update={"target": None, "min_target": None}))
+                continue
+            habit = habits.get(item.habit_id)
+            if habit is None:
+                raise JarvisError(f"Hábito #{item.habit_id} não encontrado.")
+            if habit.id in seen:
+                raise JarvisError(f"{habit.name} aparece duas vezes neste modo.")
+            seen.add(habit.id)
+            if habit.unit is Unit.check:
+                item = item.model_copy(update={"target": 1, "min_target": None})
+            elif item.target is None:
+                raise JarvisError(f"Falta a meta de {habit.name}.")
+            checked.append(item)
+        return checked
+
+    @action(
+        "salvar_modo",
+        "Cria ou muda um modo do dia, com seus hábitos e compromissos",
+        args=SaveModeArgs,
+        result=RoutineConfig,
+        for_ai=False,
+    )
+    def salvar_modo(self, ctx: Context, args: SaveModeArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        with ctx.db.transaction():
+            modes = repo.modes()
+            if args.id is not None and all(m.id != args.id for m in modes):
+                raise JarvisError(f"Modo #{args.id} não encontrado.")
+            if any(plain(m.name) == plain(args.name) and m.id != args.id for m in modes):
+                raise JarvisError(f'Já existe um modo chamado "{args.name}".')
+            items = self._checked(args.items, {h.id: h for h in repo.habits()})
+            repo.save_mode(args.id, args.name, items)
+            self._refresh_goals(ctx, [ctx.today])  # dias passados ficam como foram vividos
+        return self._config(ctx, f"Modo salvo: {args.name}.")
+
+    @action(
+        "remover_modo",
+        "Apaga um modo do dia",
+        args=ModeIdArgs,
+        result=RoutineConfig,
+        text_arg="id",
+        for_ai=False,
+    )
+    def remover_modo(self, ctx: Context, args: ModeIdArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        with ctx.db.transaction():
+            mode = next((m for m in repo.modes() if m.id == args.id), None)
+            if mode is None:
+                raise JarvisError(f"Modo #{args.id} não encontrado.")
+            if mode.is_default:
+                raise JarvisError(f"{mode.name} é o modo padrão e não pode ser apagado.")
+            repo.remove_mode(mode.id)
+            self._refresh_goals(ctx, [ctx.today])
+        return self._config(ctx, f"Modo apagado: {mode.name}.")
+
+    @action(
+        "salvar_regra",
+        "Diz em que dias da semana um modo vale sozinho, sempre ou num período (semestre)",
+        args=SaveRuleArgs,
+        result=RoutineConfig,
+        for_ai=False,
+    )
+    def salvar_regra(self, ctx: Context, args: SaveRuleArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        with ctx.db.transaction():
+            if all(m.id != args.mode_id for m in repo.modes()):
+                raise JarvisError(f"Modo #{args.mode_id} não encontrado.")
+            if args.id is not None and all(r.id != args.id for r in repo.rules()):
+                raise JarvisError(f"Regra #{args.id} não encontrada.")
+            repo.save_rule(args.id, Rule.model_validate({**args.model_dump(), "id": args.id or 0}))
+            self._refresh_goals(ctx, [ctx.today])
+        return self._config(ctx, "Semana salva.")
+
+    @action(
+        "remover_regra",
+        "Apaga uma regra da semana ou do semestre",
+        args=RuleIdArgs,
+        result=RoutineConfig,
+        text_arg="id",
+        for_ai=False,
+    )
+    def remover_regra(self, ctx: Context, args: RuleIdArgs) -> Response[RoutineConfig]:
+        with ctx.db.transaction():
+            if not RoutineRepository(ctx.db).remove_rule(args.id):
+                raise JarvisError(f"Regra #{args.id} não encontrada.")
+            self._refresh_goals(ctx, [ctx.today])
+        return self._config(ctx, "Regra apagada.")

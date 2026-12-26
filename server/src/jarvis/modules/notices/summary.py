@@ -3,14 +3,15 @@
 from datetime import timedelta
 
 from jarvis.core.module import Context
+from jarvis.core.text import WEEKDAYS
 from jarvis.modules.finance.models import Kind
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.notices.models import DaySummary
+from jarvis.modules.routine.plan import KEPT, day_plan
 from jarvis.modules.tasks.models import Task, TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
 
-_WEEKDAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 _SHOWN = 3  # tarefas citadas pelo nome no aviso, que é curto
 
 
@@ -20,12 +21,19 @@ def build(ctx: Context) -> DaySummary:
     money = TransactionRepository(ctx.db)
     month = f"{today:%Y-%m}"
     expense = money.total(month, Kind.expense)
+    routine = day_plan(ctx, today)
     due_today = [t for t in tasks if t.due_date == today]
     return DaySummary(
         date=today,
         overdue=[t for t in tasks if t.due_date != today],
         # Com hora primeiro, na ordem do relógio; o resto na ordem da lista (prioridade).
         today=sorted(due_today, key=lambda t: t.due_time or "99:99"),
+        mode=routine.mode_name if routine.items else None,
+        habits=[
+            i.title
+            for i in routine.items
+            if i.habit_id is not None and i.level not in KEPT and not i.optional
+        ],
         spent_yesterday_cents=money.spent_on(today - timedelta(days=1)),
         month_expense_cents=expense,
         month_balance_cents=money.total(month, Kind.income) - expense,
@@ -47,13 +55,17 @@ def short_text(summary: DaySummary) -> str:
         parts.append("Nada marcado para hoje.")
     if late := len(summary.overdue):
         parts.append("1 tarefa atrasada." if late == 1 else f"{late} tarefas atrasadas.")
+    if summary.mode:
+        count = len(summary.habits)
+        habits = "1 hábito" if count == 1 else f"{count} hábitos"
+        parts.append(f"Modo {summary.mode}, {habits}.")
     if summary.spent_yesterday_cents:
         parts.append(f"Ontem: {format_brl(summary.spent_yesterday_cents)} em gastos.")
     return " ".join(parts)
 
 
 def full_text(summary: DaySummary) -> str:
-    lines = [f"Resumo de {_WEEKDAYS[summary.date.weekday()]}, {summary.date:%d/%m}:"]
+    lines = [f"Resumo de {WEEKDAYS[summary.date.weekday()]}, {summary.date:%d/%m}:"]
     if summary.today:
         lines.append("Para hoje:")
         lines += [f"- {_named(t)}" for t in summary.today]
@@ -62,6 +74,9 @@ def full_text(summary: DaySummary) -> str:
     if summary.overdue:
         lines.append("Atrasadas:")
         lines += [f"- {t.title} ({t.due_date:%d/%m})" for t in summary.overdue]
+    if summary.mode:
+        habits = ", ".join(summary.habits) or "tudo feito"
+        lines.append(f"Modo {summary.mode}. Hábitos em aberto: {habits}.")
     lines.append(
         f"Gastos de ontem: {format_brl(summary.spent_yesterday_cents)}."
         f" No mês: {format_brl(summary.month_expense_cents)},"

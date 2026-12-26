@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** 0.2.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.3.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -125,7 +125,7 @@ O servidor confere os avisos a cada 20 s (só em produção, ou com `JARVIS_NOTI
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `resumo` | `{}` | `{date, overdue: Task[], today: Task[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
+| `resumo` | `{}` | `{date, overdue: Task[], today: Task[], mode, habits: string[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
 | `configuracao` | `{}` | `{summary_time}`: `HH:MM`, ou `null` se desligado. Começa em `08:00` |
 | `configurar` | `{summary_time}` | a configuração nova |
 | `desligar` | `{}` | `{summary_time: null}` |
@@ -134,6 +134,33 @@ O servidor confere os avisos a cada 20 s (só em produção, ou com `JARVIS_NOTI
 
 `sent_at` preenchido quer dizer "entregue ao macOS". Se as notificações do Jarvis estiverem
 bloqueadas nos Ajustes, o servidor não tem como saber.
+
+## Módulo `rotina`
+
+Um **modo** é um conjunto de linhas; cada linha é um hábito com meta ou um compromisso com título.
+O modo de um dia é, nesta ordem: o escolhido à mão, a regra de período mais curto, a regra sem
+período, o modo padrão.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `dia` | `{date?}` | `DayPlan` |
+| `semana` | `{date?}` | `Week`: os 7 dias (de segunda a domingo), os hábitos e o Norte |
+| `registrar` | `{habit, amount?, minimum? = false, date?}` | `DayPlan`; **soma** ao que já havia |
+| `corrigir` | `{habit, amount, date?}` | `DayPlan`; define o total do dia, `0` apaga |
+| `modo` | `{mode, date?, until?}` | `DayPlan` do primeiro dia |
+| `modo_automatico` | `{date?, until?}` | `DayPlan`; desfaz a escolha à mão |
+| `configuracao` | `{}` | `RoutineConfig`: `{north, modes, habits, rules}` |
+| `norte` | `{text}` | `RoutineConfig` |
+| `salvar_habito`, `salvar_modo`, `salvar_regra` | sem `id` cria; com `id` troca tudo | `RoutineConfig` |
+| `arquivar_habito`, `remover_modo`, `remover_regra` | `{id}` | `RoutineConfig` |
+
+- `habit` e `mode` aceitam o nome (sem ligar para acento) ou o id em texto (`"3"`, `"#3"`).
+- `unit` ∈ `check | minutes | pages`. `level` ∈ `none | started | kept | full`: `kept` é o mínimo
+  do modo cumprido. Sem mínimo definido, qualquer quantidade mantém o hábito.
+- Sem `amount`, `registrar` completa a meta (ou o mínimo) e não faz nada se ela já foi cumprida.
+- A meta é copiada junto com o registro: mudar um modo não reescreve o passado.
+- `optional: true`: a meta da semana já foi cumprida em outros dias; hoje é bônus.
+- `weekdays`: `0` = segunda. As horas do Norte somam os hábitos com `north: true`.
 
 ## Módulo `mac`
 

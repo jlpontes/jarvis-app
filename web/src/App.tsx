@@ -7,6 +7,8 @@ import { installUnauthorizedHandler } from '@/features/auth/session'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ConversationPage } from '@/features/assistant/ConversationPage'
 import { FinancePage } from '@/features/finance/FinancePage'
+import { RoutinePage } from '@/features/routine/RoutinePage'
+import { RoutineSettingsPage } from '@/features/routine/RoutineSettingsPage'
 import { TasksPage } from '@/features/tasks/TasksPage'
 import { TodayPage } from '@/features/today/TodayPage'
 
@@ -32,6 +34,8 @@ export default function App() {
               <Route path="/" element={<Navigate to="/hoje" replace />} />
               <Route path="/hoje" element={<TodayPage />} />
               <Route path="/conversa" element={<ConversationPage />} />
+              <Route path="/rotina" element={<RoutinePage />} />
+              <Route path="/rotina/ajustes" element={<RoutineSettingsPage />} />
               <Route path="/tarefas" element={<TasksPage />} />
               <Route path="/financas" element={<FinancePage />} />
               <Route path="*" element={<Navigate to="/hoje" replace />} />

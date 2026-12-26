@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.3.0 (2026-12-25)
+
+- **Rotina:** modos do dia (Normal, Aula, Viagem, Caótico, Fim de semana), cada um com horários,
+  metas e mínimos próprios. Troca com um toque ou pela conversa: "hoje tem aula".
+- **Hábitos** com registro de um toque, em Hoje e na Rotina. Fazer o mínimo do modo mantém o
+  hábito; não existe sequência quebrada nem dia vermelho.
+- **Semana e semestre:** um modo pode valer em certos dias da semana, sempre ou entre duas datas.
+- **Norte:** a meta que dá sentido à rotina, com as horas já investidas nela.
+- **Hoje** mostra primeiro o que é agora, o que vem depois e quanto do dia já foi.
+- O resumo do dia inclui o modo e os hábitos em aberto.
+- Tudo é editável em Rotina → Ajustes; nada pessoal vem no código.
+- Depois do login, o app abre em Hoje.
+
 ## 0.2.0 (2026-12-25)
 
 - **Hora nas tarefas:** "me lembra às 15h de ligar pro banco", "daqui a 20 minutos...". Na hora, o

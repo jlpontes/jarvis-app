@@ -166,4 +166,9 @@ def test_risky_actions_need_ok() -> None:
         "avisos.configuracao",
         "avisos.listar",
         "avisos.testar",
+        "rotina.dia",
+        "rotina.semana",
+        "rotina.registrar",
+        "rotina.modo",  # trocar o modo do dia é livre: o plano pede um toque ou a voz
+        "rotina.configuracao",
     }
