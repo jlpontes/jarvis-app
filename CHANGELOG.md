@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.16 (2026-12-26)
+
+Foco.
+
+- **Um tempo para uma coisa só:** diga "vou estudar por 50 minutos", ou toque em "Começar um foco" em Hoje. O Jarvis
+  conta o tempo, avisa no Mac quando acaba e anota os minutos no hábito sozinho.
+- **Parou antes?** "Terminar e anotar" guarda só o que passou. "Descartar" não guarda nada.
+- **O tempo aparece no título da aba,** em qualquer tela, e as sugestões esperam o foco acabar.
+- **Depois de uma conversa,** todas as telas se atualizam na hora, inclusive contas, faturas e investimentos.
+
 ## 1.0.15 (2026-12-26)
 
 Uma segunda revisão, e vinte acertos.

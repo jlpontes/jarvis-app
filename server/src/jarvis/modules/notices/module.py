@@ -5,7 +5,7 @@ no banco, com uma chave única, e só depois mostra na tela: reiniciar no meio n
 """
 
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 # Mostra (título, texto) na tela ou lança JarvisError.
 type Notify = Callable[[str, str], None]
 type Due = tuple[str, str, str]  # (chave, título, texto)
+type Source = Callable[[Context], Iterable[Due]]
 
 # O Mac pode estar dormindo na hora certa. Ao acordar, ainda vale avisar dentro destes prazos.
 TASK_GRACE = timedelta(hours=12)
@@ -72,8 +73,10 @@ def _evening_text(ctx: Context) -> str | None:
 class NoticesModule(Module):
     name = "avisos"
 
-    def __init__(self, notify: Notify) -> None:
+    def __init__(self, notify: Notify, more: Sequence[Source] = ()) -> None:
+        """`more`: avisos que nascem em outros módulos."""
         self._notify = notify
+        self._more = more
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):
@@ -87,11 +90,11 @@ class NoticesModule(Module):
     def _due(self, ctx: Context) -> list[Due]:
         """Tudo que já deveria ter sido avisado. Um erro num tipo de aviso não cala os outros."""
         found: list[Due] = []
-        for source in (self._tasks, self._events, self._rituals):
+        for source in (*self._more, self._tasks, self._events, self._rituals):
             try:
                 found += source(ctx)
             except Exception:
-                log.exception("Falha ao preparar avisos: %s", source.__name__)
+                log.exception("Falha ao preparar avisos: %s", source)
         return found
 
     def _tasks(self, ctx: Context) -> Iterator[Due]:

@@ -26,11 +26,7 @@ function useAfterTurn() {
   const queryClient = useQueryClient()
   return (turn: Turn) => {
     queryClient.setQueryData<AssistantState>(assistantKey, (state) => upsertTurn(state, turn))
-    void queryClient.invalidateQueries({ queryKey: ['tarefas'] })
-    void queryClient.invalidateQueries({ queryKey: ['financas'] })
-    void queryClient.invalidateQueries({ queryKey: ['rotina'] })
-    void queryClient.invalidateQueries({ queryKey: ['aprendizado'] })
-    void queryClient.invalidateQueries({ queryKey: ['agenda'] })
+    void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== assistantKey[0] })
   }
 }
 

@@ -757,3 +757,32 @@ test('aniversário: volta todo ano na agenda', async ({ page }) => {
   const next = await page.request.post('/api/agenda/ver', { data: { start: saoPauloDate(-360), days: 10 } })
   expect((await next.json()).data.events.map((e: { title: string }) => e.title)).toContain('Aniversário de teste')
 })
+
+test('foco: mostra o tempo em qualquer tela e termina com um toque', async ({ page }) => {
+  await login(page)
+  const name = 'Foco de teste'
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('combobox', { name: 'Procurar ou pedir' }).fill('pomodoro')
+  await page.getByRole('option', { name: 'Começar um foco' }).click()
+  await expect(page.getByRole('heading', { name: 'Começar um foco' })).toBeVisible()
+  await page.getByLabel('Em quê').fill(name)
+  await page.getByLabel('Minutos').fill('25')
+  if (await page.getByLabel('Conta em').isVisible()) await page.getByLabel('Conta em').selectOption({ label: 'Nenhum hábito' })
+  await page.getByRole('button', { name: 'Começar', exact: true }).click()
+
+  const card = page.getByRole('region', { name: 'Foco' })
+  await expect(card).toContainText(name)
+  await expect(card.getByRole('timer')).toHaveText(/^2[45]:\d\d$/)
+  await expect(page).toHaveTitle(/^2[45]:\d\d · Foco de teste$/)
+  // Continua lá depois de recarregar, e em outra tela o tempo segue no título.
+  await page.reload()
+  await expect(card).toContainText(name)
+  await open(page, 'Tarefas')
+  await expect(page).toHaveTitle(/· Foco de teste$/)
+
+  await page.goto('/hoje')
+  await card.getByRole('button', { name: 'Terminar', exact: true }).click()
+  await expect(card).toBeHidden()
+  await expect(page).toHaveTitle(/^Jarvis/)
+})

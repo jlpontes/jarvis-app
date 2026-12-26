@@ -12,6 +12,9 @@ import { CategoryBars } from '@/features/finance/CategoryBars'
 import { useMonthSummary } from '@/features/finance/useFinance'
 import { useOpenBills } from '@/features/finance/usePlanning'
 import { PlanCard } from '@/features/dayplan/PlanCard'
+import { FocusCard } from '@/features/focus/FocusCard'
+import { FocusSheet } from '@/features/focus/FocusSheet'
+import { useFocus } from '@/features/focus/useFocus'
 import { NoticesSheet } from '@/features/notices/NoticesSheet'
 import { RecallCard } from '@/features/learning/RecallCard'
 import { RitualCards } from '@/features/review/RitualCards'
@@ -30,6 +33,7 @@ import { TaskRow } from '@/features/tasks/TaskRow'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
 import { formatMonth, groupTasks, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
+import { useLinkRequest } from '@/lib/useLinkRequest'
 import { useNow } from '@/lib/useNow'
 
 function greeting(hour: number): string {
@@ -42,6 +46,7 @@ export function TodayPage() {
   const navigate = useNavigate()
   const assistant = useAssistant()
   const now = useNow(60_000)
+  const focus = useFocus().data ?? null
   const date = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
@@ -56,10 +61,17 @@ export function TodayPage() {
       {/* Tela larga: o dia à esquerda, o que vem e o resto à direita. */}
       <div className="grid gap-8 xl:grid-cols-2 xl:gap-10">
         <div className="flex min-w-0 flex-col gap-8">
-          <SetupCard />
-          <Suggestions />
-          <RitualCards hour={now.getHours()} />
-          <Routine />
+          {/* Uma coisa só: as sugestões esperam o foco acabar. */}
+          {focus ? (
+            <FocusCard focus={focus} />
+          ) : (
+            <>
+              <SetupCard />
+              <Suggestions />
+              <RitualCards hour={now.getHours()} />
+            </>
+          )}
+          <Routine focusing={focus !== null} />
           <PlanCard today={todayISO(now)} />
           {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
         </div>
@@ -87,21 +99,33 @@ function SectionLink({ to, children }: { to: string; children: string }) {
   )
 }
 
-function Routine() {
+function Routine({ focusing }: { focusing: boolean }) {
   const day = useDay(todayISO())
   const agenda = useAgenda(todayISO(), 2)
   const [open, setOpen] = useState<DayItem | null>(null)
+  const [starting, setStarting] = useState<{ habit: number | null } | null>(null)
+  useLinkRequest((params) => params.get('foco') && !focusing && setStarting({ habit: null }))
   if (day.isPending) return <LoadingRows rows={3} />
   if (day.isError) return <ErrorState message={day.error.message} onRetry={() => void day.refetch()} />
   const plan = day.data
+  const timed = plan.items.filter((item) => item.habit_id !== null && item.unit === 'minutes')
   const habits = plan.items.filter((item) => item.habit_id !== null)
 
   return (
     <div className="flex flex-col gap-4">
       <ModeChips plan={plan} />
-      {plan.items.length === 0 ? <EmptyRoutine mode={plan.mode_name} /> : <NowCard plan={plan} events={agenda.data?.events.filter((event) => event.date === plan.date) ?? []} />}
+      {plan.items.length === 0 ? (
+        <EmptyRoutine mode={plan.mode_name} />
+      ) : (
+        <NowCard
+          plan={plan}
+          events={agenda.data?.events.filter((event) => event.date === plan.date) ?? []}
+          onFocus={focusing ? undefined : (habit) => setStarting({ habit })}
+        />
+      )}
       {habits.length > 0 && <HabitList items={habits} date={plan.date} onOpen={setOpen} />}
       <AmountSheet item={open} date={plan.date} onClose={() => setOpen(null)} />
+      <FocusSheet open={starting !== null} items={timed} suggested={starting?.habit ?? null} onClose={() => setStarting(null)} />
     </div>
   )
 }

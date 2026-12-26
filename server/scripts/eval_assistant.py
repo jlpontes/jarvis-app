@@ -62,6 +62,7 @@ class World:
     birthdays: list[str]  # "Aniversário da mãe 03-12", os novos que voltam todo ano
     absences: list[tuple[str, str]]  # ("Inglês", "2026-12-21")
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
+    focus: tuple[str, int, bool] | None  # (assunto, minutos, conta num hábito)
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
 
@@ -87,6 +88,7 @@ class World:
             or self.absences
             or self.facts
             or self.birthdays
+            or self.focus
             or self.invested != BEFORE
         )
 
@@ -365,6 +367,19 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.task("presente", "2027-01-01") and not w.facts),
     (["me lembra de levar o casaco amanhã às 18h"],
      lambda w: w.task("casaco", "2026-12-26", at="18:00") and not w.events),
+    # 1.0.16: foco.
+    (["vou estudar por 50 minutos"],
+     lambda w: w.focus is not None and w.focus[1:] == (50, True) and not (w.habits or w.tasks)),
+    (["começa um foco de 25 minutos pra arrumar a mesa"],
+     lambda w: w.focus is not None and "mesa" in w.focus[0] and w.focus[1:] == (25, False)
+     and not w.tasks),
+    (["bora focar no estudo agora"],
+     lambda w: w.focus is not None and w.focus[2] and not w.habits),
+    (["começa um foco de 40 minutos no estudo", "deixa pra lá, cancela o foco"],
+     lambda w: w.focus is None and not w.habits),
+    (["acabei de estudar 50 minutos"], lambda w: w.only(Estudo=50) and w.focus is None),
+    (["me lembra de estudar 30 minutos amanhã às 8h"],
+     lambda w: w.task("estudar", "2026-12-26", at="08:00") and w.focus is None),
 ]  # fmt: skip
 
 
@@ -474,6 +489,9 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 b.name: (b.amount_cents, b.day, b.paid_cents is not None)
                 for b in do("planejamento", "panorama").bills
             },
+            focus=(f.title.lower(), f.minutes, f.habit_id is not None)
+            if (f := do("foco", "agora").current)
+            else None,
             diary=do("revisao", "hoje").note,
             modes={
                 day: do("rotina", "dia", date=day).mode_name

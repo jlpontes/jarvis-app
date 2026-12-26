@@ -10,6 +10,7 @@ from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.cards.module import CardsModule
 from jarvis.modules.dayplan.module import DayPlanModule
 from jarvis.modules.finance.module import FinanceModule
+from jarvis.modules.focus.module import FocusModule
 from jarvis.modules.inbox.module import InboxModule
 from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.learning.module import LearningModule
@@ -44,6 +45,8 @@ def build_registry(
     registry.add(LearningModule())
     registry.add(MemoryModule())
     registry.add(routine)
+    focus = FocusModule(registry.dispatch)
+    registry.add(focus)
     registry.add(ReviewModule())
     registry.add(TrainingModule())
     registry.add(DayPlanModule())
@@ -54,6 +57,6 @@ def build_registry(
     registry.add(SuggestionsModule(registry.dispatch, [entrance.offers]))
     registry.add(SetupModule(registry.dispatch))
     mac = MacModule(mac_bin, notifier_app)
-    registry.add(NoticesModule(mac.notify))
+    registry.add(NoticesModule(mac.notify, [focus.notices]))
     registry.add(mac)
     return registry

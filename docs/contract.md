@@ -265,6 +265,18 @@ aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`
 `estimated` diz se parte do valor é estimativa; `real_rate` é quanto do CDI rendeu entre os saldos
 informados; `net_cents` desconta o imposto de renda, sem IOF. Investir não cria lançamento em `financas`.
 
+## Módulo `foco`
+
+Um tempo para uma coisa só, um de cada vez. Quem começa e termina é a pessoa; se ela não terminar, ele acaba na hora
+combinada, o módulo `avisos` conta e os minutos entram no hábito, no dia em que começou.
+
+| Ação | Args | `data` |
+|---|---|---|
+| `agora` | `{}` | `{current}`: `{id, title, habit_id, minutes, started_at, ends_at, done}` ou `null` |
+| `comecar` | `{habit?, title?, minutes?}` (5 a 180; vazio = o que falta para a meta, ou 50) | `{current}`; 400 se já há um |
+| `terminar` | `{}` | o foco, com `done` = minutos inteiros que passaram |
+| `descartar` | `{}` | o foco; nada é anotado |
+
 ## Módulo `sugestoes`
 
 Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` (o dinheiro). Nada muda antes de `aceitar`.
