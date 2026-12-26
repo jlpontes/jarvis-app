@@ -111,7 +111,8 @@ def test_a_payment_with_another_name_is_offered_across_the_month(ok: Run) -> Non
     ok("planejamento", "nova_conta", name="Escola", amount=800, day=31)
     later = at("2027-01-01T11:00")
     ok("financas", "add", description="Colégio Sol", amount=800, date="2026-12-31", now=later)
-    (offer,) = ok("sugestoes", "listar", now=later).data
+    offer = ok("sugestoes", "listar", now=later).data[-1]
+    assert offer.key.startswith("pay:")
     ok("sugestoes", "aceitar", key=offer.key, now=later)
     december = ok("planejamento", "panorama", month="2026-12", now=later).data
     assert december.bills[0].paid_cents == 80000

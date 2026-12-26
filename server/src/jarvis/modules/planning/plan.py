@@ -167,10 +167,11 @@ def flow(ctx: Context, month: str) -> MonthFlow:
     )
 
 
-def complete_months(ctx: Context) -> list[str]:
+def complete_months(ctx: Context, before: str | None = None) -> list[str]:
     """Os últimos meses que ensinam o normal, do mais novo para o mais antigo. O corrente ainda não
-    terminou, e o primeiro só vale se foi anotado desde o começo: puxariam a média para baixo."""
-    money, now = TransactionRepository(ctx.db), month_of(ctx.today)
+    terminou, e o primeiro só vale se foi anotado desde o começo: puxariam a média para baixo.
+    `before`: os que vieram antes desse mês, em vez do corrente."""
+    money, now = TransactionRepository(ctx.db), before or month_of(ctx.today)
     first = money.first_day()
     if first is None:
         return []

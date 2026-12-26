@@ -16,6 +16,7 @@ from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.mac.module import MacModule
 from jarvis.modules.memory.module import MemoryModule
+from jarvis.modules.month.module import MonthModule, month_closed
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.outlook.module import OutlookModule
 from jarvis.modules.planning.module import PlanningModule
@@ -54,7 +55,8 @@ def build_registry(
     registry.add(SearchModule())
     entrance = InboxModule(inbox, registry.dispatch)
     registry.add(entrance)
-    registry.add(SuggestionsModule(registry.dispatch, [entrance.offers]))
+    registry.add(MonthModule())
+    registry.add(SuggestionsModule(registry.dispatch, [entrance.offers, month_closed]))
     registry.add(SetupModule(registry.dispatch))
     mac = MacModule(mac_bin, notifier_app)
     registry.add(NoticesModule(mac.notify, [focus.notices, routine.notices]))

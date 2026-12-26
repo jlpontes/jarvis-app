@@ -107,6 +107,30 @@ def portfolio_text(data: Portfolio) -> str:
     return "\n".join(lines)
 
 
+def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list[Move]]:
+    repo = InvestmentRepository(ctx.db)
+    moves = [
+        *repo.moves().get(row.id, []),
+        *automatic(repo.plans().get(row.id, []), until),
+    ]
+    return simulate(row.kind, row.rate, moves, Cdi(repo.rates()), until), moves
+
+
+def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]:
+    """(do bolso, da empresa, rendeu) no período. Um investimento cadastrado dentro dele fica de
+    fora: o saldo que ele já tinha não foi posto agora."""
+    own = company = earned = 0
+    for row in InvestmentRepository(ctx.db).all():
+        before, moves = _result(ctx, row, first - timedelta(days=1))
+        if not any(move.date < first for move in moves):
+            continue
+        after = _result(ctx, row, last)[0]
+        own += after.own - before.own
+        company += after.company - before.company
+        earned += after.earned - before.earned
+    return own, company, earned
+
+
 class InvestmentsModule(Module):
     name = "investimentos"
 
@@ -166,17 +190,8 @@ class InvestmentsModule(Module):
         )
         raise JarvisError(f"{problem}. Cadastrados: {names}.")
 
-    @staticmethod
-    def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list[Move]]:
-        repo = InvestmentRepository(ctx.db)
-        moves = [
-            *repo.moves().get(row.id, []),
-            *automatic(repo.plans().get(row.id, []), until),
-        ]
-        return simulate(row.kind, row.rate, moves, Cdi(repo.rates()), until), moves
-
     def _investment(self, ctx: Context, row: InvestmentRow, now: Cdi) -> Investment:
-        result, moves = self._result(ctx, row, ctx.today)
+        result, moves = _result(ctx, row, ctx.today)
         plans = InvestmentRepository(ctx.db).plans().get(row.id, [])
         value = round(result.value)
         rent = row.kind in (InvestmentKind.cdi, InvestmentKind.fixed)
@@ -307,7 +322,7 @@ class InvestmentsModule(Module):
         with ctx.db.transaction():
             row = self._find(ctx, args.investment)
             if args.kind is MoveKind.withdraw:
-                has = round(self._result(ctx, row, day)[0].value)
+                has = round(_result(ctx, row, day)[0].value)
                 if cents > has:
                     raise JarvisError(
                         f"{row.name} tem {format_brl(has)} em {day:%d/%m}, menos que"
@@ -333,7 +348,7 @@ class InvestmentsModule(Module):
         day = self._day(ctx, args.date)
         with ctx.db.transaction():
             row = self._find(ctx, args.investment)
-            before = self._result(ctx, row, day)[0]
+            before = _result(ctx, row, day)[0]
             if args.balance is not None:
                 balance = to_cents(args.balance)
             else:

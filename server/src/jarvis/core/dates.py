@@ -28,7 +28,7 @@ _RELATIVE = {
     "amanhã": 1,
     "amanha": 1,
 }
-_MONTHS = [
+MONTHS = [
     "janeiro",
     "fevereiro",
     "março",
@@ -42,7 +42,7 @@ _MONTHS = [
     "novembro",
     "dezembro",
 ]
-_SHORT = [name[:3] for name in _MONTHS]  # "3 de fev"
+_SHORT = [name[:3] for name in MONTHS]  # "3 de fev"
 # A ordem importa: "depois de amanhã" antes de "amanhã", "dia 5 de março" antes de "dia 5".
 _PATTERN = re.compile(
     r"\b(?:(?P<relative>" + "|".join(_RELATIVE) + r")"
@@ -51,7 +51,7 @@ _PATTERN = re.compile(
     r"|via|parcela|categoria|vez|etapa|fase|parte|edi[çc][ãa]o|temporada|chamada|dose|vers[ãa]o"
     r"|tentativa|op[çc][ãa]o|m[ãa]o)\b)(?:-feira)?"
     r"|(?:dia\s+)?(?P<named>\d{1,2})º?\s+de\s+(?P<name>"
-    + "|".join([*_MONTHS, "marco", *_SHORT])
+    + "|".join([*MONTHS, "marco", *_SHORT])
     + r")"
     r"(?:\s+de\s+(?P<named_year>\d{4}))?"
     # "3/4 do livro" e "1/2 kg" são pedaços, e não dias.
