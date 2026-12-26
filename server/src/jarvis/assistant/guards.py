@@ -150,6 +150,7 @@ def _clocks_said(user_texts: Iterable[str], now: datetime) -> set[str]:
     return said | {back for clock in said for lead in leads if (back := _back(clock, lead))}
 
 
+NOT_THIS_HABIT = "a pessoa não citou esse hábito"
 _PAYS = re.compile(
     r"\b(?:pag\w+|quit\w+|pix|debit\w+|transfer\w+|boleto|caiu|caido|receb\w+|deposit\w+|baixa"
     r"|marc\w+|acert\w+|feit[oa]|fiz|foi|entrou)\b"
@@ -209,7 +210,7 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
     if user_texts and _told(args, user_texts[0]) is Told.unclear:
         return "não ficou claro se isso já aconteceu"
     if isinstance(args, CheckinArgs) and user_texts and not _this_habit(args, user_texts):
-        return "a pessoa não citou esse hábito"
+        return NOT_THIS_HABIT
     if isinstance(args, PayBillArgs) and user_texts:
         cited = any(mentions(text, args.bill) for text in user_texts)
         # "A internet caiu" não é um pagamento; "o salário caiu" é.
@@ -255,6 +256,18 @@ _NO_SUBJECT = {
 def _says_nothing(description: str) -> bool:
     words = set(re.findall(r"[a-z]{3,}", plain(description)))
     return not words - _NO_SUBJECT
+
+
+def without_invented_goal[T: BaseModel](args: T, user_texts: Iterable[str]) -> T:
+    """ "Corri 5 km" não diz quantas vezes por semana: o hábito nasce sem essa meta."""
+    if not isinstance(args, NewHabitArgs) or args.per_week is None:
+        return args
+    texts = list(user_texts)
+    daily = re.compile(r"\b(?:tod[oa]s? (?:os |as )?(?:dias?|manhas?|noites?)|por dia|diari\w+)\b")
+    if any(args.per_week in quantities_in(t) or daily.search(plain(t)) for t in texts):
+        return args
+    fields = args.model_dump(exclude_unset=True, exclude={"per_week"})
+    return type(args).model_validate(fields)
 
 
 def without_invented_time[T: BaseModel](args: T, user_texts: Iterable[str], now: datetime) -> T:
@@ -344,7 +357,8 @@ def _other_absence(args: AbsenceArgs, said: str, today: date) -> str | None:
     if not args.missed or not cited or args.date in cited:
         return None
     return (
-        "a pessoa falou de um dia, e a falta seria em outro. Chame com date igual ao dia citado;"
+        "a pessoa falou de um dia, e a falta seria em outro. Chame com"
+        f" date={max(cited).isoformat()!r};"
         " se nesse dia não há aula na agenda, diga isso e pergunte qual foi"
     )
 

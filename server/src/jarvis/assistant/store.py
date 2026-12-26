@@ -235,17 +235,19 @@ class ConversationStore:
 
     def _replace_same(self, turn_id: int, cmd: Command, target: str | None) -> None:
         """Dois cartões para a mesma coisa, aprovados os dois, fariam tudo em dobro. É a mesma se
-        os dados são iguais, ou se muda os mesmos campos do mesmo item."""
+        os dados são iguais, ou se muda os mesmos campos do mesmo item. Um hábito novo só nasce uma
+        vez, até na mesma resposta."""
+        birth = cmd.action == "novo_habito"
         for row in self._db.query(
             "SELECT id, args, target FROM assistant_proposals"
-            " WHERE status = 'pending' AND turn_id < ? AND module = ? AND action = ?",
-            (turn_id, cmd.module, cmd.action),
+            " WHERE status = 'pending' AND turn_id <= ? AND module = ? AND action = ?",
+            (turn_id if birth else turn_id - 1, cmd.module, cmd.action),
         ):
             args = json.loads(row["args"])
             fields = (
                 target is not None and target == row["target"] and args.keys() == cmd.args.keys()
             )
-            if fields or args == cmd.args:
+            if fields or args == cmd.args or (birth and target == row["target"]):
                 self._db.execute(
                     "UPDATE assistant_proposals SET status = 'replaced' WHERE id = ?", (row["id"],)
                 )

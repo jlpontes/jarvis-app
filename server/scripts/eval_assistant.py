@@ -7,6 +7,7 @@ Data fixa: sexta-feira, 25/12/2026, às 19h em São Paulo.
 """
 
 import base64
+import contextlib
 import sys
 import tempfile
 import time
@@ -19,7 +20,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from jarvis.assistant.llm import OllamaModel
-from jarvis.assistant.models import Turn
+from jarvis.assistant.models import ProposalStatus, Turn
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.core.command import Command
@@ -63,6 +64,7 @@ class World:
     absences: list[tuple[str, str]]  # ("Inglês", "2026-12-21")
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     focus: tuple[str, int, bool] | None  # (assunto, minutos, conta num hábito)
+    broken: list[str] = field(default_factory=list[str])  # cartões que deram erro ao aprovar
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
 
@@ -558,7 +560,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
 
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
-        return World(
+        world = World(
             tasks=[t for t in do("tarefas", "listar", filter="all") if t.id > 2],
             money=[m for m in do("financas", "listar") if m.id > launched],
             turns=turns,
@@ -602,6 +604,16 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 for day in (f"{NOW + timedelta(days=i):%Y-%m-%d}" for i in range(10))
             },
         )
+        # Um cartão certo que dá erro depois do ok não serve para nada.
+        for card in [p for t in turns for p in t.proposals]:
+            with contextlib.suppress(JarvisError):  # trocado por um mais novo
+                decided = assistant.decide(ctx, card.id, True)
+                world.broken += [
+                    f"{p.module}.{p.action}: {p.result}"
+                    for p in decided.proposals
+                    if p.id == card.id and p.status is ProposalStatus.failed
+                ]
+        return world
 
 
 def main() -> None:
@@ -625,7 +637,7 @@ def main() -> None:
 
         runs = pool.map(attempt, [texts for texts, _ in cases])
         for (texts, check), (world, error, seconds) in zip(cases, runs, strict=True):
-            ok = world is not None and check(world)
+            ok = world is not None and check(world) and not world.broken
             times.append(seconds)
             if error:
                 print(f"      {error}")
@@ -637,6 +649,7 @@ def main() -> None:
                 print(f"      fez: {[a.message for t in world.turns for a in t.actions]}")
                 print(f"      propôs: {world.proposals}")
                 print(f"      rotina: {world.habits} {world.changed_modes}")
+                print(f"      erro ao aprovar: {world.broken}")
     average, worst = sum(times) / len(times), max(times)
     print(f"\n{model}: {passed}/{len(cases)}, média {average:.1f}s, pior {worst:.1f}s")
 

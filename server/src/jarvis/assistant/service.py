@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from jarvis.assistant.guards import (
+    NOT_THIS_HABIT,
     asks_undo,
     doubt_about,
     false_claim,
@@ -21,6 +22,7 @@ from jarvis.assistant.guards import (
     unrelated_money,
     without_claims,
     without_insides,
+    without_invented_goal,
     without_invented_time,
 )
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
@@ -288,6 +290,7 @@ class Assistant:
             return {**result, "content": f"Erro: {message}"}
 
         args = without_invented_time(args, work.user_texts, ctx.local_now)
+        args = without_invented_goal(args, work.user_texts)
         if mistake := mistake_in(args, ctx.local_now, *_said(work)):
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
@@ -314,6 +317,14 @@ class Assistant:
             args=args.model_dump(mode="json", exclude_unset=True),
         )
         doubt = None if info.needs_ok else doubt_about(args, work.user_texts, ctx.local_now)
+        if doubt == NOT_THIS_HABIT and call.name not in work.warned:
+            work.warned.add(call.name)
+            work.seen.discard(key)
+            return {
+                **result,
+                "content": f"Erro: {doubt}. Se nenhum hábito da situação combina, não registre"
+                " nada: diga isso e pergunte se ela quer criar o hábito.",
+            }
         if info.needs_ok or doubt:
             module = self._registry.get(module_name)
             try:

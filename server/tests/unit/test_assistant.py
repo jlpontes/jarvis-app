@@ -867,3 +867,25 @@ def test_approving_the_card_creates_the_habit(ctx: Context, registry: ModuleRegi
     jarvis.decide(ctx, card.id, True)
     decided = ConversationStore(ctx.db).recent(1)[0].proposals[0]
     assert decided.status is ProposalStatus.done, decided.result
+
+
+def test_one_card_for_each_new_habit(ctx: Context, registry: ModuleRegistry) -> None:
+    def new(**more: Any) -> tuple[str, dict[str, Any]]:
+        return "rotina_novo_habito", {"name": "Corrida", **more}
+
+    jarvis = assistant(registry, use(new(per_week=3)), use(new()), use(new(unit="check")), say("."))
+    cards = jarvis.ask(ctx, "quero correr").proposals
+    waiting = [card for card in cards if card.status is ProposalStatus.pending]
+    assert len(waiting) == 1
+    assert not any("semana" in change for card in cards for change in card.changes)
+
+
+def test_an_uncited_habit_is_asked_about_first(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("rotina", "salvar_habito", name="Academia")
+    wrong = use(("rotina_registrar", {"habit": "Academia"}))
+    given_up = assistant(registry, wrong, say("Quer criar o hábito Corrida?"))
+    assert not given_up.ask(ctx, "corri 5km").proposals
+    sure = assistant(registry, wrong, wrong, say("Falta o seu ok."))
+    assert len(sure.ask(ctx, "corri 5km").proposals) == 1
