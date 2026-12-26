@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     # As "mãos" no Mac: o programa jarvis-mac, do projeto em C++.
     mac_bin: Path = Path.home() / ".jarvis-app" / "bin" / "jarvis-mac"
 
+    # Voz: o modelo do Whisper que o make install baixa. Sem o arquivo, a voz fica desligada.
+    voice_model: Path = Path.home() / ".jarvis-app" / "models" / "ggml-large-v3-turbo-q5_0.bin"
+
     # Mini-app "Jarvis" que mostra os avisos na tela (o make install cria).
     notifier_app: Path = Path.home() / ".jarvis-app" / "Jarvis.app"
     # Mandar avisos sozinho. Vazio = só em produção: o `make dev` não deve avisar em dobro.
@@ -62,7 +65,15 @@ class Settings(BaseSettings):
     # aberto em http://localhost, no próprio computador (o Safari recusa o cookie seguro ali).
     cookie_secure: bool | None = None
 
-    @field_validator("data_dir", "web_dir", "cpp_db_path", "backup_dir", "mac_bin", "notifier_app")
+    @field_validator(
+        "data_dir",
+        "web_dir",
+        "cpp_db_path",
+        "backup_dir",
+        "mac_bin",
+        "notifier_app",
+        "voice_model",
+    )
     @classmethod
     def expand_home(cls, value: Path | None) -> Path | None:
         """Aceita `~/...` no .env, como no shell."""

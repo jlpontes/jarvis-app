@@ -2,6 +2,15 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.4.0 (2026-12-25)
+
+- **Voz:** toque no microfone (ou `⌘J`), fale e pronto. A gravação para sozinha no silêncio, o
+  Whisper transcreve no próprio Mac e o Jarvis responde falando.
+- Nenhum áudio é gravado nem sai do computador. A fala usa as vozes do próprio aparelho.
+- **Só a voz não aprova nada:** um "sim" falado não confirma um cartão; é preciso tocar.
+- Voz, velocidade e resposta falada se ajustam no alto-falante da Conversa.
+- `make install` baixa o modelo de voz (574 MB) na primeira vez.
+
 ## 0.3.0 (2026-12-25)
 
 - **Rotina:** modos do dia (Normal, Aula, Viagem, Caótico, Fim de semana), cada um com horários,

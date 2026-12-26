@@ -101,9 +101,13 @@ _SAYS_DONE = re.compile(
     r"\b(anotei|registrei|adicionei|criei|lancei|marquei|conclu[ií]|editei|mudei|alterei|atualizei"
     r"|apaguei|removi|exclu[ií]|abri|agendei)\b"
     # "Registrado." no começo da frase é promessa; "a tarefa concluída ontem" é só consulta.
-    r"|(?:^|[.!?]\s+)(feito|anotad[oa]|registrad[oa]|adicionad[oa]|criad[oa]|lançad[oa]"
+    r"|(?:^|[.!?]\s+|\b(?:beleza|certo|ok|pronto|boa|perfeito)[,!]?\s+)(feito|anotad[oa]|registrad[oa]|adicionad[oa]|criad[oa]|lançad[oa]"
     r"|marcad[oa]|conclu[ií]d[oa]|editad[oa]|alterad[oa]|apagad[oa]|removid[oa]|agendad[oa])\b",
     re.IGNORECASE,
+)
+# "Vou criar o lembrete agora." e nada mais. Com pergunta na frase, é conversa.
+_PROMISES = re.compile(
+    r"\bvou (criar|anotar|registrar|marcar|adicionar|lançar|mudar)\b[^?]*$", re.IGNORECASE
 )
 _SAYS_WAITING = re.compile(
     r"\b(aguard\w+|esper\w+|preciso d\w+)\b[^.!?]*\b(ok|aprova\w+|confirma\w+)\b", re.IGNORECASE
@@ -116,7 +120,7 @@ def false_claim(reply: str, *, changed: bool, proposed: bool) -> str | None:
         return None
     if _SAYS_WAITING.search(reply):
         return "que espera o ok"
-    if not changed and _SAYS_DONE.search(reply):
+    if not changed and (_SAYS_DONE.search(reply) or _PROMISES.search(reply)):
         return "que fez a mudança"
     return None
 

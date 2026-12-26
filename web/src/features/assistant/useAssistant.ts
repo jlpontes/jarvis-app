@@ -1,6 +1,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ask, call, clearAssistant, getAssistant, type AssistantState, type Turn } from '@/api/client'
 import { useToast } from '@/components/Toast'
+import { speak } from '@/features/voice/speech'
 
 export const assistantKey = ['assistente'] as const
 const askKey = ['assistente', 'perguntar'] as const
@@ -15,6 +16,7 @@ export function upsertTurn(state: AssistantState | undefined, turn: Turn): Assis
   const known = turns.some((t) => t.id === turn.id)
   return {
     enabled: state?.enabled ?? true,
+    voice: state?.voice ?? false,
     turns: known ? turns.map((t) => (t.id === turn.id ? turn : t)) : [...turns, turn],
   }
 }
@@ -30,16 +32,19 @@ function useAfterTurn() {
   }
 }
 
+export type Question = { text: string; spoken: boolean }
+
 export function useAsk() {
   const afterTurn = useAfterTurn()
   const queryClient = useQueryClient()
   const toast = useToast()
   return useMutation({
     mutationKey: askKey,
-    mutationFn: (text: string) => ask(text),
+    mutationFn: ({ text, spoken }: Question) => ask(text, spoken),
     scope: { id: 'assistente' }, // uma pergunta por vez, na ordem
-    onSuccess: (turn) => {
+    onSuccess: (turn, { spoken }) => {
       afterTurn(turn)
+      if (spoken) speak(turn.reply)
       // Um "sim" digitado resolve um cartão de um turno anterior.
       void queryClient.invalidateQueries({ queryKey: assistantKey })
     },
@@ -51,7 +56,7 @@ export function useAsk() {
 export function usePendingQuestions(): string[] {
   return useMutationState({
     filters: { mutationKey: askKey, status: 'pending' },
-    select: (mutation) => String(mutation.state.variables),
+    select: (mutation) => (mutation.state.variables as Question).text,
   })
 }
 

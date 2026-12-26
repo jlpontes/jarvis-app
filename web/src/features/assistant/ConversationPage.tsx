@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { VoiceSheet } from '@/features/voice/VoiceSheet'
 import { AskBox } from './AskBox'
 import { Thinking, TurnView, UserBubble } from './TurnView'
 import { useAsk, useAssistant, useClearConversation, usePendingQuestions } from './useAssistant'
@@ -42,7 +43,9 @@ export function ConversationPage() {
     <section className="flex min-h-[calc(100dvh-10rem)] flex-col gap-6 md:min-h-[calc(100dvh-6.5rem)]">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-xl font-semibold tracking-tight">Conversa</h1>
-        {turns.length > 0 && (
+        <div className="flex items-center">
+          {assistant.data?.voice && <VoiceSheet />}
+          {turns.length > 0 && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" className="size-10 text-muted-foreground" aria-label="Apagar conversa">
@@ -64,7 +67,8 @@ export function ConversationPage() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        )}
+          )}
+        </div>
       </header>
 
       <div className="flex flex-1 flex-col gap-6">
@@ -82,7 +86,7 @@ export function ConversationPage() {
             <p className="text-lg font-medium text-balance">Às ordens. O que vamos resolver?</p>
             <div className="flex flex-col items-start gap-2">
               {EXAMPLES.map((example) => (
-                <Button key={example} variant="outline" className="h-11 px-4 font-normal" onClick={() => ask.mutate(example)}>
+                <Button key={example} variant="outline" className="h-11 px-4 font-normal" onClick={() => ask.mutate({ text: example, spoken: false })}>
                   {example}
                 </Button>
               ))}

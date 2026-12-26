@@ -141,6 +141,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voice/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Prepare
+         * @description O microfone abriu: carrega os modelos enquanto a pessoa fala.
+         */
+        post: operations["voice_prepare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Voice Transcribe */
+        post: operations["voice_transcribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tarefas/add": {
         parameters: {
             query?: never;
@@ -835,11 +872,18 @@ export interface components {
         AskArgs: {
             /** Mensagem */
             text: string;
+            /**
+             * Spoken
+             * @default false
+             */
+            spoken: boolean;
         };
         /** AssistantState */
         AssistantState: {
             /** Enabled */
             enabled: boolean;
+            /** Voice */
+            voice: boolean;
             /** Turns */
             turns: components["schemas"]["Turn"][];
         };
@@ -1456,6 +1500,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Transaction"] | null;
         };
+        /** Response[Transcript] */
+        Response_Transcript_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Transcript"] | null;
+        };
         /** Response[Turn] */
         Response_Turn_: {
             /**
@@ -1696,6 +1751,11 @@ export interface components {
         TransactionIdArgs: {
             /** Id */
             id: number;
+        };
+        /** Transcript */
+        Transcript: {
+            /** Text */
+            text: string;
         };
         /**
          * Turn
@@ -2061,6 +2121,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_NoneType_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    voice_prepare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoneType_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    voice_transcribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "audio/wav": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Transcript_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

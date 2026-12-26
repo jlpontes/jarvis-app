@@ -237,6 +237,9 @@ def test_done_needs_the_person_to_mean_that_task(
         ("A tarefa concluída ontem foi a da luz.", False, False, False),
         ("Você tem 2 tarefas para hoje.", False, False, False),
         ("Quanto foi o almoço?", False, False, False),
+        ("Beleza, anotado.", False, False, True),
+        ("Entendido. Vou criar o lembrete para você agora.", False, False, True),
+        ("Vou anotar. Qual foi o valor?", False, False, False),
     ],
 )
 def test_false_claim(reply: str, changed: bool, proposed: bool, false: bool) -> None:

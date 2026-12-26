@@ -2,6 +2,7 @@
 
 import json
 import logging
+import threading
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -10,6 +11,8 @@ from typing import Any, Protocol, cast
 from jarvis.core.errors import JarvisError
 
 log = logging.getLogger(__name__)
+
+KEEP_ALIVE = "15m"  # depois disso o Ollama libera a memória do Mac
 
 type Message = dict[str, Any]
 type Tool = dict[str, Any]
@@ -108,6 +111,17 @@ class OllamaModel:
                 continue
         raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.")
 
+    def prepare(self) -> None:
+        """Pede ao Ollama para carregar o modelo, sem esperar nem reclamar."""
+
+        def load() -> None:
+            try:
+                self._post({"model": self._model, "messages": [], "keep_alive": KEEP_ALIVE})
+            except JarvisError, _BadOutput:
+                log.info("A IA local não carregou antes da hora.")
+
+        threading.Thread(target=load, name="ollama", daemon=True).start()
+
     def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
         body: dict[str, Any] = {
             "model": self._model,
@@ -115,7 +129,7 @@ class OllamaModel:
             "tools": tools,
             "stream": False,
             "think": False,  # pensar em voz alta deixa a resposta lenta e não ajudou aqui
-            "keep_alive": "15m",  # depois disso libera a memória do Mac
+            "keep_alive": KEEP_ALIVE,
             # num_predict: às vezes o modelo entra em repetição; sem limite, só para no timeout.
             "options": {"num_ctx": 16384, "num_predict": 800},
         }

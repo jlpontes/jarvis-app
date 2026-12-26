@@ -32,6 +32,7 @@ MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
 MAX_TOOL_TEXT = 6000
 
 NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
 _CORRECTION = (
     "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. "
     "Chame a ferramenta agora ou, se não for o caso, responda sem dizer que fez.]"
@@ -81,14 +82,14 @@ class Assistant:
 
     # --- Perguntar ---
 
-    def ask(self, ctx: Context, text: str) -> Turn:
+    def ask(self, ctx: Context, text: str, *, spoken: bool = False) -> Turn:
         if self._model is None:
             raise JarvisError("A conversa está desligada: defina JARVIS_AI_MODEL no .env.")
         store = ConversationStore(ctx.db)
         store.expire(ctx.now)
         previous = store.recent(MEMORY_TURNS)
 
-        answered = self._answer_pending(ctx, store, previous, text)
+        answered = self._answer_pending(ctx, store, previous, text, spoken)
         if answered is not None:
             return answered
 
@@ -243,9 +244,17 @@ class Assistant:
     # --- Aprovar ou recusar ---
 
     def _answer_pending(
-        self, ctx: Context, store: ConversationStore, previous: list[Turn], text: str
+        self,
+        ctx: Context,
+        store: ConversationStore,
+        previous: list[Turn],
+        text: str,
+        spoken: bool,
     ) -> Turn | None:
-        """Um "sim" ou "não" puro logo depois de UMA proposta vale como tocar no cartão."""
+        """Um "sim" ou "não" puro logo depois de UMA proposta vale como tocar no cartão.
+
+        Menos o "sim" falado: a TV ou outra pessoa também falam. Aprovar exige a mão.
+        """
         approve = plain_answer(text)
         if approve is None or not previous:
             return None
@@ -253,9 +262,12 @@ class Assistant:
         if len(pending) != 1:
             return None
         turn_id = store.start_turn(text, ctx.now)
-        self.decide(ctx, pending[0].id, approve)
-        decided = store.proposal(pending[0].id)
-        result = decided[0].result if decided else None
+        if approve and spoken:
+            result = SPOKEN_YES
+        else:
+            self.decide(ctx, pending[0].id, approve)
+            decided = store.proposal(pending[0].id)
+            result = decided[0].result if decided else None
         store.finish_turn(turn_id, result or "Certo, deixei como estava.", [], [])
         turn = store.turn(turn_id)
         assert turn is not None

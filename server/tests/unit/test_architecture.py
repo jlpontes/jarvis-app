@@ -8,8 +8,9 @@ import pytest
 SRC = Path(__file__).resolve().parents[2] / "src" / "jarvis"
 
 FORBIDDEN = {
-    "core": ("jarvis.modules", "jarvis.api", "jarvis.cli", "jarvis.assistant"),
-    "modules": ("jarvis.api", "jarvis.cli", "jarvis.assistant"),
+    "core": ("jarvis.modules", "jarvis.api", "jarvis.cli", "jarvis.assistant", "jarvis.voice"),
+    "modules": ("jarvis.api", "jarvis.cli", "jarvis.assistant", "jarvis.voice"),
+    "voice": ("jarvis.api", "jarvis.cli", "jarvis.assistant", "jarvis.modules"),
 }
 
 
