@@ -26,8 +26,8 @@ class TrainingRepository:
     def __init__(self, db: Database) -> None:
         self._db = db
 
-    def known(self) -> set[str]:
-        return {row["id"] for row in self._db.query("SELECT id FROM training_sessions")}
+    def known(self) -> dict[str, TrainingSession]:
+        return {r["id"]: _session(r) for r in self._db.query("SELECT * FROM training_sessions")}
 
     def put_session(self, session: TrainingSession, started_at: datetime) -> None:
         self._db.execute(
@@ -91,6 +91,9 @@ class TrainingRepository:
 
     def set_imported(self, now: datetime, exported: datetime | None) -> None:
         self._db.execute(
-            "UPDATE training_settings SET imported_at = ?, exported_at = ? WHERE id = 1",
-            (to_db_timestamp(now), to_db_timestamp(exported) if exported else None),
+            "UPDATE training_settings SET imported_at = ?,"
+            # Um backup antigo, trazido depois, não faz os dados parecerem mais velhos.
+            " exported_at = CASE WHEN ? > COALESCE(exported_at, '') THEN ? ELSE exported_at END"
+            " WHERE id = 1",
+            (to_db_timestamp(now), *[to_db_timestamp(exported) if exported else None] * 2),
         )

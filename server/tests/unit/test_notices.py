@@ -306,3 +306,28 @@ def test_summary_starts_with_the_agenda(world: World) -> None:
     summary = world.do("08:00", "avisos", "resumo")
     assert [e.title for e in summary.data.events] == ["Prova"]
     assert "- 19:00 Prova" in summary.message
+
+
+def test_event_at_midnight_warns_the_night_before(world: World) -> None:
+    world.do("10:00", "agenda", "criar", title="Virada", date="2026-11-18", start_time="00:05")
+    assert world.tick("23:49") == []
+    assert world.tick("23:51") == [("Às 00:05", "00:05 Virada")]
+    assert world.tick("00:01", day=18) == []
+
+
+def test_choosing_an_hour_already_gone_does_not_warn(world: World) -> None:
+    world.do("10:00", "tarefas", "add", title="Remédio", due_date="2026-11-17")
+    world.do("16:00", "tarefas", "editar", id=1, due_time="15:00")
+    assert world.tick("16:01") == []
+
+
+def test_one_broken_notice_does_not_silence_the_others(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(ctx: Context) -> Any:
+        raise RuntimeError("defeito")
+
+    monkeypatch.setattr("jarvis.modules.notices.module.summary.build", broken)
+    world.do("07:00", "avisos", "configurar", summary_time="08:00")
+    world.do("07:00", "tarefas", "add", title="Ligar", due_time="09:00")
+    assert world.tick("09:00") == [("Lembrete das 09:00", "Ligar")]

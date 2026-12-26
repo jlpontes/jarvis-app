@@ -193,4 +193,5 @@ def test_risky_actions_need_ok() -> None:
         "revisao.historico",
         "treino.resumo",
         "busca.tudo",
+        "sugestoes.listar",
     }

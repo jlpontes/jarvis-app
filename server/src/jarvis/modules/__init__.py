@@ -17,6 +17,7 @@ from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
 from jarvis.modules.search.module import SearchModule
+from jarvis.modules.suggestions.module import SuggestionsModule
 from jarvis.modules.tasks.module import TasksModule
 from jarvis.modules.training.module import TrainingModule
 
@@ -38,6 +39,7 @@ def build_registry(
     registry.add(ReviewModule())
     registry.add(TrainingModule())
     registry.add(SearchModule())
+    registry.add(SuggestionsModule(registry.dispatch))
     mac = MacModule(mac_bin, notifier_app)
     registry.add(NoticesModule(mac.notify))
     registry.add(mac)

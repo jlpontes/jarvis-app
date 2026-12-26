@@ -173,7 +173,7 @@ class TasksModule(Module):
             priority=args.priority,
             due_date=day,
             due_time=at if day else None,
-            set_due=bool(changed & {"due_date", "due_time"}),
+            set_due=ctx.now if changed & {"due_date", "due_time"} else None,
         )
         updated = self._get(ctx, task.id)
         return Response.success(_summary(updated, "editada", ctx.today), updated)

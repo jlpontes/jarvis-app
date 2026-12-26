@@ -35,6 +35,7 @@ class Level(StrEnum):
 
 class ModeSource(StrEnum):
     chosen = "chosen"  # a pessoa escolheu para este dia
+    agenda = "agenda"  # um compromisso ou feriado do dia pede este modo
     rule = "rule"  # veio da semana ou do semestre
     default = "default"
 
@@ -74,11 +75,20 @@ class Rule(BaseModel):
     end_date: Date | None
 
 
+class ModeLink(BaseModel):
+    """Com este compromisso na agenda, o dia fica neste modo."""
+
+    name: str
+    mode_id: int
+
+
 class RoutineConfig(BaseModel):
     north: str | None
     modes: list[Mode]
     habits: list[Habit]
     rules: list[Rule]
+    links: list[ModeLink]
+    holiday_mode_id: int | None  # o modo dos feriados; None = feriado não muda nada
 
 
 class DayItem(ModeItem):
@@ -292,6 +302,15 @@ class SaveRuleArgs(_Args):
             raise ValueError("O fim precisa ser depois do começo.")
         self.weekdays = sorted(set(self.weekdays))
         return self
+
+
+class LinkAgendaArgs(_Args):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    mode_id: Annotated[RowId | None, Field(title="Modo", description="null = desligar")]
+
+
+class HolidayModeArgs(_Args):
+    mode_id: Annotated[RowId | None, Field(title="Modo", description="null = nenhum")]
 
 
 class RuleIdArgs(_Args):

@@ -32,4 +32,13 @@ CREATE TABLE agenda_feeds (
 );
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+V2 = """
+-- "Não tem nesta semana": o dia em que um compromisso semanal não acontece.
+CREATE TABLE agenda_skips (
+    event_id INTEGER NOT NULL REFERENCES agenda_events (id) ON DELETE CASCADE,
+    date     TEXT    NOT NULL,
+    PRIMARY KEY (event_id, date)
+);
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

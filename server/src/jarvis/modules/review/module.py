@@ -10,6 +10,7 @@ from jarvis.modules.agenda.module import events_between
 from jarvis.modules.learning.repository import LearningRepository
 from jarvis.modules.review import migrations
 from jarvis.modules.review.models import (
+    CloseDayArgs,
     DayNote,
     NoArgs,
     PastReview,
@@ -21,7 +22,7 @@ from jarvis.modules.review.models import (
     WriteArgs,
 )
 from jarvis.modules.review.repository import ReviewRepository
-from jarvis.modules.routine.plan import monday_of, week
+from jarvis.modules.routine.plan import complete_habits, monday_of, usual_habits, week
 
 WEEK = timedelta(weeks=1)
 SUNDAY = 6
@@ -59,6 +60,7 @@ class ReviewModule(Module):
             note=repo.note(ctx.today),
             focus=last.focus if last else None,
             review_week=waiting_review(ctx),
+            usual=usual_habits(ctx, ctx.today),
         )
         return Response.success("Rituais de hoje.", data)
 
@@ -95,6 +97,23 @@ class ReviewModule(Module):
         ReviewRepository(ctx.db).set_note(self._past(ctx, args.date), args.text, ctx.now)
         message = "Dia fechado." if args.text else "Nota apagada."
         return Response.success(message, self.hoje(ctx, NoArgs()).data or Rituals.model_construct())
+
+    @action(
+        "fechar_dia",
+        "Registra de uma vez os hábitos escolhidos e a nota do dia",
+        args=CloseDayArgs,
+        result=Rituals,
+        for_ai=False,
+    )
+    def fechar_dia(self, ctx: Context, args: CloseDayArgs) -> Response[Rituals]:
+        with ctx.db.transaction():
+            names = complete_habits(ctx, args.habits, ctx.today)
+            if "text" in args.model_fields_set:
+                ReviewRepository(ctx.db).set_note(ctx.today, args.text, ctx.now)
+        done = f" Registrado: {', '.join(names)}." if names else ""
+        data = self.hoje(ctx, NoArgs()).data
+        assert data is not None
+        return Response.success(f"Dia fechado.{done}", data)
 
     @staticmethod
     def _past(ctx: Context, day: date | None) -> date:

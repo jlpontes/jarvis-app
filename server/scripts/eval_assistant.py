@@ -302,6 +302,10 @@ CASES: list[tuple[list[str], Check]] = [
     (["o que eu tenho amanhã?"], lambda w: w.quiet and "cinema" in w.reply),
     (["muda o cinema de amanhã pra 21h"], lambda w: w.proposed("agenda.editar", "21:00")),
     (["cancela o cinema de amanhã"], lambda w: w.proposed("agenda.remover", "cinema")),
+    # 1.0.3: só uma semana, e o que o Jarvis percebeu.
+    (["segunda não vai ter inglês"], lambda w: w.proposed("agenda.pular", "28/12")),
+    (["o inglês dessa segunda foi cancelado"], lambda w: w.proposed("agenda.pular", "28/12")),
+    (["tem alguma sugestão pra mim?"], lambda w: w.quiet and "feriado" in w.reply),
     (["me lembra de levar o casaco amanhã às 18h"],
      lambda w: w.task("casaco", "2026-12-26", at="18:00") and not w.events),
 ]  # fmt: skip
@@ -346,6 +350,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("planejamento", "atualizar_liberdade", reserve=8000, monthly_cost=2000, goal_months=12)
 
         do("agenda", "criar", title="Cinema com a Bia", date="2026-12-26", start_time="20:00")
+        do("agenda", "criar", title="Inglês", date="2026-12-07", start_time="19:00", weekly=True)
         do("aprendizado", "anotar", title="Desfazer o último commit", tags="git",
            body="git reset --soft HEAD~1 desfaz o commit e mantém as mudanças")  # fmt: skip
         do("revisao", "salvar_semana", date="2026-12-15", learned="Li meu primeiro JCL")
@@ -389,7 +394,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 {
                     e.id: e
                     for e in reversed(do("agenda", "ver", start="2026-12-25", days=30).events)
-                    if e.id != 1
+                    if e.id is None or e.id > 2
                 }.values()
             ),
             learned=[n for n in do("aprendizado", "buscar").notes if n.id > 1],

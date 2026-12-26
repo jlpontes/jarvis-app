@@ -60,13 +60,14 @@ class TaskRepository:
     ) -> Task:
         with self._db.transaction():
             cursor = self._db.execute(
-                "INSERT INTO tasks (title, due_date, due_time, priority, created_at)"
-                " VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO tasks (title, due_date, due_time, priority, created_at, due_set_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     title,
                     due_date.isoformat() if due_date else None,
                     due_time,
                     priority,
+                    to_db_timestamp(now),
                     to_db_timestamp(now),
                 ),
             )
@@ -93,14 +94,15 @@ class TaskRepository:
             )
         return [_from_row(row) for row in rows]
 
-    def with_time(self, first: date, last: date) -> list[Task]:
-        """Pendentes com hora marcada, com prazo entre os dois dias (inclusive)."""
+    def with_time(self, first: date, last: date) -> list[tuple[Task, datetime]]:
+        """Pendentes com hora marcada entre os dois dias, e quando essa hora foi escolhida."""
         rows = self._db.query(
-            f"SELECT {_COLUMNS} FROM tasks WHERE done = 0 AND due_time IS NOT NULL"
+            f"SELECT {_COLUMNS}, COALESCE(due_set_at, created_at) AS chosen_at FROM tasks"
+            " WHERE done = 0 AND due_time IS NOT NULL"
             " AND due_date BETWEEN ? AND ? ORDER BY due_date, due_time, id",
             (first.isoformat(), last.isoformat()),
         )
-        return [_from_row(row) for row in rows]
+        return [(_from_row(row), datetime.fromisoformat(row["chosen_at"])) for row in rows]
 
     def search(self, words: Sequence[str], limit: int) -> Sequence[Task]:
         """As que têm todas as palavras: pendentes antes, depois as mais novas."""
@@ -131,9 +133,9 @@ class TaskRepository:
         due_date: date | None = None,
         priority: Priority | None = None,
         due_time: str | None = None,
-        set_due: bool = False,
+        set_due: datetime | None = None,
     ) -> None:
-        """Atualiza só o que foi passado. `set_due=True` grava prazo e hora mesmo se forem None."""
+        """Atualiza só o que foi passado. Com `set_due` (agora), grava prazo e hora, até None."""
         with self._db.transaction():
             if title is not None:
                 self._db.execute("UPDATE tasks SET title = ? WHERE id = ?", (title, task_id))
@@ -141,8 +143,13 @@ class TaskRepository:
                 self._db.execute("UPDATE tasks SET priority = ? WHERE id = ?", (priority, task_id))
             if set_due:
                 self._db.execute(
-                    "UPDATE tasks SET due_date = ?, due_time = ? WHERE id = ?",
-                    (due_date.isoformat() if due_date else None, due_time, task_id),
+                    "UPDATE tasks SET due_date = ?, due_time = ?, due_set_at = ? WHERE id = ?",
+                    (
+                        due_date.isoformat() if due_date else None,
+                        due_time,
+                        to_db_timestamp(set_due),
+                        task_id,
+                    ),
                 )
 
     def remove(self, task_id: int) -> bool:

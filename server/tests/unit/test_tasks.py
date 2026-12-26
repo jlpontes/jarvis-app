@@ -279,4 +279,4 @@ def test_remove(dispatch: Dispatch) -> None:
 def test_init_is_idempotent(registry: ModuleRegistry, db: Database) -> None:
     registry.init_all(db)
     registry.init_all(db)
-    assert db.schema_version("tarefas") == 2
+    assert db.schema_version("tarefas") == 3

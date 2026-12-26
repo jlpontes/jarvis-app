@@ -59,6 +59,8 @@ futuro vai em tarefas, mesmo quando cita um valor.
 agenda_criar: "tenho dentista quinta às 14h". O que é para lembrar ou fazer ("me lembra de...", \
 "preciso...", "tenho que...") vai em tarefas. Nunca nos dois. "O que tenho amanhã?" se responde \
 com agenda_ver e com as tarefas em aberto.
+- "Terça não tem aula", "a reunião desta semana foi cancelada", sobre algo que se repete toda \
+semana: agenda_pular, com o dia, e não agenda_remover, que apagaria todas as semanas.
 - Compra parcelada ("300 em 3 vezes", "5x de 40"): chame financas_add uma vez só, com o valor de \
 UMA parcela e "(1/3)" no fim da descrição. As outras parcelas chegam com a fatura do cartão: não \
 crie conta fixa nem tarefa para elas.

@@ -29,4 +29,7 @@ ALTER TABLE tasks ADD COLUMN due_time TEXT
     CHECK (due_time IS NULL OR strftime('%H:%M', due_time) = due_time);
 """
 
-ALL = [V1, V2]  # versão N = ALL[N - 1]
+# Quando o prazo foi escolhido: marcar uma hora que já passou não é um aviso perdido.
+V3 = "ALTER TABLE tasks ADD COLUMN due_set_at TEXT;"
+
+ALL = [V1, V2, V3]  # versão N = ALL[N - 1]

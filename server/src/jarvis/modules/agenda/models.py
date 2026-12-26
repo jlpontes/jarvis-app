@@ -29,6 +29,12 @@ class Event(BaseModel):
     weekly: bool
     until: Date | None
     source: str | None  # o nome do calendário assinado
+    skipped: bool = False  # é semanal e a pessoa disse que neste dia não tem
+
+
+class Holiday(BaseModel):
+    date: Date
+    name: str
 
 
 class Feed(BaseModel):
@@ -41,6 +47,7 @@ class Agenda(BaseModel):
     start: Date
     end: Date
     events: list[Event]
+    holidays: list[Holiday]
     feeds: list[Feed]
 
 
@@ -101,3 +108,7 @@ class EditArgs(_Args):
 
 class IdArgs(_Args):
     id: Annotated[int, Field(title="Id", gt=0)]
+
+
+class SkipArgs(IdArgs):
+    date: Annotated[Date, Field(title="Dia")]

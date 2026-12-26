@@ -6,7 +6,16 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from jarvis.core.database import Database
-from jarvis.modules.routine.models import Habit, ItemIn, Mode, ModeItem, Rule, Unit
+from jarvis.core.text import plain
+from jarvis.modules.routine.models import (
+    Habit,
+    ItemIn,
+    Mode,
+    ModeItem,
+    ModeLink,
+    Rule,
+    Unit,
+)
 from jarvis.modules.tasks.repository import to_db_timestamp
 
 
@@ -37,6 +46,10 @@ def _habit(row: sqlite3.Row) -> Habit:
 class RoutineRepository:
     def __init__(self, db: Database) -> None:
         self._db = db
+
+    @property
+    def db(self) -> Database:
+        return self._db
 
     # --- Norte ---
 
@@ -192,6 +205,25 @@ class RoutineRepository:
     def remove_rule(self, rule_id: int) -> bool:
         cursor = self._db.execute("DELETE FROM routine_rules WHERE id = ?", (rule_id,))
         return cursor.rowcount > 0
+
+    def links(self) -> list[ModeLink]:
+        rows = self._db.query("SELECT name, mode_id FROM routine_links ORDER BY name")
+        return [ModeLink(name=row["name"], mode_id=row["mode_id"]) for row in rows]
+
+    def set_link(self, name: str, mode_id: int | None) -> None:
+        self._db.execute("DELETE FROM routine_links WHERE title = ?", (plain(name),))
+        if mode_id is not None:
+            self._db.execute(
+                "INSERT INTO routine_links (title, name, mode_id) VALUES (?, ?, ?)",
+                (plain(name), name, mode_id),
+            )
+
+    def holiday_mode(self) -> int | None:
+        row = self._db.query_one("SELECT holiday_mode_id FROM routine_settings WHERE id = 1")
+        return row["holiday_mode_id"] if row is not None else None
+
+    def set_holiday_mode(self, mode_id: int | None) -> None:
+        self._db.execute("UPDATE routine_settings SET holiday_mode_id = ? WHERE id = 1", (mode_id,))
 
     def chosen(self, start: date, end: date) -> dict[date, int]:
         rows = self._db.query(

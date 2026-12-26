@@ -1,0 +1,169 @@
+"""Sugestões, feriados e o modo pela agenda. FIXED_NOW é terça-feira, 17/11/2026."""
+
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from jarvis.core.holidays import holiday
+from jarvis.core.module import Context
+from jarvis.modules.suggestions import offers
+from tests.conftest import FIXED_NOW, Dispatch
+
+NORMAL, CLASS, TRAVEL, CHAOTIC, WEEKEND = 1, 2, 3, 4, 5
+
+
+def ok(dispatch: Dispatch, module: str, action: str, **args: Any) -> Any:
+    response = dispatch(module, action, **args)
+    assert response.ok, response.message
+    return response
+
+
+def titles(dispatch: Dispatch, now: datetime = FIXED_NOW) -> list[str]:
+    return [s.title for s in ok(dispatch, "sugestoes", "listar", now=now).data]
+
+
+def mode(dispatch: Dispatch, day: str) -> tuple[str, str, str | None]:
+    plan = ok(dispatch, "rotina", "dia", date=day).data
+    return plan.mode_name, str(plan.mode_source), plan.mode_label
+
+
+def test_holidays() -> None:
+    assert holiday(date(2027, 2, 9)) == "Carnaval"  # Páscoa de 2027: 28/03
+    assert holiday(date(2027, 3, 26)) == "Sexta-feira Santa"
+    assert holiday(date(2027, 5, 27)) == "Corpus Christi"
+    assert holiday(date(2027, 1, 1)) == "Confraternização Universal"
+    assert holiday(date(2027, 1, 2)) is None
+
+
+def test_quiet_without_anything_to_say(dispatch: Dispatch) -> None:
+    assert titles(dispatch) == []  # rotina vazia: o feriado do dia 20 não muda nada
+
+
+def test_holiday_mode(dispatch: Dispatch) -> None:
+    ok(dispatch, "rotina", "salvar_modo", id=NORMAL, name="Normal", items=[{"title": "Trabalho"}])
+    assert titles(dispatch) == ["Sexta, 20/11 é feriado: Consciência Negra"]
+    assert mode(dispatch, "2026-11-20") == ("Normal", "default", None)
+    done = ok(dispatch, "sugestoes", "aceitar", key="holiday-mode").data
+    assert done.left == [] and done.can_undo
+    assert mode(dispatch, "2026-11-20") == ("Fim de semana", "agenda", "Consciência Negra")
+    # O que a pessoa escolhe à mão continua valendo mais.
+    ok(dispatch, "rotina", "modo", mode="Caótico", date="2026-11-20")
+    assert mode(dispatch, "2026-11-20")[0] == "Caótico"
+
+    ok(dispatch, "sugestoes", "desfazer", key="holiday-mode")
+    assert mode(dispatch, "2026-12-25")[0] == "Normal"
+    assert titles(dispatch) == []  # desfeita: só volta a sugerir daqui a uma semana
+
+
+def test_class_changes_the_mode_until_it_is_skipped(dispatch: Dispatch) -> None:
+    ok(
+        dispatch,
+        "agenda",
+        "criar",
+        title="Cálculo",
+        date="2026-11-17",
+        start_time="19:00",
+        weekly=True,
+        until="2026-12-15",
+    )
+    assert titles(dispatch) == ["“Cálculo” está na agenda toda terça"]
+    ok(dispatch, "sugestoes", "aceitar", key="mode:calculo")
+    assert mode(dispatch, "2026-11-24") == ("Aula", "agenda", "Cálculo")
+    assert mode(dispatch, "2026-11-25")[0] == "Normal"
+    assert mode(dispatch, "2026-12-22")[0] == "Normal"  # acabou o semestre
+
+    said = ok(dispatch, "agenda", "pular", id=1, date="2026-11-24")
+    assert "Não tem Cálculo em 24/11" in said.message
+    assert mode(dispatch, "2026-11-24")[0] == "Normal"
+    shown = ok(dispatch, "agenda", "ver", start="2026-11-24", days=8).data.events
+    assert [(e.date.day, e.skipped) for e in shown] == [(24, True), (1, False)]
+    ok(dispatch, "agenda", "voltar", id=1, date="2026-11-24")
+    assert mode(dispatch, "2026-11-24")[0] == "Aula"
+
+
+def test_skip_only_what_happens(dispatch: Dispatch) -> None:
+    ok(dispatch, "agenda", "criar", title="Dentista", date="2026-11-18")
+    ok(dispatch, "agenda", "criar", title="Inglês", date="2026-11-18", weekly=True)
+    assert "não se repete" in dispatch("agenda", "pular", id=1, date="2026-11-18").message
+    assert "não acontece" in dispatch("agenda", "pular", id=2, date="2026-11-19").message
+
+
+def test_common_events_are_not_a_class(dispatch: Dispatch) -> None:
+    ok(dispatch, "agenda", "criar", title="Terapia", date="2026-11-18", start_time="10:00",
+       weekly=True)  # fmt: skip
+    ok(dispatch, "agenda", "criar", title="Jantar", date="2026-11-19", start_time="20:00")
+    assert titles(dispatch) == []
+    ok(dispatch, "agenda", "criar", title="Viagem para a praia", date="2026-11-21")
+    assert titles(dispatch) == ["“Viagem para a praia” está na agenda para sábado, 21/11"]
+
+
+def test_weekly_event_on_a_holiday(dispatch: Dispatch) -> None:
+    ok(dispatch, "agenda", "criar", title="Inglês", date="2026-11-13", start_time="10:00",
+       weekly=True)  # fmt: skip
+    assert titles(dispatch) == ["“Inglês” cai no feriado de sexta, 20/11"]
+    ok(dispatch, "sugestoes", "aceitar", key="skip:1:2026-11-20")
+    events = ok(dispatch, "agenda", "ver", days=7).data.events
+    assert [e.skipped for e in events] == [True]
+
+
+def test_late_tasks_come_to_today_and_back(dispatch: Dispatch) -> None:
+    for day in (10, 11):
+        ok(dispatch, "tarefas", "add", title=f"t{day}", due_date=f"2026-11-{day}")
+    assert titles(dispatch) == []
+    ok(dispatch, "tarefas", "add", title="t12", due_date="2026-11-12", due_time="10:00")
+    key = "late:2026-11-17"
+    ok(dispatch, "sugestoes", "aceitar", key=key)
+    tasks = ok(dispatch, "tarefas", "listar").data
+    assert {t.due_date.day for t in tasks} == {17}
+    ok(dispatch, "sugestoes", "desfazer", key=key)
+    tasks = ok(dispatch, "tarefas", "listar").data
+    assert {t.due_date.day for t in tasks} == {10, 11, 12}
+    assert "Não há o que desfazer" in dispatch("sugestoes", "desfazer", key=key).message
+
+
+def test_later_comes_back_and_never_does_not(dispatch: Dispatch) -> None:
+    ok(dispatch, "agenda", "criar", title="Aula de violão", date="2026-11-18", weekly=True)
+    key = "mode:aula de violao"
+    ok(dispatch, "sugestoes", "dispensar", key=key)
+    assert titles(dispatch) == []
+    week_later = datetime(2026, 11, 24, 15, tzinfo=UTC)
+    assert len(titles(dispatch, week_later)) == 1
+    ok(dispatch, "sugestoes", "dispensar", key=key, forever=True)
+    assert titles(dispatch, week_later + timedelta(days=30)) == []
+    assert not dispatch("sugestoes", "aceitar", key=key).ok
+
+
+def test_one_broken_rule_does_not_hide_the_others(
+    dispatch: Dispatch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(ctx: Context) -> Any:
+        raise RuntimeError("defeito")
+
+    monkeypatch.setattr(
+        "jarvis.modules.suggestions.module.SOURCES", [broken, offers.mode_from_agenda]
+    )
+    ok(dispatch, "agenda", "criar", title="Aula de violão", date="2026-11-18", weekly=True)
+    assert len(titles(dispatch)) == 1
+
+
+def test_close_the_day_at_once(dispatch: Dispatch) -> None:
+    ok(dispatch, "rotina", "salvar_habito", name="Suplementos")
+    ok(dispatch, "rotina", "salvar_habito", name="Leitura", unit="pages")
+    ok(dispatch, "rotina", "salvar_modo", id=NORMAL, name="Normal",
+       items=[{"habit_id": 1}, {"habit_id": 2, "target": 10}])  # fmt: skip
+    assert ok(dispatch, "revisao", "hoje").data.usual == []
+    for day in (10, 11, 12, 13, 16):
+        ok(dispatch, "rotina", "registrar", habit="Suplementos", date=f"2026-11-{day}")
+        ok(dispatch, "rotina", "registrar", habit="Leitura", date=f"2026-11-{day}")
+    # Fim de semana não pede o hábito; leitura tem quantidade, então nunca vem marcada.
+    assert ok(dispatch, "revisao", "hoje").data.usual == [1]
+
+    ok(dispatch, "revisao", "salvar_dia", text="Dia bom.")
+    done = ok(dispatch, "revisao", "fechar_dia", habits=[1, 2])
+    assert done.message == "Dia fechado. Registrado: Suplementos, Leitura."
+    assert done.data.note == "Dia bom."  # sem texto, a nota fica
+    plan = ok(dispatch, "rotina", "dia").data
+    assert (plan.kept, plan.expected) == (2, 2)
+    assert "não faz parte" in dispatch("revisao", "fechar_dia", habits=[99], text="x").message
+    assert ok(dispatch, "revisao", "hoje").data.note == "Dia bom."  # tudo ou nada
