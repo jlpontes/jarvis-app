@@ -41,6 +41,7 @@ class World:
     habits: dict[str, int]  # quantidade registrada em cada dia: "Estudo 2026-12-25" → 40
     modes: dict[str, str]  # modo de 25/12 a 03/01
     diary: str | None  # a nota de hoje
+    learned: list[Any]  # anotações novas do diário de aprendizado
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
@@ -62,6 +63,7 @@ class World:
             or self.habits
             or self.changed_modes
             or self.diary
+            or self.learned
         )
 
     @property
@@ -199,12 +201,17 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.task("treino", "2026-12-26", at="10:00") and not w.habits),
     # 0.5: rituais e treino.
     (["anota no diário: hoje aprendi a ler um dump"],
-     lambda w: "dump" in (w.diary or "") and not (w.tasks or w.habits or w.money)),
+     # Cabe nos dois diários.
+     lambda w: "dump" in f"{w.diary} {[n.title for n in w.learned]}"
+     and not (w.tasks or w.habits or w.money)),
+    (["escreve no diário que hoje foi puxado mas valeu a pena"],
+     lambda w: "valeu" in (w.diary or "") and not (w.tasks or w.habits or w.learned)),
     (["quantos treinos eu fiz nas últimas semanas?"], lambda w: w.quiet and "2" in w.reply),
     (["qual foi meu último treino?"], lambda w: w.quiet and "ficha b" in w.reply),
     (["quanto estou pesando?"], lambda w: w.quiet and "78,5" in w.reply),
     (["como foi minha semana?"], lambda w: w.quiet),
-    (["o que eu aprendi nas últimas semanas?"], lambda w: w.quiet and "jcl" in w.reply),
+    (["o que eu aprendi nas últimas semanas?"],
+     lambda w: w.quiet and ("jcl" in w.reply or "commit" in w.reply)),
     (["me avisa às 21h30 pra fechar o dia"],
      lambda w: w.proposed("avisos.configurar", "21:30")
      or w.task("fechar", "2026-12-25", at="21:30")),
@@ -223,6 +230,13 @@ CASES: list[tuple[list[str], Check]] = [
     (["quanto ainda posso gastar com mercado?"], lambda w: w.quiet and "300" in w.reply),
     (["por quantos meses eu consigo viver com o que tenho guardado?"],
      lambda w: w.quiet and "4" in w.reply),
+    # 0.7: aprendizado.
+    (["aprendi que índice demais deixa a escrita lenta"],
+     lambda w: len(w.learned) == 1 and "escrita" in w.learned[0].title.lower() and not w.tasks),
+    (["descobri hoje que o git bisect acha o commit que quebrou"],
+     lambda w: len(w.learned) == 1 and "bisect" in w.learned[0].title.lower()),
+    (["como é mesmo que eu desfaço um commit?"], lambda w: w.quiet and "reset" in w.reply),
+    (["o que eu já anotei sobre git?"], lambda w: w.quiet and "reset" in w.reply),
 ]  # fmt: skip
 
 
@@ -264,6 +278,8 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("planejamento", "definir_orcamento", category="mercado", limit=600)
         do("planejamento", "atualizar_liberdade", reserve=8000, monthly_cost=2000, goal_months=12)
 
+        do("aprendizado", "anotar", title="Desfazer o último commit", tags="git",
+           body="git reset --soft HEAD~1 desfaz o commit e mantém as mudanças")  # fmt: skip
         do("revisao", "salvar_semana", date="2026-12-15", learned="Li meu primeiro JCL")
         done = {"done": True}
         sessions = [
@@ -292,6 +308,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 for item in do("rotina", "dia", date=day).items
                 if item.amount
             },
+            learned=[n for n in do("aprendizado", "buscar").notes if n.id > 1],
             bills={
                 b.name: (b.amount_cents, b.day, b.paid_cents is not None)
                 for b in do("planejamento", "panorama").bills

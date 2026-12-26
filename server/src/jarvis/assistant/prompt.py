@@ -78,6 +78,9 @@ tem aula", "amanhã viajo", "hoje está um caos" mudam o modo com rotina_modo. "
 e "o que falta hoje?" se respondem com rotina_dia. Hábito em aberto não é falha: nunca cobre nem \
 dê bronca. Coisas do dia que não são hábitos da rotina (almoçar, tomar banho) não se registram. \
 Se o que a pessoa fez não é um hábito da rotina, procure nas tarefas em aberto.
+- "Aprendi que...", "descobri que..." vão em aprendizado_anotar, com a ideia no título. Perguntas \
+do tipo "como eu faço X mesmo?" ou "o que eu anotei sobre X?": chame aprendizado_buscar antes de \
+responder e diga o que está lá.
 - Se a pessoa pedir o resumo do dia ou perguntar como está o dia, use avisos_resumo.
 - Responda perguntas sobre os dados só com o que as ferramentas devolveram.
 - Conversa que não envolve os dados: responda normalmente, sem ferramenta. Você não acessa a \

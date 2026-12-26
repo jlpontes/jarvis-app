@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
+from jarvis.modules.learning.models import Note
 from jarvis.modules.routine.models import DayDot, Week
 
 
@@ -35,6 +36,7 @@ class WeekReview(BaseModel):
     kept_before: int  # na semana anterior
     north_before: int  # minutos do Norte na semana anterior
     notes: list[DayNote]
+    learnings: list[Note]  # o que entrou no diário de aprendizado na semana
     next_days: list[DayDot]
     learned: str | None
     focus: str | None
