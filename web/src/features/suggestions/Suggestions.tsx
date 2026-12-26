@@ -43,7 +43,12 @@ export function Suggestions() {
         <Button variant="ghost" className="h-11 px-3 text-muted-foreground" disabled={busy} onClick={() => dismiss.mutate({ key: first.key, forever: true })}>
           Não sugerir mais
         </Button>
-        {rest.length > 0 && <span className="ml-auto text-xs text-muted-foreground">mais {rest.length}</span>}
+        {rest.length > 0 && (
+          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+            <span aria-hidden>+{rest.length}</span>
+            <span className="sr-only">mais {rest.length}</span>
+          </span>
+        )}
       </div>
     </section>
   )

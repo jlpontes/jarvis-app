@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import type { Agenda, AgendaEvent } from '@/api/client'
+import type { Agenda, AgendaEvent, Attendance } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { addDays, formatMoment, formatWeek, mondayOf, todayISO } from '@/lib/dates'
@@ -8,7 +8,7 @@ import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { EventList } from './EventList'
 import { EventSheet } from './EventSheet'
-import { useAgenda, useAgendaAction } from './useAgenda'
+import { useAgenda, useAgendaAction, useAttendance } from './useAgenda'
 
 export function AgendaPage() {
   const today = todayISO()
@@ -55,6 +55,7 @@ export function AgendaPage() {
           ) : (
             <EventList events={agenda.data.events} holidays={agenda.data.holidays} today={today} onOpen={setTarget} />
           )}
+          <Absences />
           <Feeds feeds={agenda.data.feeds} />
         </>
       )}
@@ -67,6 +68,42 @@ export function AgendaPage() {
       />
     </section>
   )
+}
+
+/** Quanto ainda dá para faltar em cada aula. Só aparece quando há aula com fim marcado ou uma falta. */
+function Absences() {
+  const classes = useAttendance().data ?? []
+  if (classes.length === 0) return null
+  return (
+    <section aria-labelledby="absences">
+      <h2 id="absences" className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+        Faltas no semestre
+      </h2>
+      <ul className="divide-y rounded-[var(--radius)] border bg-card">
+        {classes.map((item) => (
+          <li key={item.title} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5 text-sm">
+            <span className="min-w-0">
+              <span className="block break-words">{item.title}</span>
+              <span className="block text-xs text-muted-foreground">{roomLeft(item)}</span>
+            </span>
+            <span className="shrink-0 font-medium tabular-nums">
+              {item.missed.length}
+              {item.limit !== null && ` de ${item.limit}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Em dias de aula, para 75% de presença. Confira a regra da sua faculdade. Para marcar, toque na aula do dia.
+      </p>
+    </section>
+  )
+}
+
+function roomLeft({ missed, limit, left }: Attendance): string {
+  if (limit === null) return 'Marque até quando a aula vai para saber o limite'
+  if (missed.length > limit) return 'Passou do limite: vale falar com a secretaria'
+  return left ? `Ainda dá para faltar ${left}` : 'O limite chegou'
 }
 
 function Feeds({ feeds }: { feeds: Agenda['feeds'] }) {

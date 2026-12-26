@@ -174,6 +174,8 @@ def test_risky_actions_need_ok() -> None:
         "rotina.configuracao",
         "agenda.ver",
         "agenda.criar",
+        "agenda.faltar",
+        "agenda.faltas",
         "agenda.atualizar",
         "planejamento.panorama",
         "planejamento.em_aberto",

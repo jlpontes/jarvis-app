@@ -30,6 +30,17 @@ class Event(BaseModel):
     until: Date | None
     source: str | None  # o nome do calendário assinado
     skipped: bool = False  # é semanal e a pessoa disse que neste dia não tem
+    missed: bool = False  # teve, e a pessoa faltou
+
+
+class Attendance(BaseModel):
+    """As faltas numa aula, em dias. Terça e quinta com o mesmo nome contam juntas."""
+
+    title: str
+    missed: list[Date]
+    classes: int | None  # dias de aula até o fim do semestre; None = a aula não tem fim marcado
+    limit: int | None  # quantos dias dá para faltar com 75% de presença
+    left: int | None
 
 
 class Holiday(BaseModel):
@@ -108,6 +119,12 @@ class EditArgs(_Args):
 
 class IdArgs(_Args):
     id: Annotated[int, Field(title="Id", gt=0)]
+
+
+class AbsenceArgs(_Args):
+    title: Annotated[str, Field(title="Aula", description="Nome ou número na agenda", min_length=1)]
+    date: Annotated[Date | None, Field(title="Dia", description="Vazio = a última aula")] = None
+    missed: Annotated[bool, Field(title="Faltou", description="false desfaz a falta")] = True
 
 
 class SkipArgs(IdArgs):

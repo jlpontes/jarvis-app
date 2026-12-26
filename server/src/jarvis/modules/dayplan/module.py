@@ -4,6 +4,7 @@ Não grava nada. A pessoa vê a proposta e, se quiser, marca a hora de uma taref
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 from jarvis.core.command import Response
 from jarvis.core.errors import JarvisError
@@ -136,6 +137,20 @@ def _windows(slots: list[Slot], start: int, end: int) -> list[list[int]]:
     if at < end:
         free.append([at, end])
     return [w for w in free if w[1] - w[0] >= SHORTEST]
+
+
+def free_time(ctx: Context, day: date, start: int, length: int) -> int | None:
+    """A primeira hora livre do dia, depois de `start`, em que cabem `length` minutos."""
+    tasks = [t for t in TaskRepository(ctx.db).list(TaskFilter.pending, day) if t.due_date == day]
+    slots = [
+        # Outra tarefa marcada pode ser um bloco como este: conta o mesmo tamanho.
+        s.model_copy(update={"end": _clock(_minutes(s.start) + length)})
+        if s.kind is SlotKind.task
+        else s
+        for s in _fixed(ctx, day_plan(ctx, day).items, tasks, PlanArgs(date=day))
+    ]
+    windows = _windows(slots, start, NIGHT)
+    return next((_round_up(a) for a, b in windows if b - _round_up(a) >= length), None)
 
 
 def _spot(windows: list[list[int]], wish: _Wish) -> list[int] | None:

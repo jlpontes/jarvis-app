@@ -2,6 +2,15 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.11 (2026-12-26)
+
+Faculdade em dia.
+
+- **Prova chegando:** quando há uma prova ou entrega nos próximos 10 dias, o Jarvis oferece em Hoje separar até
+  três blocos de 50 minutos antes dela, em dias espaçados e nas suas horas livres. Um toque cria, outro desfaz.
+- **Faltas:** toque na aula do dia e em "Faltei", ou diga "faltei em cálculo ontem". A Agenda mostra quantas você
+  tem e quantas ainda pode ter, para 75% de presença. Feriado e aula cancelada não contam.
+
 ## 1.0.10 (2026-12-26)
 
 Posso comprar isso?

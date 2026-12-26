@@ -275,6 +275,9 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 | `desfazer` | `{key}` | `{left, can_undo}`; desfaz uma aceita (ela volta depois de 7 dias) ou traz de volta uma dispensada |
 | `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
 
+Uma prova ou entrega nos próximos 10 dias, na agenda ou nas tarefas, vira a oferta de até três blocos de 50
+minutos em dias espaçados, nas horas livres (nos dias úteis, depois das 18h).
+
 ## Módulo `plano`
 
 | Ação | Corpo | `data` |
@@ -355,8 +358,8 @@ Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `
 
 ## Módulo `agenda`
 
-`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source, skipped}`, uma entrada
-por dia; `skipped` = neste dia não acontece. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
+`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source, skipped, missed}`, uma
+entrada por dia; `skipped` = neste dia não acontece; `missed` = teve, e a pessoa faltou. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
 todo.
 
 | Ação | Corpo | `data` |
@@ -366,7 +369,12 @@ todo.
 | `editar` | `{id, ...}` (só os enviados mudam; numa repetição, muda todas as semanas) | `Event` |
 | `remover` | `{id}` | `Event` (como estava) |
 | `pular`, `voltar` | `{id, date}` (só para os semanais) | `Event`; as outras semanas não mudam |
+| `faltar` | `{title, date? = a última aula, missed? = true}`; `title` aceita nome ou número | `Attendance` |
+| `faltas` | `{}` | `Attendance[]`: aulas semanais com fim marcado, ou com alguma falta |
 | `atualizar` | `{}` | como `ver`; busca os calendários agora |
+
+`Attendance`: `{title, missed, classes, limit, left}`. Conta em dias, juntando os horários de mesmo nome. Feriado
+nacional e dia pulado não são dias de aula. `limit` é um quarto dos dias, para baixo; sem o fim da aula, `null`.
 
 Os calendários vêm de `JARVIS_CALENDARS` e são buscados a cada 15 minutos. O endereço nunca aparece
 em resposta, erro ou log.

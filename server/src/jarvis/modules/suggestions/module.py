@@ -24,6 +24,7 @@ from jarvis.modules.suggestions.models import (
 )
 from jarvis.modules.suggestions.offers import Offer
 from jarvis.modules.suggestions.repository import SuggestionRepository
+from jarvis.modules.tasks.models import Task
 from jarvis.modules.tasks.repository import TaskRepository
 
 log = logging.getLogger(__name__)
@@ -67,17 +68,19 @@ class SuggestionsModule(Module):
             for o in self._offers(ctx)[:SHOWN]
         ]
 
-    def _run(self, ctx: Context, commands: list[Command]) -> str:
-        """Todos ou nenhum. Devolve a mensagem do último."""
+    def _run(self, ctx: Context, commands: list[Command]) -> tuple[str, list[Task]]:
+        """Todos ou nenhum. Devolve a mensagem do último e as tarefas que passaram por aqui."""
         commands = [c for c in commands if not self._gone(ctx, c)]
-        message = ""
+        message, tasks = "", list[Task]()
         with ctx.db.transaction():
             for command in commands:
                 response = self._dispatch(command, ctx)
                 if not response.ok:
                     raise JarvisError(response.message)
                 message = response.message
-        return message
+                if isinstance(response.data, Task):
+                    tasks.append(response.data)
+        return message, tasks
 
     @staticmethod
     def _gone(ctx: Context, command: Command) -> bool:
@@ -124,13 +127,18 @@ class SuggestionsModule(Module):
             repo.answer(offer.key, "later", ctx.now, until=ctx.today + timedelta(days=offer.again))
             return self._result(ctx, "Aberto.")
         with ctx.db.transaction():
-            message = self._run(ctx, offer.commands)
+            message, tasks = self._run(ctx, offer.commands)
             if len(offer.commands) > 1:
                 message = "Feito."
-            undo = _COMMANDS.dump_json(offer.undo).decode() if offer.undo else None
+            back = offer.undo
+            if offer.undo_created:
+                back = [
+                    Command(module="tarefas", action="remover", args={"id": t.id}) for t in tasks
+                ]
+            undo = _COMMANDS.dump_json(back).decode() if back else None
             until = ctx.today + timedelta(days=offer.renews) if offer.renews else None
             repo.answer(offer.key, "accepted", ctx.now, undo=undo, until=until)
-        return self._result(ctx, message, bool(offer.undo))
+        return self._result(ctx, message, bool(back))
 
     @action(
         "desfazer",

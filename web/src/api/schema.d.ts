@@ -436,6 +436,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agenda/faltar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra que a PESSOA faltou a uma aula que aconteceu: “faltei em cálculo hoje”. Se a aula não teve, é agenda_pular */
+        post: operations["agenda_faltar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/faltas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quantas faltas em cada aula e quantas ainda pode ter no semestre */
+        post: operations["agenda_faltas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agenda/atualizar": {
         parameters: {
             query?: never;
@@ -1851,6 +1885,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AbsenceArgs */
+        AbsenceArgs: {
+            /**
+             * Aula
+             * @description Nome ou número na agenda
+             */
+            title: string;
+            /**
+             * Dia
+             * @description Vazio = a última aula
+             */
+            date?: string | null;
+            /**
+             * Faltou
+             * @description false desfaz a falta
+             * @default true
+             */
+            missed: boolean;
+        };
         /**
          * ActionDone
          * @description Algo que o Jarvis executou de verdade nesta resposta (não o que a IA diz ter feito).
@@ -1967,6 +2020,22 @@ export interface components {
             voice: boolean;
             /** Turns */
             turns: components["schemas"]["Turn"][];
+        };
+        /**
+         * Attendance
+         * @description As faltas numa aula, em dias. Terça e quinta com o mesmo nome contam juntas.
+         */
+        Attendance: {
+            /** Title */
+            title: string;
+            /** Missed */
+            missed: string[];
+            /** Classes */
+            classes: number | null;
+            /** Limit */
+            limit: number | null;
+            /** Left */
+            left: number | null;
         };
         /** Battery */
         Battery: {
@@ -2566,6 +2635,11 @@ export interface components {
              * @default false
              */
             skipped: boolean;
+            /**
+             * Missed
+             * @default false
+             */
+            missed: boolean;
         };
         /** Feed */
         Feed: {
@@ -3565,6 +3639,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["AssistantState"] | null;
         };
+        /** Response[Attendance] */
+        Response_Attendance_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Attendance"] | null;
+        };
         /** Response[Battery] */
         Response_Battery_: {
             /**
@@ -3917,6 +4002,18 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Week"] | null;
+        };
+        /** Response[list[Attendance]] */
+        Response_list_Attendance__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Attendance"][] | null;
         };
         /** Response[list[Bill]] */
         Response_list_Bill__: {
@@ -5646,6 +5743,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_faltar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsenceArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Attendance_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_faltas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Attendance__"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
