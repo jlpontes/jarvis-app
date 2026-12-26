@@ -1337,6 +1337,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rotina/lembrar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Liga, muda ou tira o aviso diário de um hábito da rotina: “me lembra dos suplementos todo dia às 8h”. Só avisa nos dias em que ele está no plano e ainda não foi feito */
+        post: operations["rotina_lembrar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rotina/arquivar_habito": {
         parameters: {
             query?: never;
@@ -2997,6 +3014,8 @@ export interface components {
             weekly_target: number | null;
             /** North */
             north: boolean;
+            /** Remind At */
+            remind_at: string | null;
         };
         /** HabitIdArgs */
         HabitIdArgs: {
@@ -3938,6 +3957,19 @@ export interface components {
             /** Sideways */
             sideways: boolean;
         };
+        /** RemindArgs */
+        RemindArgs: {
+            /**
+             * Hábito
+             * @description O nome do hábito
+             */
+            habit: string;
+            /**
+             * Hora
+             * @description HH:MM. Vazio = parar
+             */
+            time?: string | null;
+        };
         /** RemoveMoveArgs */
         RemoveMoveArgs: {
             /** Id do movimento */
@@ -4652,6 +4684,11 @@ export interface components {
              * @default false
              */
             north: boolean;
+            /**
+             * Lembrar às
+             * @description HH:MM
+             */
+            remind_at?: string | null;
         };
         /**
          * SaveModeArgs
@@ -8455,6 +8492,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveHabitArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rotina_lembrar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemindArgs"];
             };
         };
         responses: {

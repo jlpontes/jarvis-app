@@ -29,6 +29,7 @@ function HabitForm({ habit, onClose }: Omit<Props, 'open'>) {
   const [unit, setUnit] = useState<Unit>(habit?.unit ?? 'check')
   const [note, setNote] = useState(habit?.note ?? '')
   const [weekly, setWeekly] = useState(String(habit?.weekly_target ?? ''))
+  const [remindAt, setRemindAt] = useState(habit?.remind_at ?? '')
   const [north, setNorth] = useState(habit?.north ?? false)
   const save = useSaveConfig('/api/rotina/salvar_habito', onClose)
   const archive = useSaveConfig('/api/rotina/arquivar_habito', onClose)
@@ -42,6 +43,7 @@ function HabitForm({ habit, onClose }: Omit<Props, 'open'>) {
       note,
       weekly_target: weekly ? Number(weekly) : null,
       north: north && unit === 'minutes',
+      remind_at: remindAt || null,
     })
   }
 
@@ -75,6 +77,20 @@ function HabitForm({ habit, onClose }: Omit<Props, 'open'>) {
       <div className="flex flex-col gap-2">
         <Label htmlFor="habit-note">Observação (opcional)</Label>
         <Input id="habit-note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} className="h-11" />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="habit-remind">Lembrar às (opcional)</Label>
+        <Input
+          id="habit-remind"
+          type="time"
+          value={remindAt}
+          onChange={(e) => setRemindAt(e.target.value)}
+          aria-describedby="habit-remind-help"
+          className="h-11 w-36 tabular-nums"
+        />
+        <p id="habit-remind-help" className="text-xs text-muted-foreground">
+          Um aviso no Mac, só nos dias em que ele está no plano e ainda não foi feito.
+        </p>
       </div>
       {unit === 'minutes' && (
         <Label className="flex min-h-11 items-center gap-3 font-normal">
