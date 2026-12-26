@@ -139,6 +139,12 @@ def _range(ctx: Context, args: DayRangeArgs) -> list[date]:
 class RoutineModule(Module):
     name = "rotina"
 
+    def ai_context(self, ctx: Context) -> str | None:
+        habits = ", ".join(
+            f"{h.name} ({h.note})" if h.note else h.name for h in RoutineRepository(ctx.db).habits()
+        )
+        return f"Hábitos da rotina: {habits}" if habits else None
+
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):
             db.migrate(self.name, version, sql)

@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from jarvis.modules.planning.models import Bill
 from jarvis.modules.tasks.models import Task, parse_time
 
 
@@ -28,6 +29,7 @@ class DaySummary(BaseModel):
     today: list[Task]
     mode: str | None  # o modo do dia; None = rotina ainda vazia
     habits: list[str]  # hábitos em aberto
+    bills: list[Bill]  # contas fixas que vencem em breve ou seguem em aberto
     spent_yesterday_cents: int
     month_expense_cents: int
     month_balance_cents: int

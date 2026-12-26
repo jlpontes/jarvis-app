@@ -5,8 +5,10 @@ import type { DayItem, Task } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { AskBox } from '@/features/assistant/AskBox'
 import { useAssistant } from '@/features/assistant/useAssistant'
+import { Bills } from '@/features/finance/Bills'
 import { CategoryBars } from '@/features/finance/CategoryBars'
 import { useMonthSummary } from '@/features/finance/useFinance'
+import { useOpenBills } from '@/features/finance/usePlanning'
 import { NoticesSheet } from '@/features/notices/NoticesSheet'
 import { RitualCards } from '@/features/review/RitualCards'
 import { AmountSheet } from '@/features/routine/AmountSheet'
@@ -117,9 +119,15 @@ function DueTasks() {
 function MonthMoney() {
   const month = todayISO().slice(0, 7)
   const summary = useMonthSummary(month)
+  const bills = useOpenBills()
   return (
     <div>
       <SectionLink to="/financas">{`Dinheiro em ${formatMonth(month).split(' ')[0]}`}</SectionLink>
+      {bills.data && bills.data.length > 0 && (
+        <div className="mb-3">
+          <Bills bills={bills.data} today={todayISO()} label="Contas a pagar" />
+        </div>
+      )}
       {summary.isPending && <LoadingRows rows={1} />}
       {summary.isError && <ErrorState message={summary.error.message} onRetry={() => void summary.refetch()} />}
       {summary.data && (

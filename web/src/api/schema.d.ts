@@ -382,6 +382,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planejamento/panorama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Orçamentos por categoria, contas fixas pagas e em aberto, comparação com o mês anterior, quanto da renda foi guardado e a meta de liberdade (reserva) */
+        post: operations["planejamento_panorama"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/em_aberto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Contas fixas que vencem em breve ou venceram há pouco */
+        post: operations["planejamento_em_aberto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/definir_orcamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Define ou tira o limite de gasto por mês de uma categoria */
+        post: operations["planejamento_definir_orcamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/nova_conta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastra uma conta ou receita que se repete TODO mês, com o dia do vencimento */
+        post: operations["planejamento_nova_conta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/editar_conta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corrige uma conta fixa */
+        post: operations["planejamento_editar_conta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/encerrar_conta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encerra uma conta fixa. O que já foi pago continua nas finanças */
+        post: operations["planejamento_encerrar_conta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/pagar_conta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca uma conta FIXA já cadastrada como paga (ou uma receita fixa como recebida). Já registra o gasto: não chame financas_add junto */
+        post: operations["planejamento_pagar_conta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/planejamento/atualizar_liberdade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Atualiza quanto a pessoa tem guardado, a meta em meses de vida ou o custo de um mês */
+        post: operations["planejamento_atualizar_liberdade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rotina/dia": {
         parameters: {
             query?: never;
@@ -1049,6 +1185,59 @@ export interface components {
             /** Plugged In */
             plugged_in: boolean;
         };
+        /**
+         * Bill
+         * @description Uma conta fixa num mês.
+         */
+        Bill: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["Kind"];
+            /** Amount Cents */
+            amount_cents: number;
+            /** Category */
+            category: string;
+            /** Day */
+            day: number;
+            /** Month */
+            month: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Paid Cents */
+            paid_cents: number | null;
+        };
+        /** BillArgs */
+        BillArgs: {
+            /**
+             * Conta
+             * @description Nome ou número
+             */
+            bill: string;
+        };
+        /** Budget */
+        Budget: {
+            /** Category */
+            category: string;
+            /** Limit Cents */
+            limit_cents: number;
+            /** Spent Cents */
+            spent_cents: number;
+        };
+        /** BudgetArgs */
+        BudgetArgs: {
+            /** Categoria */
+            category: string;
+            /**
+             * Limite por mês
+             * @description null = sem limite
+             */
+            limit: (number | string) | null;
+        };
         /** CategoryTotal */
         CategoryTotal: {
             /** Category */
@@ -1228,6 +1417,8 @@ export interface components {
             mode: string | null;
             /** Habits */
             habits: string[];
+            /** Bills */
+            bills: components["schemas"]["Bill"][];
             /** Spent Yesterday Cents */
             spent_yesterday_cents: number;
             /** Month Expense Cents */
@@ -1241,6 +1432,31 @@ export interface components {
             proposal_id: number;
             /** Approve */
             approve: boolean;
+        };
+        /** EditBillArgs */
+        EditBillArgs: {
+            /** Nome da conta */
+            name: string;
+            /**
+             * Valor
+             * @description Valor em reais, ex.: 32.50
+             */
+            amount: number | string;
+            /** Dia do vencimento */
+            day: number;
+            /**
+             * Tipo
+             * @description expense=gasto
+             * @default expense
+             */
+            kind: components["schemas"]["Kind"];
+            /**
+             * Categoria
+             * @default outros
+             */
+            category: string;
+            /** Id */
+            id: number;
         };
         /**
          * EditTaskArgs
@@ -1294,6 +1510,51 @@ export interface components {
             message: string;
             /** Data */
             data?: null;
+        };
+        /**
+         * Freedom
+         * @description Quanto tempo a pessoa vive com o que guardou, sem salário.
+         */
+        Freedom: {
+            /** Reserve Cents */
+            reserve_cents: number | null;
+            /** Reserve Date */
+            reserve_date: string | null;
+            /** Goal Months */
+            goal_months: number | null;
+            /** Cost Cents */
+            cost_cents: number | null;
+            /** Cost Informed */
+            cost_informed: boolean;
+            /** Cost Months */
+            cost_months: number;
+            /** Months */
+            months: number | null;
+            /** Monthly Saving Cents */
+            monthly_saving_cents: number | null;
+            /** Months To Goal */
+            months_to_goal: number | null;
+        };
+        /**
+         * FreedomArgs
+         * @description Só os campos enviados mudam.
+         */
+        FreedomArgs: {
+            /**
+             * Total guardado
+             * @description Quanto a pessoa tem guardado hoje, em reais
+             */
+            reserve?: number | string | null;
+            /**
+             * Meta
+             * @description Meses de vida guardados
+             */
+            goal_months?: number | null;
+            /**
+             * Custo de um mês
+             * @description null = usar a média real
+             */
+            monthly_cost?: (number | string) | null;
         };
         /** Habit */
         Habit: {
@@ -1452,6 +1713,17 @@ export interface components {
              */
             month?: string | null;
         };
+        /** MonthFlow */
+        MonthFlow: {
+            /** Month */
+            month: string;
+            /** Income Cents */
+            income_cents: number;
+            /** Expense Cents */
+            expense_cents: number;
+            /** Saved Percent */
+            saved_percent: number | null;
+        };
         /** MonthSummary */
         MonthSummary: {
             /** Month */
@@ -1464,6 +1736,29 @@ export interface components {
             balance_cents: number;
             /** Categories */
             categories: components["schemas"]["CategoryTotal"][];
+        };
+        /** NewBillArgs */
+        NewBillArgs: {
+            /** Nome da conta */
+            name: string;
+            /**
+             * Valor
+             * @description Valor em reais, ex.: 32.50
+             */
+            amount: number | string;
+            /** Dia do vencimento */
+            day: number;
+            /**
+             * Tipo
+             * @description expense=gasto
+             * @default expense
+             */
+            kind: components["schemas"]["Kind"];
+            /**
+             * Categoria
+             * @default outros
+             */
+            category: string;
         };
         /** NoArgs */
         NoArgs: Record<string, never>;
@@ -1518,6 +1813,34 @@ export interface components {
             /** App */
             app: string;
         };
+        /** Overview */
+        Overview: {
+            /** Month */
+            month: string;
+            /** Expense Cents */
+            expense_cents: number;
+            /** Before Cents */
+            before_cents: number;
+            /** Open Expense Cents */
+            open_expense_cents: number;
+            /** Open Income Cents */
+            open_income_cents: number;
+            /** Budgets */
+            budgets: components["schemas"]["Budget"][];
+            /** Bills */
+            bills: components["schemas"]["Bill"][];
+            /** Months */
+            months: components["schemas"]["MonthFlow"][];
+            freedom: components["schemas"]["Freedom"];
+        };
+        /** OverviewArgs */
+        OverviewArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+        };
         /** PastReview */
         PastReview: {
             /**
@@ -1534,6 +1857,29 @@ export interface components {
              * Format: date-time
              */
             done_at: string;
+        };
+        /** PayBillArgs */
+        PayBillArgs: {
+            /**
+             * Conta
+             * @description Nome ou número
+             */
+            bill: string;
+            /**
+             * Valor pago
+             * @description Só se mudou
+             */
+            amount?: (number | string) | null;
+            /**
+             * Data
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+            /**
+             * Mês da conta
+             * @description Só se a pessoa disser
+             */
+            month?: string | null;
         };
         /**
          * Priority
@@ -1674,6 +2020,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["OpenedApp"] | null;
         };
+        /** Response[Overview] */
+        Response_Overview_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Overview"] | null;
+        };
         /** Response[Rituals] */
         Response_Rituals_: {
             /**
@@ -1783,6 +2140,18 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Week"] | null;
+        };
+        /** Response[list[Bill]] */
+        Response_list_Bill__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Bill"][] | null;
         };
         /** Response[list[ModuleInfo]] */
         Response_list_ModuleInfo__: {
@@ -3086,6 +3455,342 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Transaction_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_panorama: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverviewArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_em_aberto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Bill__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_definir_orcamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_nova_conta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_editar_conta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditBillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_encerrar_conta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_pagar_conta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayBillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_atualizar_liberdade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreedomArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

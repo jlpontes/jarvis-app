@@ -1,0 +1,307 @@
+"""Módulo "planejamento": orçamentos, contas fixas e a meta de liberdade."""
+
+from typing import Any
+
+from jarvis.core.command import Response
+from jarvis.core.database import Database
+from jarvis.core.errors import JarvisError
+from jarvis.core.module import Context, Module, action
+from jarvis.core.text import plain
+from jarvis.modules.finance.models import Kind
+from jarvis.modules.finance.money import format_brl, to_cents
+from jarvis.modules.finance.repository import TransactionRepository
+from jarvis.modules.planning import migrations
+from jarvis.modules.planning.models import (
+    Bill,
+    BillArgs,
+    BudgetArgs,
+    EditBillArgs,
+    Freedom,
+    FreedomArgs,
+    NewBillArgs,
+    NoArgs,
+    Overview,
+    OverviewArgs,
+    PayBillArgs,
+)
+from jarvis.modules.planning.plan import (
+    bills_in,
+    day_in,
+    freedom,
+    month_of,
+    open_bills,
+    overview,
+    shift,
+)
+from jarvis.modules.planning.repository import BillRow, PlanningRepository
+
+
+def _find(ctx: Context, wanted: str) -> BillRow:
+    """Pelo número ou pelo nome, sem acento; um pedaço do nome serve se só uma conta tiver."""
+    bills = PlanningRepository(ctx.db).bills()
+    text = plain(wanted.strip().removeprefix("#"))
+    if text.isdigit():
+        found = [b for b in bills if b.id == int(text)]
+    else:
+        found = [b for b in bills if plain(b.name) == text]
+        found = found or [b for b in bills if text in plain(b.name) or plain(b.name) in text]
+    if len(found) == 1:
+        return found[0]
+    names = ", ".join(b.name for b in found or bills) or "nenhuma"
+    problem = "Mais de uma conta parecida" if found else f"Conta “{wanted}” não encontrada"
+    raise JarvisError(f"{problem}. Contas fixas: {names}.")
+
+
+def bill_line(bill: Bill) -> str:
+    amount = format_brl(bill.paid_cents or bill.amount_cents)
+    income = bill.kind is Kind.income
+    if bill.paid_cents is not None:
+        state = "recebida" if income else "paga"
+    else:
+        state = f"{'entra' if income else 'vence'} dia {bill.due_date:%d/%m}, em aberto"
+    return f"{bill.name}: {amount}, {state}"
+
+
+def freedom_text(data: Freedom) -> str:
+    if data.reserve_cents is None or data.cost_cents is None:
+        missing = (
+            "quanto você tem guardado" if data.reserve_cents is None else "quanto custa um mês"
+        )
+        return f"Meta de liberdade: falta saber {missing}."
+    source = "informado" if data.cost_informed else f"média de {data.cost_months} mês(es)"
+    text = (
+        f"Liberdade: {format_brl(data.reserve_cents)} guardados pagam {_decimal(data.months)}"
+        f" meses de vida ({format_brl(data.cost_cents)} por mês, {source})."
+    )
+    if data.goal_months:
+        text += f" Meta: {data.goal_months} meses."
+    if data.months_to_goal:
+        text += f" Projeção: chega em cerca de {data.months_to_goal} meses, no ritmo atual."
+    return text
+
+
+def _decimal(value: float | None) -> str:
+    return f"{value or 0:.1f}".replace(".", ",")
+
+
+def overview_text(data: Overview) -> str:
+    lines = [
+        f"{data.month}: {format_brl(data.expense_cents)} em gastos"
+        f" (mês anterior até o mesmo dia: {format_brl(data.before_cents)})."
+    ]
+    if data.budgets:
+        lines.append("Orçamentos:")
+        for b in data.budgets:
+            spent, limit = format_brl(b.spent_cents), format_brl(b.limit_cents)
+            left = b.limit_cents - b.spent_cents
+            rest = f"restam {format_brl(left)}" if left >= 0 else f"passou {format_brl(-left)}"
+            lines.append(f"- {b.category}: {spent} de {limit}, {rest}")
+    if data.bills:
+        lines.append("Contas fixas:")
+        lines += [f"- {bill_line(b)}" for b in data.bills]
+        lines.append(f"Previsto, ainda a pagar: {format_brl(data.open_expense_cents)}.")
+    saved = [f"{m.month} {m.saved_percent}%" for m in data.months if m.saved_percent is not None]
+    if saved:
+        lines.append(f"Parte da renda guardada: {', '.join(saved)}.")
+    lines.append(freedom_text(data.freedom))
+    return "\n".join(lines)
+
+
+class PlanningModule(Module):
+    name = "planejamento"
+
+    def init(self, db: Database) -> None:
+        for version, sql in enumerate(migrations.ALL, start=1):
+            db.migrate(self.name, version, sql)
+
+    def ai_context(self, ctx: Context) -> str | None:
+        bills = [b for b in bills_in(ctx, month_of(ctx.today)) if b.paid_cents is None]
+        waiting = {b.name: b for b in [*open_bills(ctx), *bills]}
+        if not waiting:
+            return None
+        listed = ", ".join(f"{b.name} ({format_brl(b.amount_cents)})" for b in waiting.values())
+        return f"Contas fixas em aberto: {listed}"
+
+    def describe_target(self, ctx: Context, args: Any) -> str | None:
+        repo = PlanningRepository(ctx.db)
+        if isinstance(args, BillArgs):
+            row = _find(ctx, args.bill)
+            return f"{row.name}, {format_brl(row.amount_cents)}, dia {row.day}"
+        if isinstance(args, EditBillArgs):
+            return self.describe_target(ctx, BillArgs(bill=str(args.id)))
+        if isinstance(args, BudgetArgs):
+            limit = repo.budgets().get(args.category)
+            return f"{args.category}: {format_brl(limit) if limit else 'sem limite'}"
+        if isinstance(args, FreedomArgs):
+            return freedom_text(freedom(ctx))
+        return None
+
+    @staticmethod
+    def _done(ctx: Context, message: str, month: str | None = None) -> Response[Overview]:
+        return Response.success(message, overview(ctx, month or month_of(ctx.today)))
+
+    @action(
+        "panorama",
+        "Orçamentos por categoria, contas fixas pagas e em aberto, comparação com o mês anterior,"
+        " quanto da renda foi guardado e a meta de liberdade (reserva)",
+        args=OverviewArgs,
+        result=Overview,
+        text_arg="month",
+        needs_ok=False,
+        reads=True,
+    )
+    def panorama(self, ctx: Context, args: OverviewArgs) -> Response[Overview]:
+        data = overview(ctx, args.month or month_of(ctx.today))
+        return Response.success(overview_text(data), data)
+
+    @action(
+        "em_aberto",
+        "Contas fixas que vencem em breve ou venceram há pouco",
+        args=NoArgs,
+        result=list[Bill],
+        needs_ok=False,
+        reads=True,
+        for_ai=False,
+    )
+    def em_aberto(self, ctx: Context, args: NoArgs) -> Response[list[Bill]]:
+        bills = open_bills(ctx)
+        text = "\n".join(bill_line(b) for b in bills) or "Nenhuma conta em aberto."
+        return Response.success(text, bills)
+
+    @action(
+        "definir_orcamento",
+        "Define ou tira o limite de gasto por mês de uma categoria",
+        args=BudgetArgs,
+        result=Overview,
+    )
+    def definir_orcamento(self, ctx: Context, args: BudgetArgs) -> Response[Overview]:
+        limit = to_cents(args.limit) if args.limit is not None else None
+        PlanningRepository(ctx.db).set_budget(args.category, limit)
+        if limit is None:
+            return self._done(ctx, f"{args.category.capitalize()} ficou sem limite.")
+        return self._done(ctx, f"{args.category.capitalize()}: até {format_brl(limit)} por mês.")
+
+    @action(
+        "nova_conta",
+        "Cadastra uma conta ou receita que se repete TODO mês, com o dia do vencimento",
+        args=NewBillArgs,
+        result=Overview,
+        needs_ok=False,
+    )
+    def nova_conta(self, ctx: Context, args: NewBillArgs) -> Response[Overview]:
+        repo = PlanningRepository(ctx.db)
+        month = month_of(ctx.today)
+        name = args.name[0].upper() + args.name[1:]
+        # Cadastrada depois do vencimento: a deste mês provavelmente já foi resolvida.
+        first = month if day_in(month, args.day) >= ctx.today else shift(month, 1)
+        with ctx.db.transaction():
+            self._refuse_repeated(repo, name, None)
+            repo.add_bill(
+                BillRow(0, name, args.kind, to_cents(args.amount), args.category, args.day, first)
+            )
+        what = "Receita fixa" if args.kind is Kind.income else "Conta fixa"
+        return self._done(
+            ctx,
+            f"{what}: {name}, {format_brl(to_cents(args.amount))}, todo dia {args.day},"
+            f" a partir de {first[5:]}/{first[:4]}.",
+        )
+
+    @staticmethod
+    def _refuse_repeated(repo: PlanningRepository, name: str, but: int | None) -> None:
+        if any(plain(b.name) == plain(name) and b.id != but for b in repo.bills()):
+            raise JarvisError(f"Já existe uma conta fixa chamada {name}.")
+
+    @action(
+        "editar_conta",
+        "Corrige uma conta fixa",
+        args=EditBillArgs,
+        result=Overview,
+        for_ai=False,
+    )
+    def editar_conta(self, ctx: Context, args: EditBillArgs) -> Response[Overview]:
+        repo = PlanningRepository(ctx.db)
+        with ctx.db.transaction():
+            row = _find(ctx, str(args.id))
+            self._refuse_repeated(repo, args.name, row.id)
+            repo.replace_bill(
+                BillRow(
+                    row.id,
+                    args.name,
+                    args.kind,
+                    to_cents(args.amount),
+                    args.category,
+                    args.day,
+                    row.first_month,
+                )
+            )
+        return self._done(ctx, f"Conta corrigida: {args.name}.")
+
+    @action(
+        "encerrar_conta",
+        "Encerra uma conta fixa. O que já foi pago continua nas finanças",
+        args=BillArgs,
+        result=Overview,
+        text_arg="bill",
+    )
+    def encerrar_conta(self, ctx: Context, args: BillArgs) -> Response[Overview]:
+        row = _find(ctx, args.bill)
+        PlanningRepository(ctx.db).archive_bill(row.id)
+        return self._done(ctx, f"Conta encerrada: {row.name}.")
+
+    @action(
+        "pagar_conta",
+        "Marca uma conta FIXA já cadastrada como paga (ou uma receita fixa como recebida)."
+        " Já registra o gasto: não chame financas_add junto",
+        args=PayBillArgs,
+        result=Overview,
+        text_arg="bill",
+        needs_ok=False,
+    )
+    def pagar_conta(self, ctx: Context, args: PayBillArgs) -> Response[Overview]:
+        day = args.date or ctx.today
+        if day > ctx.today:
+            raise JarvisError("Esse dia ainda não chegou.")
+        with ctx.db.transaction():
+            row = _find(ctx, args.bill)
+            month = args.month or self._month_to_pay(ctx, row)
+            bill = next((b for b in bills_in(ctx, month) if b.id == row.id), None)
+            if bill is not None and bill.paid_cents is not None:
+                raise JarvisError(f"{row.name} de {month[5:]}/{month[:4]} já está paga.")
+            item = TransactionRepository(ctx.db).add(
+                row.kind,
+                to_cents(args.amount) if args.amount is not None else row.amount_cents,
+                row.name,
+                row.category,
+                day,
+                ctx.now,
+            )
+            PlanningRepository(ctx.db).pay(row.id, month, item.id)
+        verb = "recebida" if row.kind is Kind.income else "paga"
+        return self._done(ctx, f"{row.name} {verb}: {format_brl(item.amount_cents)}.", month)
+
+    @staticmethod
+    def _month_to_pay(ctx: Context, row: BillRow) -> str:
+        """A mais antiga que pede atenção; senão a deste mês, ou a primeira que valer."""
+        waiting = next((b.month for b in open_bills(ctx) if b.id == row.id), None)
+        return waiting or month_of(ctx.today)
+
+    @action(
+        "atualizar_liberdade",
+        "Atualiza quanto a pessoa tem guardado, a meta em meses de vida ou o custo de um mês",
+        args=FreedomArgs,
+        result=Overview,
+    )
+    def atualizar_liberdade(self, ctx: Context, args: FreedomArgs) -> Response[Overview]:
+        if not args.model_fields_set:
+            raise JarvisError("Diga quanto tem guardado, a meta em meses ou o custo de um mês.")
+        repo = PlanningRepository(ctx.db)
+        with ctx.db.transaction():
+            goal, cost = repo.settings()
+            if "goal_months" in args.model_fields_set:
+                goal = args.goal_months
+            if "monthly_cost" in args.model_fields_set:
+                cost = to_cents(args.monthly_cost) if args.monthly_cost is not None else None
+            repo.save_settings(goal, cost)
+            if args.reserve is not None:
+                repo.set_reserve(ctx.today, to_cents(args.reserve))
+        return self._done(ctx, freedom_text(freedom(ctx)))

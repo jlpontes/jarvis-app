@@ -19,6 +19,7 @@ from jarvis.modules.tasks.models import (
 )
 from jarvis.modules.tasks.repository import TaskRepository
 
+_IN_CONTEXT = 40  # tarefas que a IA vê sem precisar listar
 _WEEKDAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 _PRIORITY_LABEL = {Priority.low: "baixa", Priority.medium: "média", Priority.high: "alta"}
 
@@ -78,6 +79,15 @@ class TasksModule(Module):
         """Hora sem dia: hoje, ou amanhã se a hora já passou."""
         later = due_time > f"{ctx.local_now:%H:%M}"
         return ctx.today if later else ctx.today + timedelta(days=1)
+
+    def ai_context(self, ctx: Context) -> str | None:
+        tasks = TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)[:_IN_CONTEXT]
+        if not tasks:
+            return "Nenhuma tarefa em aberto"
+        return "Tarefas em aberto: " + "; ".join(
+            f"#{t.id} {t.title}" + (f" ({_when(t, ctx.today)})" if t.due_date else "")
+            for t in tasks
+        )
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, TaskIdArgs | EditTaskArgs):

@@ -10,7 +10,7 @@ from jarvis.assistant.dates import date_notes
 from jarvis.assistant.guards import doubt_about, false_claim, mistake_in, plain_answer, unrelated
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
 from jarvis.assistant.models import ActionDone, ProposalStatus, Turn
-from jarvis.assistant.prompt import system_prompt
+from jarvis.assistant.prompt import situation, system_prompt
 from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import (
     ToolMap,
@@ -26,6 +26,7 @@ from jarvis.core.registry import ModuleRegistry
 
 log = logging.getLogger(__name__)
 
+_BY_NAME = {"feito", "remover"}  # a pessoa precisa ter falado da tarefa
 MAX_ROUNDS = 6  # idas e voltas com a IA numa pergunta
 MAX_ACTIONS = 15  # ações numa pergunta
 MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
@@ -101,7 +102,7 @@ class Assistant:
         messages: list[Message] = [
             {"role": "system", "content": system_prompt(ctx.now, ctx.tz, self._owner)},
             *self._replay(store, previous),
-            {"role": "user", "content": _with_dates(text, ctx)},
+            {"role": "user", "content": self._annotated(text, ctx)},
         ]
         try:
             reply = self._loop(ctx, store, self._model, messages, work)
@@ -119,6 +120,17 @@ class Assistant:
         if turn is None:  # a conversa foi apagada enquanto a IA pensava
             raise JarvisError("A conversa foi apagada antes da resposta.")
         return turn
+
+    def _annotated(self, text: str, ctx: Context) -> str:
+        """Só a IA vê as notas; a conversa guarda o que a pessoa escreveu."""
+        facts = [
+            fact
+            for module in self._registry.list()
+            if module.available() and (fact := module.ai_context(ctx))
+        ]
+        return "\n\n".join(
+            part for part in (_with_dates(text, ctx), situation(facts)) if part is not None
+        )
 
     def _loop(
         self,
@@ -186,7 +198,7 @@ class Assistant:
             message = friendly_validation_message(exc.errors(), info.args)
             return {**result, "content": f"Erro: {message}"}
 
-        if mistake := mistake_in(args, ctx.local_now):
+        if mistake := mistake_in(args, work.user_texts, ctx.local_now):
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
@@ -203,7 +215,12 @@ class Assistant:
                 target = module.describe_target(ctx, args) if module else None
             except JarvisError as exc:
                 return {**result, "content": f"Erro: {exc.message}"}
-            if info.name == "feito" and target and unrelated(target, work.user_texts):
+            if (
+                cmd.module == "tarefas"
+                and info.name in _BY_NAME
+                and target
+                and unrelated(target, work.user_texts)
+            ):
                 return {
                     **result,
                     "content": "Erro: a pessoa não falou dessa tarefa. Não mexa nela; só responda.",
@@ -293,7 +310,6 @@ class Assistant:
 
 
 def _with_dates(text: str, ctx: Context) -> str:
-    """Só a IA vê a nota; a conversa guarda o que a pessoa escreveu."""
     notes = date_notes(text, ctx.local_now)
     return f"{text}\n\n[Datas e horas desta mensagem, já calculadas: {notes}]" if notes else text
 

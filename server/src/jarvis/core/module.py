@@ -110,6 +110,13 @@ class Module:
         """False esconde o módulo da IA (ex.: falta um programa externo). Padrão: disponível."""
         return True
 
+    def ai_context(self, ctx: Context) -> str | None:
+        """O que a IA deve saber antes de responder, em uma linha. None = nada a dizer.
+
+        Um modelo local esquece de consultar; o que já vem escrito ele usa.
+        """
+        return None
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         """O item que `args` vai mudar, para a pessoa conferir antes de dar o ok.
 

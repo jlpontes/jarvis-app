@@ -352,7 +352,7 @@ def test_yes_with_two_cards_is_not_guessed(
 def test_old_proposals_expire(ctx: Context, registry: ModuleRegistry, dispatch: Dispatch) -> None:
     dispatch("tarefas", "add", title="pão")
     jarvis = assistant(registry, use(("tarefas_remover", {"id": 1})), say("Ok?"))
-    proposal = jarvis.ask(ctx, "apaga").proposals[0]
+    proposal = jarvis.ask(ctx, "apaga o pão").proposals[0]
     later = Context.create(ctx.db, ctx.tz, FIXED_NOW + timedelta(hours=25))
     with pytest.raises(JarvisError):
         jarvis.decide(later, proposal.id, True)
@@ -447,11 +447,19 @@ def test_time_that_nobody_said_becomes_a_proposal(ctx: Context, registry: Module
         return use(("tarefas_add", {"title": "Ligar", "due_date": "2026-11-18", "due_time": at}))
 
     invented = assistant(registry, remind("09:00"), say("Esperando o ok."))
-    turn = invented.ask(ctx, "me lembra amanhã de manhã de ligar")
+    turn = invented.ask(ctx, "me lembra amanhã às 8 de ligar")
     assert turn.actions == [] and len(turn.proposals) == 1
+    invented.clear(ctx)
+
+    # Sem hora nenhuma na mensagem, nem vira cartão: a IA tem que tentar de novo sem a hora.
+    without = use(("tarefas_add", {"title": "Ligar", "due_date": "2026-11-18"}))
+    jarvis = assistant(registry, remind("09:00"), without, say("Anotado."))
+    turn = jarvis.ask(ctx, "me lembra amanhã de manhã de ligar")
+    assert [a.message for a in turn.actions] == ["Tarefa #1 adicionada: Ligar (amanhã)"]
+    jarvis.clear(ctx)
 
     said = assistant(registry, remind("15:00"), say("Anotado.")).ask(ctx, "amanhã às 3 me lembra")
-    assert [a.message for a in said.actions] == ["Tarefa #1 adicionada: Ligar (amanhã às 15:00)"]
+    assert [a.message for a in said.actions] == ["Tarefa #2 adicionada: Ligar (amanhã às 15:00)"]
 
 
 def test_reminder_in_the_past_goes_back_to_the_model(
@@ -529,3 +537,31 @@ def test_api_without_model_is_off(settings: Settings, tmp_path: Path) -> None:
         client.post("/api/login", json={"password": TEST_PASSWORD})
         assert client.get("/api/assistant").json()["data"]["enabled"] is False
         assert client.post("/api/assistant", json={"text": "oi"}).status_code == 400
+
+
+def test_removing_a_task_that_was_not_mentioned_is_refused(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Ligar para o dentista")
+    jarvis = assistant(registry, use(("tarefas_remover", {"id": 1})), say("Não achei."))
+    assert jarvis.ask(ctx, "apaga a tarefa de lavar o foguete").proposals == []
+
+
+def test_money_without_a_subject_is_asked_about(ctx: Context, registry: ModuleRegistry) -> None:
+    bare = {"description": "gastei 35", "amount": 35}
+    turn = assistant(registry, use(("financas_add", bare)), say("Com o quê?")).ask(ctx, "gastei 35")
+    assert turn.actions == [] and turn.proposals == [] and turn.reply == "Com o quê?"
+
+
+def test_the_model_sees_what_is_open_but_the_history_does_not(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Renovar o passaporte")
+    dispatch("rotina", "salvar_habito", name="Leitura", note="HQ")
+    dispatch("planejamento", "nova_conta", name="internet", amount=120, day=20)
+    model = FakeModel(say("Oi."))
+    turn = Assistant(registry, model).ask(ctx, "oi")
+    seen = model.requests[0][-1]["content"]
+    assert "#1 Renovar o passaporte" in seen and "Leitura (HQ)" in seen
+    assert "Internet (R$ 120,00)" in seen
+    assert turn.user_text == "oi"

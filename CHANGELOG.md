@@ -2,6 +2,18 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.6.0 (2026-12-25)
+
+- **Meta de liberdade:** quantos meses de vida o que você guardou já paga, e o caminho até a meta.
+- **Contas fixas:** o que se repete todo mês, pago com um toque ou com "paguei a internet". As que
+  vencem em até 3 dias aparecem em Hoje e no resumo da manhã.
+- **Limite por categoria:** quanto já foi e quanto resta no mês.
+- **Comparações:** gastos contra o mês anterior até o mesmo dia, seis meses lado a lado e a parte da
+  renda que ficou.
+- **Conversa:** o Jarvis já recebe as tarefas, os hábitos e as contas em aberto junto da mensagem, em
+  vez de ter que lembrar de procurar. "Gastei 35", sem dizer com o quê, vira pergunta.
+- O que é previsto ou projetado aparece sempre com esse nome, separado do que aconteceu.
+
 ## 0.5.0 (2026-12-25)
 
 - **Fechar o dia:** à noite, Hoje pergunta como foi o dia. Uma linha basta e vai para o diário.
