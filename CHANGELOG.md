@@ -2,6 +2,15 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.22 (2026-12-26)
+
+A fatura avisa o que mudou.
+
+- **Assinatura mais cara:** se uma cobrança que se repete subiu de uma fatura para a outra, o Jarvis mostra de quanto para
+  quanto e o que isso dá em um ano.
+- **Cobrança repetida?** O mesmo lugar, o mesmo valor e o mesmo dia, a partir de R$ 15: vale conferir. Se o estorno já
+  veio, ele não avisa.
+
 ## 1.0.21 (2026-12-26)
 
 Desfazer com um toque.
