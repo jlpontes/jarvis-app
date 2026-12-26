@@ -11,6 +11,7 @@ import { Bills } from '@/features/finance/Bills'
 import { CategoryBars } from '@/features/finance/CategoryBars'
 import { useMonthSummary } from '@/features/finance/useFinance'
 import { useOpenBills } from '@/features/finance/usePlanning'
+import { PlanCard } from '@/features/dayplan/PlanCard'
 import { NoticesSheet } from '@/features/notices/NoticesSheet'
 import { RecallCard } from '@/features/learning/RecallCard'
 import { RitualCards } from '@/features/review/RitualCards'
@@ -55,6 +56,7 @@ export function TodayPage() {
           <Suggestions />
           <RitualCards hour={now.getHours()} />
           <Routine />
+          <PlanCard today={todayISO(now)} />
           {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
         </div>
         <div className="flex min-w-0 flex-col gap-8">

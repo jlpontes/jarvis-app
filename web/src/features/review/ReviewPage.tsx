@@ -126,6 +126,11 @@ function Steps({ monday, review, today }: StepsProps) {
           placeholder="Uma ideia que ficou, um erro que ensinou, algo que quero lembrar."
           maxLength={4000}
         />
+        {!learned && review.learnings.length > 0 && (
+          <Button type="button" variant="outline" className="h-11 self-start" onClick={() => setLearned(review.learnings.map((note) => note.title).join('\n'))}>
+            Começar com o que anotei
+          </Button>
+        )}
       </Step>
 
       <Step number={3} title="Como será a próxima semana">
@@ -151,6 +156,11 @@ function Steps({ monday, review, today }: StepsProps) {
           maxLength={200}
           className="h-11"
         />
+        {!focus && review.current_focus && (
+          <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full self-start py-2 whitespace-normal" onClick={() => setFocus(review.current_focus ?? '')}>
+            Manter “{review.current_focus}”
+          </Button>
+        )}
         <p className="text-xs text-muted-foreground">Fica à vista em Hoje, a semana inteira.</p>
       </Step>
 

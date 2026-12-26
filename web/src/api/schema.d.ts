@@ -1487,6 +1487,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plano/dia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Organiza o dia: encaixa hábitos e tarefas em aberto nas horas livres, sem marcar nada. Para “organiza meu dia” e “o que dá para fazer agora?” */
+        post: operations["plano_dia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/busca/tudo": {
         parameters: {
             query?: never;
@@ -2260,6 +2277,21 @@ export interface components {
             kept: number;
             /** Expected */
             expected: number;
+        };
+        /**
+         * DayProposal
+         * @description Só uma proposta: nada é marcado.
+         */
+        DayProposal: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Slots */
+            slots: components["schemas"]["Slot"][];
+            /** Left */
+            left: string[];
         };
         /** DayRangeArgs */
         DayRangeArgs: {
@@ -3282,6 +3314,14 @@ export interface components {
             /** Day */
             day: number;
         };
+        /** PlanArgs */
+        PlanArgs: {
+            /**
+             * Dia
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+        };
         /** Portfolio */
         Portfolio: {
             /** Investments */
@@ -3448,6 +3488,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["DayPlan"] | null;
+        };
+        /** Response[DayProposal] */
+        Response_DayProposal_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["DayProposal"] | null;
         };
         /** Response[DaySummary] */
         Response_DaySummary_: {
@@ -4037,6 +4088,27 @@ export interface components {
              */
             date: string;
         };
+        /** Slot */
+        Slot: {
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Title */
+            title: string;
+            /** Note */
+            note: string | null;
+            kind: components["schemas"]["SlotKind"];
+            /** Id */
+            id: number | null;
+            /** Proposed */
+            proposed: boolean;
+        };
+        /**
+         * SlotKind
+         * @enum {string}
+         */
+        SlotKind: "event" | "routine" | "habit" | "task";
         /** Statement */
         Statement: {
             /** Id */
@@ -4164,6 +4236,8 @@ export interface components {
             total: number;
             /** Recent */
             recent: components["schemas"]["TrainingSession"][];
+            /** Next Name */
+            next_name: string | null;
             /** Weeks */
             weeks: components["schemas"]["TrainingWeek"][];
             /** Weight G */
@@ -4360,6 +4434,8 @@ export interface components {
             next_days: components["schemas"]["DayDot"][];
             /** Next Events */
             next_events: components["schemas"]["Event"][];
+            /** Current Focus */
+            current_focus: string | null;
             /** Learned */
             learned: string | null;
             /** Focus */
@@ -8016,6 +8092,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Training_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plano_dia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_DayProposal_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
