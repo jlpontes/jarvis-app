@@ -3,6 +3,11 @@ import { expect, test, type Page } from '@playwright/test'
 // Senha definida em e2e/serve.sh (banco temporário, só para este teste).
 const PASSWORD = 'senha-do-teste-e2e'
 
+/** O dia no fuso do servidor e do navegador do teste. A máquina do CI vive em UTC. */
+function saoPauloDate(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+}
+
 async function login(page: Page) {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
@@ -201,7 +206,7 @@ test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ pa
 })
 
 test('rituais: traz o treino, fecha o dia e revê a semana', async ({ page }) => {
-  await page.clock.setFixedTime(new Date(new Date().setHours(20, 0, 0, 0))) // a tela só oferece à noite
+  await page.clock.setFixedTime(new Date(`${saoPauloDate()}T20:00:00-03:00`)) // a tela só oferece à noite
   await login(page)
   await page.getByLabel('Como foi o dia?').fill('Aprendi a ler um dump')
   await page.getByRole('button', { name: 'Fechar o dia' }).click()
