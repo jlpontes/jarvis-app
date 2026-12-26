@@ -34,6 +34,7 @@ def make_settings(data_dir: Path, **overrides: Any) -> Settings:
         "password": TEST_PASSWORD,
         "api_token": TEST_TOKEN,
         "secret_key": TEST_SECRET_KEY,
+        "web_dir": data_dir / "web",  # nunca o web/dist de verdade: há teste que escreve aqui
         "cpp_db_path": data_dir / "nao-existe" / "jarvis.db",
         "mac_bin": data_dir / "nao-existe" / "jarvis-mac",
         "notifier_app": data_dir / "nao-existe" / "Jarvis.app",
