@@ -242,7 +242,8 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 | `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
 
 Tipos de linha (`kind`): `purchase`, `refund` e `fee` contam como gasto; `loan` (dinheiro adiantado),
-`aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora.
+`aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora. As parcelas de `aside` também não entram
+nos próximos meses, e o estorno acompanha o lugar.
 
 ## Módulo `investimentos`
 
@@ -278,7 +279,8 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 Uma prova ou entrega nos próximos 10 dias, na agenda ou nas tarefas, vira a oferta de até três blocos de 50
 minutos em dias espaçados, nas horas livres (nos dias úteis, depois das 18h). O título decide: "prova", "TCC" e
 "entregar trabalho" bastam; "entrega", "avaliação", "exame" e "projeto" só valem com uma matéria da agenda ou uma
-palavra de faculdade junto. `desfazer` não apaga um bloco já feito.
+palavra de faculdade junto. `desfazer` não apaga um bloco já feito nem
+mexe no prazo que a pessoa mudou depois de aceitar.
 
 ## Módulo `plano`
 
@@ -360,6 +362,7 @@ Valores entram em reais e saem em centavos, como em `financas`.
 | `desfazer_pagamento` | `{bill, month? = atual}` | como `panorama`; só apaga o lançamento se ele nasceu de `pagar_conta` e não está em nenhuma fatura |
 | `definir_orcamento` | `{category, limit}` (`null` tira) | como `panorama` |
 | `atualizar_liberdade` | `{reserve?, goal_months?, monthly_cost?}` (só os enviados mudam) | como `panorama` |
+| `desfazer_reserva` | `{date}`; tira o valor anotado nesse dia e volta o anterior | como `panorama` |
 
 `open_*` são previsões e `freedom.months_to_goal` é uma projeção. Nunca entram nos totais.
 

@@ -166,6 +166,13 @@ class ConversationStore:
                 (_stamp(now - PROPOSAL_LIFETIME),),
             )
 
+    def asked_at(self, proposal_id: int) -> datetime:
+        row = self._db.query_one(
+            "SELECT created_at FROM assistant_proposals WHERE id = ?", (proposal_id,)
+        )
+        assert row is not None
+        return datetime.fromisoformat(row["created_at"])
+
     def claim(self, proposal_id: int, status: ProposalStatus, now: datetime) -> bool:
         """Tira a proposta da fila. Só um pedido consegue: dois toques não executam duas vezes."""
         with self._db.transaction():

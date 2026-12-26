@@ -22,9 +22,9 @@ _REMIND = re.compile(
 )
 
 # "Das 9 às 11": a tarefa começa às 9.
+_REST = r"(?::\d{2}(?:\s?hs?)?|\s?h(?:oras?|rs?|s)?(?:\d{2})?)?"
 _RANGE = re.compile(
-    r"\bdas\s+(?P<start>\d{1,2}(?::\d{2}|\s?h(?:oras?)?(?:\d{2})?)?)\s+(?:até\s+)?(?:às|as|até)\s+"
-    r"(?P<end>\d{1,2})(?::\d{2}|\s?h(?:oras?)?(?:\d{2})?)?"
+    rf"\bdas\s+(?P<start>\d{{1,2}}{_REST})\s+(?:até\s+)?(?:às|as|até)\s+(?P<end>\d{{1,2}}){_REST}"
     r"(?P<period>\s+da\s+(?:manhã|manha|tarde|noite))?(?![\w:/])",
     re.IGNORECASE,
 )
@@ -69,8 +69,8 @@ def understand(text: str, now: datetime) -> Understood:
     due = day.after if day else None
     if due is None and clock and clock.moment:
         due = clock.moment.date()
-    if due and day and clock and clock.options[0] == "00:00" and _MIDNIGHT.search(clock.words):
-        due += timedelta(days=1)  # "hoje à meia-noite" é quando o dia acaba
+    if due and day and clock and clock.options[0] < "01:00" and _MIDNIGHT.search(clock.words):
+        due += timedelta(days=1)  # "hoje à meia-noite" é quando o dia acaba, e a "e meia" também
     return Understood(
         title=title[0].upper() + title[1:],
         due_date=due,

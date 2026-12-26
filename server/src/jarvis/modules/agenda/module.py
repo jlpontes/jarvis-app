@@ -2,7 +2,7 @@
 
 import logging
 from calendar import monthrange
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
@@ -219,10 +219,15 @@ class AgendaModule(Module):
     name = "agenda"
 
     def __init__(
-        self, calendars: Mapping[str, SecretStr] | None = None, fetch: feeds.Fetch = feeds.fetch
+        self,
+        calendars: Mapping[str, SecretStr] | None = None,
+        fetch: feeds.Fetch = feeds.fetch,
+        changed: Callable[[Context], None] = lambda _: None,
     ) -> None:
+        """`changed`: chamado depois de cada mudança, porque a agenda pode mudar o modo do dia."""
         self._calendars = dict(calendars or {})
         self._fetch = fetch
+        self._changed = changed
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):
@@ -275,6 +280,7 @@ class AgendaModule(Module):
                 continue
             with ctx.db.transaction():
                 repo.replace_feed(name, events, ctx.now)
+                self._changed(ctx)
 
     # --- Ações ---
 
@@ -334,7 +340,9 @@ class AgendaModule(Module):
             args.until,
             args.yearly,
         )
-        row = replace(row, id=AgendaRepository(ctx.db).save(row))
+        with ctx.db.transaction():
+            row = replace(row, id=AgendaRepository(ctx.db).save(row))
+            self._changed(ctx)
         event = self._shown(row, ctx.today)
         return Response.success(f"Na agenda: {_dated_line(event)}", event)
 
@@ -368,7 +376,9 @@ class AgendaModule(Module):
             raise JarvisError(message) from exc
         merged["place"] = merged["place"] or None
         row = EventRow(**merged)
-        AgendaRepository(ctx.db).save(row)
+        with ctx.db.transaction():
+            AgendaRepository(ctx.db).save(row)
+            self._changed(ctx)
         event = self._shown(row, ctx.today)
         return Response.success(f"Mudou para: {_dated_line(event)}", event)
 
@@ -381,7 +391,9 @@ class AgendaModule(Module):
     )
     def remover(self, ctx: Context, args: IdArgs) -> Response[Event]:
         row = self._get(ctx, args.id)
-        AgendaRepository(ctx.db).remove(row.id)
+        with ctx.db.transaction():
+            AgendaRepository(ctx.db).remove(row.id)
+            self._changed(ctx)
         event = _occurrences(row, row.date, row.date)[0]
         return Response.success(f"Saiu da agenda: {row.title}", event)
 
@@ -398,7 +410,9 @@ class AgendaModule(Module):
 
     def _skip(self, ctx: Context, args: SkipArgs, skipped: bool) -> Response[Event]:
         event = self._occurrence(ctx, args)
-        AgendaRepository(ctx.db).set_skip(args.id, args.date, skipped)
+        with ctx.db.transaction():
+            AgendaRepository(ctx.db).set_skip(args.id, args.date, skipped)
+            self._changed(ctx)
         verb = "Não tem" if skipped else "Voltou a ter"
         return Response.success(
             f"{verb} {event.title} em {args.date:%d/%m}. As outras semanas continuam iguais.",

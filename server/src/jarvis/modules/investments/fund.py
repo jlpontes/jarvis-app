@@ -21,6 +21,7 @@ from jarvis.modules.planning.plan import day_in, month_of, shift
 
 YEAR = 252  # dias úteis
 MIN_MEASURE = 10  # dias úteis entre saldos para confiar no rendimento medido
+MOST_SHARE = 15_000  # 150% do CDI
 PROJECTED_YEARS = (1, 5, 10)
 
 
@@ -46,24 +47,36 @@ def daily(annual: float) -> float:
     return (1 + annual / 10_000) ** (1 / YEAR) - 1
 
 
+def _in_month(ordered: list[Plan], month: str) -> tuple[date, Plan] | None:
+    """O aporte do mês. Trocar o dia no meio dele não dobra nem pula: se o antigo já saiu, o novo
+    começa no mês seguinte; se o dia novo já passou, este mês ainda sai no antigo."""
+    found: tuple[date, Plan] | None = None
+    for plan in ordered:
+        day = day_in(month, plan.day)
+        if plan.from_date <= day and (found is None or found[0] >= plan.from_date):
+            found = day, plan
+        elif plan.from_date <= day_in(month, 31) and found and found[0] >= plan.from_date:
+            found = found[0], plan
+    return found
+
+
 def automatic(plans: Sequence[Plan], today: date) -> list[Move]:
-    """Os aportes de todo mês, até hoje. Cada mês usa o valor que valia nele."""
+    """Os aportes de todo mês, até hoje: um por mês, com o valor que valia no dia dele."""
     if not plans:
         return []
     ordered = sorted(plans, key=lambda p: p.from_date)
     moves: list[Move] = []
     month = month_of(ordered[0].from_date)
     while month <= month_of(today):
-        for i, plan in enumerate(ordered):
-            day = day_in(month, plan.day)
-            until = ordered[i + 1].from_date if i + 1 < len(ordered) else date.max
-            if plan.from_date <= day < until and day <= today:
-                for kind, cents in (
-                    (MoveKind.own, plan.own_cents),
-                    (MoveKind.company, plan.company_cents),
-                ):
-                    if cents:
-                        moves.append(Move(id=None, date=day, kind=kind, amount_cents=cents))
+        found = _in_month(ordered, month)
+        if found and found[0] <= today:
+            day, plan = found
+            for kind, cents in (
+                (MoveKind.own, plan.own_cents),
+                (MoveKind.company, plan.company_cents),
+            ):
+                if cents:
+                    moves.append(Move(id=None, date=day, kind=kind, amount_cents=cents))
         month = shift(month, 1)
     return moves
 
@@ -172,8 +185,7 @@ def simulate(
             if kind is InvestmentKind.fixed:
                 growth = daily(rate) if rate else 0.0
             else:
-                # Sem taxa combinada, vale a média medida entre os saldos.
-                growth = full * ((rate if rate is not None else real_share()) or 0) / 10_000
+                growth = full * _share(kind, rate, real_share()) / 10_000
             cdi_between += total() * full
             days_between += 1
             price *= 1 + growth
@@ -186,14 +198,24 @@ def simulate(
     return result
 
 
+def _share(kind: InvestmentKind, rate: int | None, real: int | None) -> int:
+    """Quanto do CDI usar numa estimativa. A previdência sem taxa segue o que foi medido entre os
+    saldos, numa faixa plausível. Fundo e ação sobem e descem: o passado curto não diz nada."""
+    if rate is not None:
+        return rate
+    if kind is InvestmentKind.other or real is None:
+        return 0
+    return min(max(real, 0), MOST_SHARE)
+
+
 def annual_growth(
     kind: InvestmentKind, rate: int | None, real: int | None, cdi: int | None
 ) -> float:
     """Quanto rende por ano na taxa de hoje. 0 quando não dá para saber."""
     if kind is InvestmentKind.fixed:
         return (rate or 0) / 10_000
-    share = rate if rate is not None else real
-    if share is None or cdi is None:
+    share = _share(kind, rate, real)
+    if cdi is None:
         return 0
     return (1 + daily(cdi) * share / 10_000) ** YEAR - 1
 

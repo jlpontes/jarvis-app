@@ -1,11 +1,12 @@
 """Datas e horas citadas numa frase, calculadas por regra: modelos locais erram essa conta."""
 
 import re
+from calendar import monthrange
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from jarvis.core.clock import clocks_in
+from jarvis.core.clock import NUMBER_WORDS, clocks_in
 
 _WEEKDAYS = {
     "segunda": 0,
@@ -41,6 +42,7 @@ _MONTHS = [
     "novembro",
     "dezembro",
 ]
+_SHORT = [name[:3] for name in _MONTHS]  # "3 de fev"
 # A ordem importa: "depois de amanhã" antes de "amanhã", "dia 5 de março" antes de "dia 5".
 _PATTERN = re.compile(
     r"\b(?:(?P<relative>" + "|".join(_RELATIVE) + r")"
@@ -48,12 +50,19 @@ _PATTERN = re.compile(
     r"|(?P<weekday>" + "|".join(_WEEKDAYS) + r")(?!-feira\s+(?:santa|de\s+cinzas)|\s+(?:santa"
     r"|via|parcela|categoria|vez|etapa|fase|parte|edi[çc][ãa]o|temporada|chamada|dose|vers[ãa]o"
     r"|tentativa|op[çc][ãa]o|m[ãa]o)\b)(?:-feira)?"
-    r"|(?:dia\s+)?(?P<named>\d{1,2})º?\s+de\s+(?P<name>" + "|".join(_MONTHS) + r"|marco)"
+    r"|(?:dia\s+)?(?P<named>\d{1,2})º?\s+de\s+(?P<name>"
+    + "|".join([*_MONTHS, "marco", *_SHORT])
+    + r")"
     r"(?:\s+de\s+(?P<named_year>\d{4}))?"
     # "3/4 do livro" e "1/2 kg" são pedaços, e não dias.
     r"|(?![1-4]/[2-5]\s+(?:d[aeo]s?|kg|quilos?|litros?|x[íi]caras?|copos?|colher(?:es)?)\b)"
-    r"(?:dia\s+)?(?P<day>\d{1,2})/(?P<month>\d{1,2})(?:/(?P<year>\d{4}|\d{2}))?"
-    r"|dia (?P<monthday>\d{1,2})(?![\d/]))\b",
+    # A parcela 3 de 12 também não.
+    r"(?<!parcela )(?<!presta[çc][ãa]o )(?:dia\s+)?(?P<day>\d{1,2})/(?P<month>\d{1,2})"
+    r"(?:/(?P<year>\d{4}|\d{2}))?"
+    r"|dia\s+(?P<dashed>\d{1,2}-(?:0[1-9]|1[0-2])(?:-(?:\d{4}|\d{2}))?)(?!-)"
+    rf"|daqui\s+a\s+(?P<count>\d{{1,3}}|{'|'.join(NUMBER_WORDS)})"
+    r"\s+(?P<unit>dias?|semanas?|m[êe]s(?:es)?)"
+    r"|dia (?P<monthday>\d{1,2}|primeiro)º?(?![\d/]))\b",
     re.IGNORECASE,
 )
 
@@ -79,6 +88,15 @@ def _around(candidates: list[date | None], today: date) -> tuple[date | None, da
     return after, before
 
 
+def _ahead(count: str, unit: str, today: date) -> date:
+    amount = int(count) if count.isdigit() else NUMBER_WORDS[count]
+    if unit != "m":
+        return today + timedelta(days=amount * (7 if unit == "s" else 1))
+    month = today.year * 12 + today.month - 1 + amount
+    year, month = month // 12, month % 12 + 1
+    return date(year, month, min(today.day, monthrange(year, month)[1]))
+
+
 def _resolve(match: re.Match[str], today: date) -> tuple[date | None, date | None]:
     """(próxima, passada). As duas iguais quando a data não tem dúvida."""
     if relative := match["relative"]:
@@ -90,18 +108,24 @@ def _resolve(match: re.Match[str], today: date) -> tuple[date | None, date | Non
         behind = (today.weekday() - _WEEKDAYS[weekday.lower()]) % 7 or 7
         return today + timedelta(days=ahead), today - timedelta(days=behind)
     if match["monthday"]:
-        day = int(match["monthday"])
+        day = 1 if match["monthday"].lower() == "primeiro" else int(match["monthday"])
         months = [(today.year * 12 + today.month - 1 + i) for i in range(-2, 3)]
         return _around([_valid(m // 12, m % 12 + 1, day) for m in months], today)
-    if match["named"]:
-        name = match["name"].lower().replace("marco", "março")
-        day, month, year = int(match["named"]), _MONTHS.index(name) + 1, match["named_year"]
+    if match["count"]:
+        exact = _ahead(match["count"].lower(), match["unit"][0].lower(), today)
+        return exact, exact
+    if match["dashed"]:
+        first, second, *rest = match["dashed"].split("-")
+        day, month, year = int(first), int(second), rest[0] if rest else None
+    elif match["named"]:
+        name = match["name"].lower()
+        day, month, year = int(match["named"]), _SHORT.index(name[:3]) + 1, match["named_year"]
     else:
         day, month, year = int(match["day"]), int(match["month"]), match["year"]
     if year:
         exact = _valid(int(year) + (2000 if len(year) == 2 else 0), month, day)
         return exact, exact
-    return _around([_valid(today.year + i, month, day) for i in (-1, 0, 1)], today)
+    return _around([_valid(today.year + i, month, day) for i in range(-4, 5)], today)  # 29/02
 
 
 @dataclass(frozen=True)

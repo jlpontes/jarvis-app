@@ -30,4 +30,9 @@ CREATE INDEX card_items_statement ON card_items (statement_id);
 CREATE INDEX card_items_merchant ON card_items (merchant);
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+V2 = """
+-- A pessoa escolheu esta categoria. "outros" escolhido vale para as próximas; o de palpite, não.
+ALTER TABLE card_items ADD COLUMN chosen INTEGER NOT NULL DEFAULT 0 CHECK (chosen IN (0, 1));
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

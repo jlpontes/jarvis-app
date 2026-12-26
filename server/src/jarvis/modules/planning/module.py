@@ -1,6 +1,7 @@
 """Módulo "planejamento": orçamentos, contas fixas e a meta de liberdade."""
 
 import re
+from datetime import date
 from typing import Any
 
 from jarvis.core.command import Response
@@ -27,8 +28,10 @@ from jarvis.modules.planning.models import (
     Overview,
     OverviewArgs,
     PayBillArgs,
+    ReserveDayArgs,
 )
 from jarvis.modules.planning.plan import (
+    EARLY,
     bills_in,
     day_in,
     freedom,
@@ -144,6 +147,11 @@ class PlanningModule(Module):
         if isinstance(args, FreedomArgs):
             return freedom_text(freedom(ctx))
         return None
+
+    def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
+        if isinstance(args, BillArgs | PayBillArgs):
+            return {**sent, "bill": f"#{_find(ctx, args.bill).id}"}
+        return sent
 
     @staticmethod
     def _done(ctx: Context, message: str, month: str | None = None) -> Response[Overview]:
@@ -310,7 +318,7 @@ class PlanningModule(Module):
             raise JarvisError("Esse dia ainda não chegou.")
         with ctx.db.transaction():
             row = _find(ctx, args.bill)
-            month = args.month or self._month_to_pay(ctx, row)
+            month = args.month or self._month_to_pay(ctx, row, day)
             bill = next((b for b in bills_in(ctx, month, also=row.id) if b.id == row.id), None)
             if bill is not None and bill.paid_cents is not None:
                 raise JarvisError(f"{row.name} de {month[5:]}/{month[:4]} já está paga.")
@@ -375,10 +383,23 @@ class PlanningModule(Module):
         return self._done(ctx, f"{row.name} em aberto. O lançamento continua nas finanças.", month)
 
     @staticmethod
-    def _month_to_pay(ctx: Context, row: BillRow) -> str:
-        """A mais antiga que pede atenção; senão a deste mês, ou a primeira que valer."""
+    def _month_to_pay(ctx: Context, row: BillRow, day: date) -> str:
+        """Paga hoje: a mais antiga que pede atenção. Senão, a do vencimento mais perto do dia do
+        pagamento; e, se ela já está paga, a seguinte, quando vence logo."""
         waiting = next((b.month for b in open_bills(ctx) if b.id == row.id), None)
-        return waiting or month_of(ctx.today)
+        if waiting and day == ctx.today:
+            return waiting
+        near = month_paid(row.day, day)
+        months = [near, month_of(day)]
+        if day <= day_in(after := shift(month_of(day), 1), row.day) <= day + EARLY:
+            months.append(after)
+        # Primeiro os meses em que a conta já vale; depois, um de antes do cadastro.
+        for also in (None, row.id):
+            for month in months:
+                bills = bills_in(ctx, month, also=also)
+                if any(b.id == row.id and b.paid_cents is None for b in bills):
+                    return month
+        return near
 
     @action(
         "atualizar_liberdade",
@@ -399,4 +420,16 @@ class PlanningModule(Module):
             repo.save_settings(goal, cost)
             if args.reserve is not None:
                 repo.set_reserve(ctx.today, to_cents(args.reserve))
+        return self._done(ctx, freedom_text(freedom(ctx)))
+
+    @action(
+        "desfazer_reserva",
+        "Tira o valor guardado que foi anotado num dia. Volta a valer o anterior",
+        args=ReserveDayArgs,
+        result=Overview,
+        for_ai=False,
+    )
+    def desfazer_reserva(self, ctx: Context, args: ReserveDayArgs) -> Response[Overview]:
+        if not PlanningRepository(ctx.db).remove_reserve(args.date):
+            raise JarvisError("Nenhum valor foi anotado nesse dia.")
         return self._done(ctx, freedom_text(freedom(ctx)))

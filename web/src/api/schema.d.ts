@@ -759,6 +759,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planejamento/desfazer_reserva": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tira o valor guardado que foi anotado num dia. Volta a valer o anterior */
+        post: operations["planejamento_desfazer_reserva"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/faturas/resumo": {
         parameters: {
             query?: never;
@@ -3828,6 +3845,14 @@ export interface components {
             /** Id do movimento */
             id: number;
         };
+        /** ReserveDayArgs */
+        ReserveDayArgs: {
+            /**
+             * Dia em que o valor foi anotado
+             * Format: date
+             */
+            date: string;
+        };
         /** Response[Agenda] */
         Response_Agenda_: {
             /**
@@ -6864,6 +6889,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FreedomArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_desfazer_reserva: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReserveDayArgs"];
             };
         };
         responses: {

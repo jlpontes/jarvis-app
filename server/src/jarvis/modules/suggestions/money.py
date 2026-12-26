@@ -44,9 +44,9 @@ def _planning(action: str, **args: str | int | bool) -> Command:
 
 def known_payment(ctx: Context) -> Iterator[Offer]:
     """Um lançamento com o valor exato de uma conta aberta, mas com outro nome."""
-    month = month_of(ctx.today)
-    for bill in bills_in(ctx, month):
-        if found := bill.lookalike:
+    now = month_of(ctx.today)
+    for bill in [*bills_in(ctx, shift(now, -1)), *bills_in(ctx, now)]:
+        if (found := bill.lookalike) and ctx.today - LATE <= bill.due_date:
             yield Offer(
                 key=f"pay:{bill.id}:{found.id}",
                 title=f"“{found.description}”, {format_brl(found.amount_cents)}, é {bill.name}?",
@@ -54,7 +54,7 @@ def known_payment(ctx: Context) -> Iterator[Offer]:
                 " meses.",
                 accept="É essa",
                 commands=[_planning("ligar_pagamento", bill=str(bill.id), transaction_id=found.id)],
-                undo=[_planning("desfazer_pagamento", bill=str(bill.id), month=month)],
+                undo=[_planning("desfazer_pagamento", bill=str(bill.id), month=bill.month)],
             )
 
 
@@ -77,7 +77,8 @@ def _in_a_row(items: list[Transaction]) -> bool:
 def monthly(ctx: Context) -> Iterator[Offer]:
     """Um gasto que se repete todo mês, ou uma assinatura no cartão, sem conta fixa."""
     planning = PlanningRepository(ctx.db)
-    bills = planning.bills()
+    # Uma conta que a pessoa encerrou também já foi respondida.
+    known_names = [b.name for b in planning.bills()] + planning.ended()
     known = planning.linked()
     aliases = planning.aliases()
     on_card = CardsRepository(ctx.db).attached()
@@ -94,7 +95,7 @@ def monthly(ctx: Context) -> Iterator[Offer]:
         if key in aliases or any(t.id in known for t in items):
             continue
         name = merchant_of(last.description)[1][:80].strip()
-        if not name or INSTALLMENT.search(name) or any(resembles(b.name, name) for b in bills):
+        if not name or INSTALLMENT.search(name) or any(resembles(b, name) for b in known_names):
             continue
         amount = format_brl(last.amount_cents)
         args: dict[str, str | int | bool] = {
@@ -120,6 +121,8 @@ def income_due(ctx: Context) -> Iterator[Offer]:
     now = month_of(ctx.today)
     for bill in [*bills_in(ctx, shift(now, -1)), *bills_in(ctx, now)]:
         if bill.kind is not Kind.income or bill.paid_cents is not None:
+            continue
+        if bill.lookalike:  # já entrou com outro nome: a pergunta certa é se é este
             continue
         if ctx.today - LATE <= bill.due_date <= ctx.today:
             day = f"{WEEKDAYS[bill.due_date.weekday()]}, {bill.due_date:%d/%m}"
@@ -205,17 +208,14 @@ def reserve_from_investments(ctx: Context) -> Iterator[Offer]:
     if total <= 0 or total == reserve[1]:
         return
 
-    def put(cents: int) -> Command:
-        return _planning("atualizar_liberdade", reserve=f"{cents / 100:.2f}")
-
     yield Offer(
         key="reserve",
         title=f"Sua reserva está com o valor de {reserve[0]:%d/%m}",
         detail=f"Era {format_brl(reserve[1])}. Seus investimentos, sem a previdência, somam hoje"
         f" {format_brl(total)}. Usar esse valor?",
         accept="Usar",
-        commands=[put(total)],
-        undo=[put(reserve[1])],
+        commands=[_planning("atualizar_liberdade", reserve=f"{total / 100:.2f}")],
+        undo=[_planning("desfazer_reserva", date=ctx.today.isoformat())],
         renews=30,
     )
 

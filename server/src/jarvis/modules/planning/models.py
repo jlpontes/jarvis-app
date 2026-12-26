@@ -145,6 +145,10 @@ class LinkBillArgs(BillArgs):
     transaction_id: Annotated[int, Field(title="Lançamento", gt=0)]
 
 
+class ReserveDayArgs(_Args):
+    date: Annotated[Date, Field(title="Dia em que o valor foi anotado")]
+
+
 class FreedomArgs(_Args):
     """Só os campos enviados mudam."""
 

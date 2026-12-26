@@ -12,7 +12,12 @@ NUMBER_WORDS = {
     "duas": 2,
     "três": 3,
     "tres": 3,
+    "quatro": 4,
     "cinco": 5,
+    "seis": 6,
+    "sete": 7,
+    "oito": 8,
+    "nove": 9,
     "dez": 10,
     "quinze": 15,
     "vinte": 20,
@@ -40,7 +45,9 @@ _PATTERN = re.compile(
     r")"
     r"|(?P<noon>meio[- ]dia|meia[- ]noite)(?P<noon_half>\s+e\s+meia)?"
     r"|(?:(?:às|as|até as|até às)\s+)?(?P<hour>\d{1,2})"
-    r"(?::(?P<colon>\d{2})|\s?h(?:oras?)?(?P<minute>\d{2})?)(?P<hour_half>\s+e\s+meia)?"
+    # "10:30h", "14hs" e "10h30min" também são horas.
+    r"(?::(?P<colon>\d{2})(?:\s?h(?:rs?|s)?)?"
+    r"|\s?h(?:oras?|rs?|s)?(?:(?P<minute>\d{2})(?:\s?min(?:utos)?)?)?)(?P<hour_half>\s+e\s+meia)?"
     + _PERIOD.format("period")
     # "as 3" sem crase só vale se a frase acaba ali: "apaga as 3 tarefas" não é hora.
     + r"|(?:às|as(?=\s+\d{1,2}\s*(?:$|[,.;!?]|e meia|d[ae] |hoje|amanh)))"

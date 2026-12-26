@@ -109,6 +109,7 @@ def open_plans(statement: StoredStatement, items: Items) -> list[InstallmentPlan
         )
         for item in items
         if item.installment and item.installments and item.installment < item.installments
+        if item.kind is not ItemKind.aside  # não é gasto da pessoa: não pesa nos próximos meses
     ]
 
 
@@ -119,7 +120,7 @@ def upcoming(newest: Sequence[tuple[StoredStatement, Items]], now: str) -> list[
     count: dict[str, int] = defaultdict(int)
     for statement, items in newest:
         for item in items:
-            if not item.installment or not item.installments:
+            if not item.installment or not item.installments or item.kind is ItemKind.aside:
                 continue
             for step in range(1, item.installments - item.installment + 1):
                 month = shift(month_of(statement.due_date), step)

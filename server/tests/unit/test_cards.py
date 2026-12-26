@@ -215,7 +215,7 @@ def test_only_what_is_spending_goes_to_finances(dispatch: Dispatch) -> None:
     items = money(dispatch)
     assert len(items) == 8  # fora: pagamento, saldo anterior e limite convertido
     assert ("expense", "Loja Azul (1/3)", 50_00, "compras") in items
-    assert ("income", "Estorno: Estorno Loja Verde", 30_00, "compras") in items
+    assert ("income", "Estorno: Loja Verde", 30_00, "compras") in items
     assert ("expense", "Multa por fatura atrasada", 8_00, "juros e multas") in items
 
 
@@ -282,8 +282,8 @@ def test_a_place_can_leave_and_return_to_the_spending(dispatch: Dispatch) -> Non
     out = ok(dispatch, "faturas", "classificar", merchant="cursolua", category=None).data
     assert (out.current.spent_cents, out.current.aside_cents) == (SPENT - 1020_00, 1020_00)
     assert not any("Curso Lua" in i[1] for i in money(dispatch))
-    # Continua tendo de ser pago: a parcela segue na previsão.
-    assert out.upcoming[0].purchases_cents == 1070_00
+    # O que não é gasto da pessoa também não pesa nos próximos meses.
+    assert out.upcoming[0].purchases_cents == 50_00
     back = ok(dispatch, "faturas", "classificar", merchant="cursolua", category="educação").data
     assert back.current.spent_cents == SPENT
     assert ("expense", "Curso Lua (5/6)", 1020_00, "educação") in money(dispatch)

@@ -187,9 +187,13 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
     if day == ctx.today:
         now = ctx.local_now.hour * 60 + ctx.local_now.minute
         start = max(start, _round_up(now))
+        # O que tinha hora e não foi feito também procura um lugar novo.
+        passed = {s.id for s in slots if s.kind is SlotKind.habit and _minutes(s.end) <= now}
+        items = [
+            i.model_copy(update={"start_time": None}) if i.habit_id in passed else i for i in items
+        ]
         slots = [s for s in slots if _minutes(s.end) > now]
         timed &= {s.id for s in slots if s.kind is SlotKind.task}
-    # Tarefa com hora que ficou para trás também procura um lugar novo.
     loose = [t for t in tasks if t.id not in timed]
     windows = _windows(slots, start, end)
     left: list[str] = []
