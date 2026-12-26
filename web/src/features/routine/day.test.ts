@@ -82,6 +82,7 @@ const event = (over: Partial<AgendaEvent>): AgendaEvent => ({
   until: null,
   source: null,
   skipped: false,
+  missed: false,
   ...over,
 })
 

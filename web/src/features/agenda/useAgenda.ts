@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, type ActionArgs } from '@/api/client'
 import { useToast } from '@/components/Toast'
+import { todayISO } from '@/lib/dates'
 
 const agendaKey = ['agenda'] as const
 
@@ -11,7 +12,16 @@ export function useAgenda(start: string, days: number) {
   })
 }
 
+/** Sob "agenda": mudar uma aula muda a conta das faltas. */
+export function useAttendance() {
+  return useQuery({
+    queryKey: [...agendaKey, 'faltas', todayISO()],
+    queryFn: async () => (await call('/api/agenda/faltas', {})).data,
+  })
+}
+
 type AgendaPath =
+  | '/api/agenda/faltar'
   | '/api/agenda/criar'
   | '/api/agenda/editar'
   | '/api/agenda/remover'

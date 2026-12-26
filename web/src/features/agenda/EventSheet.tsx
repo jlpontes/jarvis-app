@@ -43,10 +43,11 @@ function EventForm({ event, onClose }: { event: AgendaEvent | null; onClose: () 
   const savedMode = String(modeOf(event?.title ?? title) ?? '')
   const skip = useAgendaAction('/api/agenda/pular')
   const unskip = useAgendaAction('/api/agenda/voltar')
+  const miss = useAgendaAction('/api/agenda/faltar')
   const create = useAgendaAction('/api/agenda/criar')
   const edit = useAgendaAction('/api/agenda/editar')
   const remove = useAgendaAction('/api/agenda/remover')
-  const busy = create.isPending || edit.isPending || remove.isPending || skip.isPending || unskip.isPending
+  const busy = create.isPending || edit.isPending || remove.isPending || skip.isPending || unskip.isPending || miss.isPending
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -124,6 +125,18 @@ function EventForm({ event, onClose }: { event: AgendaEvent | null; onClose: () 
           onClick={() => event.id && (event.skipped ? unskip : skip).mutate({ id: event.id, date: event.date }, { onSuccess: onClose })}
         >
           {event.skipped ? 'Vai ter, sim, em ' : 'Não tem em '}
+          {formatFullDate(event.date)}
+        </Button>
+      )}
+      {event?.id && event.weekly && !event.skipped && event.date <= todayISO() && (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11"
+          disabled={busy}
+          onClick={() => miss.mutate({ title: String(event.id), date: event.date, missed: !event.missed }, { onSuccess: onClose })}
+        >
+          {event.missed ? 'Fui, sim, em ' : 'Faltei em '}
           {formatFullDate(event.date)}
         </Button>
       )}
