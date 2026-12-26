@@ -37,7 +37,7 @@ from jarvis.modules.cards.models import (
 )
 from jarvis.modules.cards.reader import CardFile, read_statement
 from jarvis.modules.cards.repository import CardsRepository
-from jarvis.modules.cards.sorting import CHOOSABLE, SPENDING, sort_line
+from jarvis.modules.cards.sorting import REFUNDABLE, SPENDING, sort_line
 from jarvis.modules.finance.models import Kind
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.finance.repository import TransactionRepository
@@ -319,7 +319,7 @@ class CardsModule(Module):
             statement_id = repo.put_statement(card, args.due_date, ctx.now)
             stored = repo.items(statement_id)
             # Igual ao que já estava: fica como está, com as correções. Sumiu do arquivo: sai.
-            wanted = Counter((li.date, li.raw_title, li.cents) for li in read.lines)
+            wanted = Counter(_same(sort_line(line, learned)) for line in read.lines)
             for item in stored:
                 if wanted[_same(item)] > 0:
                     wanted[_same(item)] -= 1
@@ -327,12 +327,11 @@ class CardsModule(Module):
                     self._drop_transaction(ctx, item)
                     repo.remove_item(item.id)
             for line in read.lines:
-                key = (line.date, line.raw_title, line.cents)
-                if wanted[key] <= 0:
-                    continue
-                wanted[key] -= 1
-                new += 1
                 item = sort_line(line, learned)
+                if wanted[_same(item)] <= 0:
+                    continue
+                wanted[_same(item)] -= 1
+                new += 1
                 transaction_id, owned = None, False
                 if item.kind in SPENDING:
                     if match := self._already(ctx, item, set()):
@@ -357,7 +356,8 @@ class CardsModule(Module):
         for old in repo.statements():
             if old.card == card and old.due_date == due_date:
                 continue
-            repeated = lines & Counter(_same(i) for i in repo.items(old.id))
+            before = Counter((i.date, i.title, i.amount_cents) for i in repo.items(old.id))
+            repeated = lines & before
             if repeated.total() * 2 > lines.total():
                 raise JarvisError(
                     f"Esta fatura já foi trazida: {old.card}, vence {old.due_date:%d/%m/%Y}."
@@ -370,8 +370,8 @@ class CardsModule(Module):
             return
         title = f"Pagar a fatura {card}"
         tasks = TaskRepository(ctx.db)
-        waiting = tasks.list(TaskFilter.pending, ctx.today)
-        if not any(t.title == title and t.due_date == due_date for t in waiting):
+        known = tasks.list(TaskFilter.all, ctx.today)  # já concluída: a fatura está paga
+        if not any(t.title == title and t.due_date == due_date for t in known):
             tasks.add(title, due_date, Priority.high, ctx.now)
 
     @action(
@@ -386,7 +386,7 @@ class CardsModule(Module):
         repo = CardsRepository(ctx.db)
         money = TransactionRepository(ctx.db)
         with ctx.db.transaction():
-            items = [i for i in repo.of_merchant(args.merchant) if i.kind in CHOOSABLE]
+            items = [i for i in repo.of_merchant(args.merchant) if i.kind in REFUNDABLE]
             if not items:
                 raise JarvisError("Não achei esse lugar nas faturas.")
             for item in items:
@@ -394,8 +394,9 @@ class CardsModule(Module):
                     self._drop_transaction(ctx, item)
                     item.kind, item.transaction_id, item.owned = ItemKind.aside, None, False
                 else:
-                    moved = item.kind is not ItemKind.purchase
-                    item.kind, item.category = ItemKind.purchase, args.category
+                    spent = ItemKind.refund if item.amount_cents < 0 else ItemKind.purchase
+                    moved = item.kind is not spent
+                    item.kind, item.category = spent, args.category
                     linked = money.find(item.transaction_id) if item.transaction_id else None
                     if linked is not None:
                         money.replace(linked.model_copy(update={"category": args.category}))
@@ -437,5 +438,8 @@ class CardsModule(Module):
         )
 
 
-def _same(item: CardItem) -> tuple[date, str, int]:
-    return item.date, item.title, item.amount_cents
+def _same(item: CardItem) -> tuple[date | None, str, int, int | None]:
+    """O que diz que duas linhas são a mesma. A data de uma parcela velha depende da primeira compra
+    da fatura (`reader._in_cycle`), que muda quando o arquivo cresce: ela fica de fora."""
+    later = (item.installment or 1) > 1
+    return None if later else item.date, item.title, item.amount_cents, item.installment

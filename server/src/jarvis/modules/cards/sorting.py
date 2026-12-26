@@ -6,7 +6,6 @@ import re
 from jarvis.core.text import plain
 from jarvis.modules.cards.models import CardItem, ItemKind
 from jarvis.modules.cards.reader import Line
-from jarvis.modules.finance.models import DEFAULT_CATEGORY
 from jarvis.modules.finance.places import guess_category, merchant_of
 
 FEES_CATEGORY = "juros e multas"
@@ -22,10 +21,14 @@ _LOAN = re.compile(
     r"|parcelamento (de|da) fatura|fatura parcelada"
 )
 _DELIVERY = re.compile(r"^(ifd|ifood|rappi|zedelivery|ubereats|99food|aiqfome)")
-type Learned = dict[str, tuple[ItemKind, str]]
+_BACK = re.compile(
+    r"^\W*(estorno|reembolso|devolu[çc][ãa]o)\b(\s+(de|da|do))?[\s:*-]*", re.IGNORECASE
+)
+type Learned = dict[str, tuple[ItemKind, str | None]]
 
 # O que a pessoa pode trocar entre si; multa, estorno e pagamento são o que são.
 CHOOSABLE = {ItemKind.purchase, ItemKind.loan, ItemKind.aside}
+REFUNDABLE = CHOOSABLE | {ItemKind.refund}  # o estorno vai com o lugar: fora do gasto, ele também
 SPENDING = {ItemKind.purchase, ItemKind.refund, ItemKind.fee}
 
 
@@ -52,12 +55,14 @@ def _kind(line: Line) -> ItemKind:
 
 def sort_line(line: Line, learned: Learned) -> CardItem:
     kind = _kind(line)
-    merchant, name = merchant_of(line.title)
+    # "Estorno Loja Azul" vai com a "Loja Azul".
+    title = _BACK.sub("", line.title) if kind is ItemKind.refund else line.title
+    merchant, name = merchant_of(title or line.title)
     category = FEES_CATEGORY if kind is ItemKind.fee else guess_category(line.title, line.hint)
     if known := learned.get(merchant):
-        if kind in CHOOSABLE:
+        if kind in CHOOSABLE or (kind is ItemKind.refund and known[0] is ItemKind.aside):
             kind = known[0]
-        if kind is not ItemKind.fee and known[1] != DEFAULT_CATEGORY:
+        if kind is not ItemKind.fee and known[1]:
             category = known[1]
     # "Juros da conversão - 1/2" fala da parcela que atrasou, e não de juros a vir.
     pair = line.installment if kind in CHOOSABLE else None

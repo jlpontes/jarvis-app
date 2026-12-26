@@ -124,6 +124,10 @@ class Module:
         """
         return None
 
+    def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
+        """`sent` com o número do item no lugar do nome, para o ok valer só para ele."""
+        return sent
+
     def actions(self) -> list[ActionInfo]:
         """As ações declaradas com @action, na ordem em que aparecem na classe."""
         found: list[ActionInfo] = []

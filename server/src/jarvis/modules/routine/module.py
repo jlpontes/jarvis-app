@@ -247,6 +247,10 @@ class RoutineModule(Module):
 
     # --- Modo do dia ---
 
+    def agenda_changed(self, ctx: Context) -> None:
+        """Um compromisso pode mudar o modo de hoje."""
+        self._refresh_goals(ctx, [ctx.today])
+
     def _refresh_goals(self, ctx: Context, days: Iterable[date]) -> None:
         """Mudou o modo: o que já foi registrado passa a valer contra a meta nova."""
         repo = RoutineRepository(ctx.db)

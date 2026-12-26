@@ -59,6 +59,10 @@ class PlanningRepository:
         rows = self._db.query("SELECT * FROM planning_bills WHERE archived = 0 ORDER BY day, id")
         return [_bill(row) for row in rows]
 
+    def ended(self) -> list[str]:
+        rows = self._db.query("SELECT name FROM planning_bills WHERE archived = 1")
+        return [row["name"] for row in rows]
+
     def add_bill(self, bill: BillRow) -> int:
         """O id de `bill` é ignorado."""
         cursor = self._db.execute(
@@ -104,9 +108,14 @@ class PlanningRepository:
         )
         return {row["bill_id"]: (row["id"], row["amount_cents"]) for row in rows}
 
-    def linked(self) -> set[int]:
-        """Lançamentos que já pagam alguma conta."""
-        rows = self._db.query("SELECT transaction_id FROM planning_payments")
+    def linked(self, *, active: bool = False) -> set[int]:
+        """Lançamentos que já pagam alguma conta. `active`: sem as encerradas, para uma conta
+        cadastrada de novo reconhecer o que já foi pago."""
+        rows = self._db.query(
+            "SELECT p.transaction_id FROM planning_payments p"
+            " JOIN planning_bills b ON b.id = p.bill_id WHERE NOT ? OR b.archived = 0",
+            (active,),
+        )
         return {row["transaction_id"] for row in rows}
 
     def pay(self, bill_id: int, month: str, transaction_id: int, *, owned: bool) -> None:
@@ -176,6 +185,12 @@ class PlanningRepository:
             " ON CONFLICT (date) DO UPDATE SET amount_cents = excluded.amount_cents",
             (day.isoformat(), amount_cents),
         )
+
+    def remove_reserve(self, day: date) -> bool:
+        cursor = self._db.execute(
+            "DELETE FROM planning_reserves WHERE date = ?", (day.isoformat(),)
+        )
+        return cursor.rowcount > 0
 
     def settings(self) -> tuple[int | None, int | None]:
         """(meta em meses, custo mensal informado)."""

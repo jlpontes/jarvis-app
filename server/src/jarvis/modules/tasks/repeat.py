@@ -27,6 +27,8 @@ _PATTERN = re.compile(
     rf"|a\s+cada\s+(?P<count>{_COUNT})\s+(?P<unit>dias?|semanas?|m[êe]s(?:es)?)"
     rf"|(?:tod[ao]s?\s+(?:[ao]s\s+)?|(?:às|aos|nas|nos)\s+(?=\w+s\b))"
     rf"(?P<days>{_DAY}(?:\s*(?:,|\be\b)\s*(?:tod[ao]\s+|às\s+|aos\s+)?{_DAY})*)"
+    # "De segunda a sexta".
+    rf"|de\s+(?P<since>{_DAY})\s+(?:a|à|ate|até)\s+(?P<upto>{_DAY})"
     # "Academia segunda, quarta e sexta": mais de um dia também é toda semana.
     rf"|(?P<listed>{_DAY}(?:\s*(?:,|\be\b)\s*{_DAY})+)"
     r")\b",
@@ -79,7 +81,14 @@ class Repeat:
         """A próxima depois de concluída em `done`. Atrasou? As que passaram não se acumulam."""
         if self.after:
             return _plus(done, self.after)
-        return self.first(_plus(max(due or done, done), 1))
+        return self.first(_plus(max(self._meant(due or done), due or done, done), 1))
+
+    def _meant(self, due: date) -> date:
+        """De qual vez é esta, se a pessoa mudou o dia dela: a mais próxima. Sem isto, antecipar o
+        aluguel do dia 5 para o dia 3 traria o do dia 5 de novo."""
+        after = self.first(due)
+        before = next((d for i in range(1, 32) if self.first(d := _plus(due, -i)) == d), None)
+        return before if before and due - before < after - due else after
 
 
 def _plus(day: date, days: int) -> date:
@@ -93,6 +102,11 @@ def find_repeat(text: str, base: date) -> tuple[Repeat, tuple[int, int]] | None:
         if found is not None:
             return found, match.span()
     return None
+
+
+def _days(text: str) -> tuple[int, ...]:
+    words = plain(text)
+    return tuple(i for i, name in enumerate(WEEKDAYS) if plain(name) in words)
 
 
 def _read(match: re.Match[str], base: date) -> Repeat | None:
@@ -114,8 +128,10 @@ def _read(match: re.Match[str], base: date) -> Repeat | None:
         if total == 1:
             return Repeat(weekdays=_EVERY_DAY)
         return Repeat(after=total) if 1 < total <= 999 else None
-    words = plain(match["days"] or match["listed"])
-    days = tuple(i for i, name in enumerate(WEEKDAYS) if plain(name) in words)
+    if match["since"]:
+        [start], [end] = _days(match["since"]), _days(match["upto"])
+        return Repeat(weekdays=tuple(sorted((start + i) % 7 for i in range((end - start) % 7 + 1))))
+    days = _days(match["days"] or match["listed"])
     return Repeat(weekdays=days)
 
 

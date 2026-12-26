@@ -33,12 +33,14 @@ class SuggestionRepository:
             (key, answer, until.isoformat() if until else None, undo, to_db_timestamp(now)),
         )
 
-    def answered(self, key: str) -> tuple[str, str | None] | None:
-        """(resposta, comandos que desfazem)."""
+    def answered(self, key: str) -> tuple[str, str | None, datetime] | None:
+        """(resposta, comandos que desfazem, quando)."""
         row = self._db.query_one(
-            "SELECT answer, undo FROM suggestion_answers WHERE key = ?", (key,)
+            "SELECT answer, undo, answered_at FROM suggestion_answers WHERE key = ?", (key,)
         )
-        return (row["answer"], row["undo"]) if row is not None else None
+        if row is None:
+            return None
+        return row["answer"], row["undo"], datetime.fromisoformat(row["answered_at"])
 
     def forget(self, key: str) -> None:
         self._db.execute("DELETE FROM suggestion_answers WHERE key = ?", (key,))

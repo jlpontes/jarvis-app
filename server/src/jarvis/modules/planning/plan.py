@@ -22,6 +22,7 @@ LATE = timedelta(days=15)
 NEAR = 0.1  # uma conta varia pouco de um mês para o outro
 # Salário do dia 1º que cai no dia 30, aluguel do dia 30 pago no dia 2: vale o vencimento ao lado.
 ACROSS = timedelta(days=5)
+EARLY = timedelta(days=7)  # "paguei", com a deste mês já paga: é a próxima, se vence logo
 NEAR_DUE = timedelta(days=10)  # um valor igual, com outro nome, a esta distância é suspeito
 
 
@@ -64,7 +65,7 @@ def _payers(
     """Os lançamentos soltos que pagariam cada conta neste mês, e os que não são de nenhuma.
     "Internet celular" é da conta com esse nome, e não da conta "Internet"."""
     repo, money = PlanningRepository(ctx.db), TransactionRepository(ctx.db)
-    linked, aliases, refusals = repo.linked(), repo.aliases(), repo.refusals()
+    linked, aliases, refusals = repo.linked(active=True), repo.aliases(), repo.refusals()
     found: dict[int, list[Transaction]] = {row.id: [] for row in rows}
     strays: list[Transaction] = []
     for item in (t for i in (-1, 0, 1) for t in money.list_month(shift(month, i))):

@@ -258,6 +258,8 @@ class Assistant:
                     "content": "Erro: a pessoa não falou desse item. Procure o certo nas tarefas em"
                     " aberto e na agenda; se não achar, não mexa em nada e só responda.",
                 }
+            if module:  # o nome pode passar a ser de outro item até a pessoa aprovar
+                cmd.args = module.pin(ctx, args, cmd.args)
             proposal_id = store.propose(
                 work.turn_id, cmd, info.description, target, describe_changes(args), ctx.now
             )
@@ -334,7 +336,10 @@ class Assistant:
         if not store.claim(proposal_id, first, ctx.now):
             raise JarvisError("Esse pedido já foi respondido ou venceu.")
         if approve:
-            response = self._registry.dispatch(cmd, ctx)
+            # "Hoje" é o dia em que a pessoa pediu, mesmo aprovado depois da meia-noite.
+            asked = store.asked_at(proposal_id)
+            then = Context.create(ctx.db, ctx.tz, asked)
+            response = self._registry.dispatch(cmd, ctx if then.today == ctx.today else then)
             status = ProposalStatus.done if response.ok else ProposalStatus.failed
             store.set_result(proposal_id, status, response.message)
         turn = store.turn(turn_id)

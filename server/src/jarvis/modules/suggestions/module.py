@@ -5,7 +5,7 @@ Aceitar executa os mesmos comandos das telas, todos juntos ou nenhum, e dá para
 
 import logging
 from collections.abc import Callable, Sequence
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -91,6 +91,14 @@ class SuggestionsModule(Module):
         task = TaskRepository(ctx.db).find(task_id)
         return task is None or (command.action == "remover" and task.done)
 
+    @staticmethod
+    def _changed(ctx: Context, command: Command, moved_to: date) -> bool:
+        """A pessoa já mudou de novo o prazo que a sugestão tinha posto: vale o dela."""
+        if (command.module, command.action) != ("tarefas", "editar"):
+            return False
+        task = TaskRepository(ctx.db).find(int(str(command.args.get("id"))))
+        return task is not None and "due_date" in command.args and task.due_date != moved_to
+
     def _result(self, ctx: Context, message: str, undo: bool = False) -> Response[SuggestionResult]:
         return Response.success(message, SuggestionResult(left=self._shown(ctx), can_undo=undo))
 
@@ -148,14 +156,18 @@ class SuggestionsModule(Module):
     )
     def desfazer(self, ctx: Context, args: KeyArgs) -> Response[SuggestionResult]:
         repo = SuggestionRepository(ctx.db)
-        answer, saved = repo.answered(args.key) or ("", None)
+        answer, saved, when = repo.answered(args.key) or ("", None, ctx.now)
         if answer in ("dismissed", "later"):
             repo.forget(args.key)
             return self._result(ctx, "Voltou.")
         if saved is None:
             raise JarvisError("Não há o que desfazer.")
         with ctx.db.transaction():
-            self._run(ctx, _COMMANDS.validate_json(saved))
+            moved_to = when.astimezone(ctx.tz).date()
+            back = [
+                c for c in _COMMANDS.validate_json(saved) if not self._changed(ctx, c, moved_to)
+            ]
+            self._run(ctx, back)
             repo.answer(args.key, "later", ctx.now, until=ctx.today + LATER)
         return self._result(ctx, "Desfeito.")
 
