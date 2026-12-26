@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, type ActionArgs } from '@/api/client'
 import { useToast } from '@/components/Toast'
 
@@ -15,6 +15,15 @@ export function useTransactions(month: string) {
   return useQuery({
     queryKey: [...financeKey, 'listar', month],
     queryFn: async () => (await call('/api/financas/listar', { month })).data,
+  })
+}
+
+/** O que foi gasto com algo, somado em vários meses. */
+export function useSpending(text: string, start: string, end: string) {
+  return useQuery({
+    queryKey: [...financeKey, 'buscar', text, start, end],
+    queryFn: async () => (await call('/api/financas/buscar', { text: text || null, start, end, kind: 'expense' })).data,
+    placeholderData: keepPreviousData,
   })
 }
 

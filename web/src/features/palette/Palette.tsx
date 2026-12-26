@@ -1,6 +1,6 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- a lista é um combobox ARIA: o foco fica no campo e não existe tag nativa para isso */
 import { useQuery } from '@tanstack/react-query'
-import { Search, Sparkles, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, Search, Sparkles, type LucideIcon } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
@@ -63,6 +63,7 @@ function Body({ onClose }: { onClose: () => void }) {
   const canAsk = useAssistant().data?.enabled === true
   const typed = text.trim()
   const hits = useSearch(useDeferredValue(typed)).data ?? []
+  const spent = hits.some((hit) => hit.kind === 'money' && (hit.amount_cents ?? 0) < 0)
   const list = useRef<HTMLDivElement>(null)
 
   const go = (to: string) => {
@@ -70,10 +71,17 @@ function Body({ onClose }: { onClose: () => void }) {
     void navigate(to)
   }
   const command = ({ label, to, icon }: (typeof PAGES)[number]): Item => ({ key: to, label, icon, run: () => go(to) })
+  const sum: Item = {
+    key: 'sum',
+    label: `Quanto gastei com “${typed}”`,
+    detail: 'O total, mês a mês',
+    icon: ChartNoAxesColumn,
+    run: () => go(`/gastos?texto=${encodeURIComponent(typed.slice(0, 100))}`),
+  }
   const groups: Group[] = [
     { title: typed ? 'Ações' : 'Fazer agora', items: matchCommands(ACTIONS, typed).map(command) },
     { title: 'Ir para', items: matchCommands(PAGES, typed).map(command) },
-    { title: 'Encontrado', items: typed.length >= 2 ? hits.map((hit, i) => hitItem(hit, i, go)) : [] },
+    { title: 'Encontrado', items: typed.length >= 2 ? [...hits.map((hit, i) => hitItem(hit, i, go)), ...(spent ? [sum] : [])] : [] },
     {
       title: 'Jarvis',
       items:

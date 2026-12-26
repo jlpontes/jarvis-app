@@ -541,6 +541,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/financas/buscar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Soma os gastos (ou receitas) com um lugar, palavra ou categoria em um ou VÁRIOS meses: total, média, mês a mês, o maior e o último */
+        post: operations["financas_buscar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/financas/resumo": {
         parameters: {
             query?: never;
@@ -3162,11 +3179,6 @@ export interface components {
             /** Arquivo */
             name: string;
         };
-        /** FindArgs */
-        FindArgs: {
-            /** Texto */
-            text: string;
-        };
         /**
          * Focus
          * @description Um tempo reservado para uma coisa só.
@@ -3196,6 +3208,36 @@ export interface components {
         /** FocusState */
         FocusState: {
             current: components["schemas"]["Focus"] | null;
+        };
+        /**
+         * Found
+         * @description O que foi gasto (ou recebido) com algo, em um ou vários meses.
+         */
+        Found: {
+            /** Text */
+            text: string | null;
+            /** Category */
+            category: string | null;
+            kind: components["schemas"]["Kind"];
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Total Cents */
+            total_cents: number;
+            /** Count */
+            count: number;
+            /** Refunds Cents */
+            refunds_cents: number;
+            /** Average Cents */
+            average_cents: number | null;
+            /** Months */
+            months: components["schemas"]["MonthTotal"][];
+            /** Places */
+            places: components["schemas"]["PlaceTotal"][];
+            biggest: components["schemas"]["Transaction"] | null;
+            /** Items */
+            items: components["schemas"]["Transaction"][];
         };
         /**
          * Freedom
@@ -3912,6 +3954,13 @@ export interface components {
             /** Categories */
             categories: components["schemas"]["CategoryTotal"][];
         };
+        /** MonthTotal */
+        MonthTotal: {
+            /** Month */
+            month: string;
+            /** Total Cents */
+            total_cents: number;
+        };
         /** Move */
         Move: {
             /** Id */
@@ -4190,10 +4239,10 @@ export interface components {
         PlaceTotal: {
             /** Name */
             name: string;
-            /** Total Cents */
-            total_cents: number;
             /** Count */
             count: number;
+            /** Total Cents */
+            total_cents: number;
         };
         /** Plan */
         Plan: {
@@ -4532,6 +4581,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Focus"] | null;
+        };
+        /** Response[Found] */
+        Response_Found_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Found"] | null;
         };
         /** Response[InboxContent] */
         Response_InboxContent_: {
@@ -5670,6 +5730,30 @@ export interface components {
             /** Repete até */
             until?: string | null;
         };
+        /** FindArgs */
+        jarvis__modules__finance__models__FindArgs: {
+            /**
+             * O quê
+             * @description Lugar, palavra ou categoria: iFood, farmácia, lazer. Vazio = tudo
+             */
+            text?: string | null;
+            /**
+             * De
+             * @description Primeiro mês, AAAA-MM. Vazio = 12 meses atrás
+             */
+            start?: string | null;
+            /**
+             * Até
+             * @description Último mês, AAAA-MM. Vazio = o atual
+             */
+            end?: string | null;
+            /**
+             * Tipo
+             * @description expense=gasto
+             * @default expense
+             */
+            kind: components["schemas"]["Kind"];
+        };
         /** WriteArgs */
         jarvis__modules__learning__models__WriteArgs: {
             /**
@@ -5708,6 +5792,11 @@ export interface components {
              * @description Vazio = hoje
              */
             date?: string | null;
+        };
+        /** FindArgs */
+        jarvis__modules__search__models__FindArgs: {
+            /** Texto */
+            text: string;
         };
     };
     responses: never;
@@ -6976,6 +7065,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_Transaction__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    financas_buscar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__modules__finance__models__FindArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Found_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
@@ -10283,7 +10414,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FindArgs"];
+                "application/json": components["schemas"]["jarvis__modules__search__models__FindArgs"];
             };
         };
         responses: {

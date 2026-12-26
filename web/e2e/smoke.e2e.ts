@@ -150,6 +150,27 @@ test('conversa: desfaz com um toque o que o Jarvis fez', async ({ page }) => {
   await expect(lunches).toHaveCount(before)
 })
 
+test('finanças: soma os gastos com um lugar, a partir da busca', async ({ page }, info) => {
+  const place = `Livraria Sol${'abcdefgh'[info.repeatEachIndex]}${info.project.name.length}`
+  await login(page)
+  for (const value of ['40,00', '25,50']) {
+    await open(page, 'Finanças')
+    await page.getByRole('button', { name: 'Lançar' }).click()
+    await page.getByLabel('Valor (R$)').fill(value)
+    await page.getByLabel('Descrição').fill(place)
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('combobox', { name: 'Procurar ou pedir' }).fill(place)
+  await page.getByRole('option', { name: /Quanto gastei com/ }).click()
+  await expect(page.getByRole('heading', { name: 'Procurar gastos' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Total' })).toContainText('R$ 65,50')
+  await expect(page.getByRole('region', { name: 'Total' })).toContainText('2 lançamentos')
+  await page.getByLabel('Lugar ou categoria').fill('nada parecido')
+  await expect(page.getByText('Nenhum gasto com “nada parecido” neste período.')).toBeVisible()
+})
+
 test('finanças: lança e corrige pela tela', async ({ page }, info) => {
   const name = `Mercado do mês ${info.repeatEachIndex}`
   await login(page)
