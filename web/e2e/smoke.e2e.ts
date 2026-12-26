@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 const PASSWORD = 'senha-do-teste-e2e'
 
 /** O dia no fuso do servidor e do navegador do teste. A máquina do CI vive em UTC. */
-function saoPauloDate(): string {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+function saoPauloDate(daysAgo = 0): string {
+  return new Date(Date.now() - daysAgo * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 }
 
 async function login(page: Page) {
@@ -334,10 +334,42 @@ test('agenda: marca, repete, edita e aparece em Hoje', async ({ page }) => {
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(event).toContainText('18:30–22:00')
 
+  // Só nesta semana não tem; o modo Aula vale nas outras.
+  await event.click()
+  await page.getByLabel('Modo da rotina nesses dias').selectOption({ label: 'Aula' })
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await event.click()
+  await expect(page.getByLabel('Modo da rotina nesses dias')).toHaveValue('2')
+  await page.getByRole('button', { name: /^Não tem em/ }).click()
+  await expect(event).toContainText('neste dia não tem')
+  await event.click()
+  await page.getByRole('button', { name: /^Vai ter, sim, em/ }).click()
+  await expect(event).not.toContainText('neste dia não tem')
+
   // A série mudou inteira, sem perder o dia de hoje.
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
   await expect(page.getByText('Aula de cálculo').first()).toBeVisible()
   await expect(page.getByText('18:30–22:00').first()).toBeVisible()
+})
+
+test('sugestão: aceita com um toque, desfaz e dispensa', async ({ page }) => {
+  await login(page)
+  for (const days of [2, 3, 4]) {
+    await page.request.post('/api/tarefas/add', { data: { title: `Atrasada ${days}`, due_date: saoPauloDate(days) } })
+  }
+  await page.reload()
+  const card = page.getByRole('region', { name: 'Sugestão' })
+  // Perto de um feriado há outras na frente.
+  await expect(card).toBeVisible()
+  while (!(await card.textContent())?.includes('ficaram para trás')) {
+    const before = await card.textContent()
+    await card.getByRole('button', { name: 'Não sugerir mais isso' }).click()
+    await expect(card).not.toHaveText(before ?? '')
+  }
+  await card.getByRole('button', { name: 'Trazer' }).click()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(page.getByText('Desfeito.')).toBeVisible()
+  await expect(card).toBeHidden()
 })
 
 test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', async ({ page }) => {

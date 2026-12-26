@@ -8,7 +8,7 @@ fake_pid=""
 trap 'rm -rf "$data_dir"; [ -z "$fake_pid" ] || kill "$fake_pid" 2>/dev/null || true' EXIT
 
 cd "$here/.."
-npm run build >/dev/null
+[ -n "${E2E_BUILT:-}" ] || npm run build >/dev/null # E2E_BUILT=1: já compilado, para rodar partes ao mesmo tempo
 
 cd "$here/../../server"
 export JARVIS_ENV=production

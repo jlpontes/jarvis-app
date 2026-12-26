@@ -83,6 +83,17 @@ export function useChooseMode(date: string) {
   )
 }
 
+/** O modo dos dias em que um compromisso acontece. Silencioso: quem salva o compromisso já avisa. */
+export function useLinkAgenda() {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: (args: ActionArgs<'/api/rotina/ligar_agenda'>) => call('/api/rotina/ligar_agenda', args),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['rotina'] }),
+    onError: (error) => toast({ message: error.message, tone: 'error' }),
+  })
+}
+
 type ConfigPath =
   | '/api/rotina/norte'
   | '/api/rotina/salvar_habito'
@@ -91,6 +102,8 @@ type ConfigPath =
   | '/api/rotina/remover_modo'
   | '/api/rotina/salvar_regra'
   | '/api/rotina/remover_regra'
+  | '/api/rotina/ligar_agenda'
+  | '/api/rotina/modo_feriado'
 
 /** Salva um ajuste. Todos devolvem a configuração inteira. */
 export function useSaveConfig<P extends ConfigPath>(path: P, onSaved?: () => void) {

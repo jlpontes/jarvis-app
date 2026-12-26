@@ -1,4 +1,4 @@
-import type { DayItem, Unit } from '@/api/client'
+import type { AgendaEvent, DayItem, Unit } from '@/api/client'
 
 /** Fez o mínimo ou mais: o hábito está mantido. */
 export function isKept(item: Pick<DayItem, 'level'>): boolean {
@@ -38,6 +38,33 @@ export function habitStatus(item: DayItem): string {
 const minutesOf = (clock: string) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3))
 /** Um compromisso sem hora de fim ("Acordar") ocupa a tela por meia hora. */
 const OPEN_END = 30
+
+/** A agenda entra no dia. Ela é mais precisa: “Cálculo, 19:00” toma o lugar de “Aula, 19:00”. */
+export function withEvents(items: readonly DayItem[], events: readonly AgendaEvent[]): DayItem[] {
+  const timed = events.filter((event) => event.start_time !== null && !event.skipped)
+  const starts = new Set(timed.map((event) => event.start_time))
+  return [
+    ...items.filter((item) => item.habit_id !== null || !starts.has(item.start_time)),
+    ...timed.map(
+      (event): DayItem => ({
+        habit_id: null,
+        title: event.title,
+        note: event.place,
+        start_time: event.start_time,
+        end_time: event.end_time,
+        target: null,
+        min_target: null,
+        unit: null,
+        north: false,
+        amount: 0,
+        level: 'none',
+        weekly_target: null,
+        week_count: 0,
+        optional: false,
+      }),
+    ),
+  ]
+}
 
 export type NowNext = { current: DayItem | null; next: DayItem | null }
 

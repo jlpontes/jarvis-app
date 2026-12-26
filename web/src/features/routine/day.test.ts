@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { DayItem } from '@/api/client'
-import { formatMinutes, habitStatus, nowAndNext } from './day'
+import type { AgendaEvent, DayItem } from '@/api/client'
+import { formatMinutes, habitStatus, nowAndNext, withEvents } from './day'
 
 const item = (over: Partial<DayItem>): DayItem => ({
   habit_id: 1,
@@ -67,5 +67,34 @@ describe('nowAndNext', () => {
   it('numa sobreposição, vale o que começou por último', () => {
     const lunch = item({ title: 'Almoço', start_time: '12:00', end_time: '13:00' })
     expect(titles('12:30', [work, lunch])[0]).toBe('Almoço')
+  })
+})
+
+const event = (over: Partial<AgendaEvent>): AgendaEvent => ({
+  key: '1:x',
+  id: 1,
+  title: 'Cálculo',
+  date: '2026-11-17',
+  start_time: '19:00',
+  end_time: '22:00',
+  place: null,
+  weekly: true,
+  until: null,
+  source: null,
+  skipped: false,
+  ...over,
+})
+
+describe('withEvents', () => {
+  const lesson = item({ title: 'Aula', habit_id: null, start_time: '19:00', end_time: '22:00' })
+  const study = item({ title: 'Estudo', start_time: '19:00' })
+
+  it('o compromisso toma o lugar do bloco genérico, mas nunca o de um hábito', () => {
+    expect(withEvents([lesson, study], [event({})]).map((i) => i.title)).toEqual(['Estudo', 'Cálculo'])
+  })
+
+  it('o que não vai ter e o que dura o dia todo ficam fora', () => {
+    const events = [event({ skipped: true }), event({ start_time: null, end_time: null })]
+    expect(withEvents([lesson], events)).toEqual([lesson])
   })
 })

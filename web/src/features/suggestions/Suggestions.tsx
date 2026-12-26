@@ -1,0 +1,43 @@
+import { Sparkles, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useAnswer, useSuggestions } from './useSuggestions'
+
+/** O que o Jarvis percebeu. Uma por vez: a próxima aparece quando esta sai. */
+export function Suggestions() {
+  const suggestions = useSuggestions()
+  const { accept, dismiss, busy } = useAnswer()
+  const [first, ...rest] = suggestions.data ?? []
+  if (!first) return null
+
+  return (
+    <section aria-label="Sugestão" className="rounded-2xl border border-primary/30 bg-card p-4">
+      <div className="flex items-start gap-3">
+        <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium break-words">{first.title}</p>
+          <p className="mt-0.5 text-sm break-words text-muted-foreground">{first.detail}</p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-mt-2 -mr-2 size-11 text-muted-foreground"
+          aria-label="Não sugerir mais isso"
+          title="Não sugerir mais isso"
+          disabled={busy}
+          onClick={() => dismiss.mutate({ key: first.key, forever: true })}
+        >
+          <X aria-hidden />
+        </Button>
+      </div>
+      <div className="mt-3 flex items-center gap-2 pl-7">
+        <Button className="h-11 px-5" disabled={busy} onClick={() => accept.mutate(first.key)}>
+          {first.accept}
+        </Button>
+        <Button variant="ghost" className="h-11 px-4" disabled={busy} onClick={() => dismiss.mutate({ key: first.key, forever: false })}>
+          Agora não
+        </Button>
+        {rest.length > 0 && <span className="ml-auto text-xs text-muted-foreground">mais {rest.length}</span>}
+      </div>
+    </section>
+  )
+}

@@ -21,10 +21,12 @@ import { ModeChips } from '@/features/routine/ModeChips'
 import { NorthCard } from '@/features/routine/NorthCard'
 import { NowCard } from '@/features/routine/NowCard'
 import { useDay, useWeek } from '@/features/routine/useRoutine'
+import { Suggestions } from '@/features/suggestions/Suggestions'
 import { TaskRow } from '@/features/tasks/TaskRow'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
 import { formatMonth, groupTasks, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
+import { useNow } from '@/lib/useNow'
 
 function greeting(hour: number): string {
   if (hour >= 5 && hour < 12) return 'Bom dia.'
@@ -35,7 +37,7 @@ function greeting(hour: number): string {
 export function TodayPage() {
   const navigate = useNavigate()
   const assistant = useAssistant()
-  const [now] = useState(() => new Date())
+  const now = useNow(60_000)
   const date = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
@@ -50,6 +52,7 @@ export function TodayPage() {
       {/* Tela larga: o dia à esquerda, o que vem e o resto à direita. */}
       <div className="grid gap-8 xl:grid-cols-2 xl:gap-10">
         <div className="flex min-w-0 flex-col gap-8">
+          <Suggestions />
           <RitualCards hour={now.getHours()} />
           <Routine />
           {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
@@ -80,6 +83,7 @@ function SectionLink({ to, children }: { to: string; children: string }) {
 
 function Routine() {
   const day = useDay(todayISO())
+  const agenda = useAgenda(todayISO(), 2)
   const [open, setOpen] = useState<DayItem | null>(null)
   if (day.isPending) return <LoadingRows rows={3} />
   if (day.isError) return <ErrorState message={day.error.message} onRetry={() => void day.refetch()} />
@@ -89,7 +93,7 @@ function Routine() {
   return (
     <div className="flex flex-col gap-4">
       <ModeChips plan={plan} />
-      {plan.items.length === 0 ? <EmptyRoutine mode={plan.mode_name} /> : <NowCard plan={plan} />}
+      {plan.items.length === 0 ? <EmptyRoutine mode={plan.mode_name} /> : <NowCard plan={plan} events={agenda.data?.events.filter((event) => event.date === plan.date) ?? []} />}
       {habits.length > 0 && <HabitList items={habits} date={plan.date} onOpen={setOpen} />}
       <AmountSheet item={open} date={plan.date} onClose={() => setOpen(null)} />
     </div>
@@ -104,12 +108,13 @@ function North() {
 function TodayAgenda() {
   const today = todayISO()
   const agenda = useAgenda(today, 2)
-  const events = agenda.data?.events ?? []
-  if (events.length === 0) return null
+  const events = (agenda.data?.events ?? []).filter((event) => !event.skipped)
+  const holidays = agenda.data?.holidays ?? []
+  if (events.length + holidays.length === 0) return null
   return (
     <div>
       <SectionLink to="/agenda">Agenda</SectionLink>
-      <EventList events={events} today={today} />
+      <EventList events={events} holidays={holidays} today={today} />
     </div>
   )
 }

@@ -5,7 +5,9 @@ import type { DayItem, DayPlan } from '@/api/client'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { formatDue, todayISO } from '@/lib/dates'
+import { useAgenda } from '@/features/agenda/useAgenda'
 import { AmountSheet } from './AmountSheet'
+import { withEvents } from './day'
 import { EmptyRoutine } from './EmptyRoutine'
 import { HabitList } from './HabitList'
 import { ModeChips } from './ModeChips'
@@ -79,7 +81,10 @@ function Day({ plan, today }: { plan: DayPlan; today: string }) {
   const [open, setOpen] = useState<DayItem | null>(null)
   const future = plan.date > today
   const habits = plan.items.filter((item) => item.habit_id !== null)
-  const timed = plan.items.filter((item) => item.start_time !== null)
+  const agenda = useAgenda(plan.date, 1)
+  const timed = withEvents(plan.items, agenda.data?.events ?? [])
+    .filter((item) => item.start_time !== null)
+    .toSorted((a, b) => (a.start_time ?? '').localeCompare(b.start_time ?? ''))
 
   return (
     <div className="flex flex-col gap-6">

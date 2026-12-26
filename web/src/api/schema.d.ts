@@ -348,6 +348,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agenda/pular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Diz que um compromisso semanal não vai acontecer num dia só: sem aula, feriado, cancelado */
+        post: operations["agenda_pular"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/voltar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desfaz o pular: o compromisso semanal volta a acontecer naquele dia */
+        post: operations["agenda_voltar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agenda/atualizar": {
         parameters: {
             query?: never;
@@ -1181,6 +1215,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rotina/ligar_agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escolhe o modo dos dias em que um compromisso está na agenda, ex.: Cálculo → Aula */
+        post: operations["rotina_ligar_agenda"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rotina/modo_feriado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escolhe o modo dos feriados nacionais */
+        post: operations["rotina_modo_feriado"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/revisao/hoje": {
         parameters: {
             query?: never;
@@ -1226,6 +1294,23 @@ export interface paths {
         put?: never;
         /** Troca a nota de um dia. Vazio apaga */
         post: operations["revisao_salvar_dia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/revisao/fechar_dia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra de uma vez os hábitos escolhidos e a nota do dia */
+        post: operations["revisao_fechar_dia"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1345,6 +1430,74 @@ export interface paths {
         put?: never;
         /** Procura em tarefas, agenda, finanças, aprendizado e diário */
         post: operations["busca_tudo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sugestões do Jarvis: o que ele percebeu e pode resolver com um toque */
+        post: operations["sugestoes_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/aceitar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aceita uma sugestão */
+        post: operations["sugestoes_aceitar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/desfazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desfaz uma sugestão aceita */
+        post: operations["sugestoes_desfazer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sugestoes/dispensar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deixa uma sugestão para depois, ou para nunca mais */
+        post: operations["sugestoes_dispensar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1613,6 +1766,8 @@ export interface components {
             end: string;
             /** Events */
             events: components["schemas"]["Event"][];
+            /** Holidays */
+            holidays: components["schemas"]["Holiday"][];
             /** Feeds */
             feeds: components["schemas"]["Feed"][];
         };
@@ -1824,6 +1979,16 @@ export interface components {
              */
             category: string | null;
         };
+        /**
+         * CloseDayArgs
+         * @description `text` ausente não mexe na nota do dia.
+         */
+        CloseDayArgs: {
+            /** Como foi o dia */
+            text?: string | null;
+            /** Hábitos feitos */
+            habits?: number[];
+        };
         /** CorrectArgs */
         CorrectArgs: {
             /**
@@ -2001,6 +2166,16 @@ export interface components {
             /** Approve */
             approve: boolean;
         };
+        /** DismissArgs */
+        DismissArgs: {
+            /** Sugestão */
+            key: string;
+            /**
+             * Não sugerir mais
+             * @default false
+             */
+            forever: boolean;
+        };
         /**
          * EditArgs
          * @description Só os campos enviados mudam. Um que se repete muda em todas as semanas.
@@ -2164,6 +2339,11 @@ export interface components {
             until: string | null;
             /** Source */
             source: string | null;
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped: boolean;
         };
         /** Feed */
         Feed: {
@@ -2295,6 +2475,24 @@ export interface components {
          * @enum {string}
          */
         HitKind: "task" | "event" | "money" | "note" | "day" | "week";
+        /** Holiday */
+        Holiday: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Name */
+            name: string;
+        };
+        /** HolidayModeArgs */
+        HolidayModeArgs: {
+            /**
+             * Modo
+             * @description null = nenhum
+             */
+            mode_id: number | null;
+        };
         /** IdArgs */
         IdArgs: {
             /** Id */
@@ -2488,6 +2686,11 @@ export interface components {
          */
         ItemKind: "purchase" | "refund" | "fee" | "loan" | "aside" | "previous" | "payment";
         JsonValue: unknown;
+        /** KeyArgs */
+        KeyArgs: {
+            /** Sugestão */
+            key: string;
+        };
         /**
          * Kind
          * @enum {string}
@@ -2507,6 +2710,16 @@ export interface components {
             tags: string[];
             /** Total */
             total: number;
+        };
+        /** LinkAgendaArgs */
+        LinkAgendaArgs: {
+            /** Title */
+            title: string;
+            /**
+             * Modo
+             * @description null = desligar
+             */
+            mode_id: number | null;
         };
         /** LinkArgs */
         LinkArgs: {
@@ -2582,10 +2795,20 @@ export interface components {
             min_target: number | null;
         };
         /**
+         * ModeLink
+         * @description Com este compromisso na agenda, o dia fica neste modo.
+         */
+        ModeLink: {
+            /** Name */
+            name: string;
+            /** Mode Id */
+            mode_id: number;
+        };
+        /**
          * ModeSource
          * @enum {string}
          */
-        ModeSource: "chosen" | "rule" | "default";
+        ModeSource: "chosen" | "agenda" | "rule" | "default";
         /** ModuleInfo */
         ModuleInfo: {
             /** Name */
@@ -3173,6 +3396,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["RoutineConfig"] | null;
         };
+        /** Response[SuggestionResult] */
+        Response_SuggestionResult_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["SuggestionResult"] | null;
+        };
         /** Response[Task] */
         Response_Task_: {
             /**
@@ -3333,6 +3567,18 @@ export interface components {
             /** Data */
             data?: components["schemas"]["PastReview"][] | null;
         };
+        /** Response[list[Suggestion]] */
+        Response_list_Suggestion__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Suggestion"][] | null;
+        };
         /** Response[list[Task]] */
         Response_list_Task__: {
             /**
@@ -3380,6 +3626,8 @@ export interface components {
             focus: string | null;
             /** Review Week */
             review_week: string | null;
+            /** Usual */
+            usual: number[];
         };
         /** RoutineConfig */
         RoutineConfig: {
@@ -3391,6 +3639,10 @@ export interface components {
             habits: components["schemas"]["Habit"][];
             /** Rules */
             rules: components["schemas"]["Rule"][];
+            /** Links */
+            links: components["schemas"]["ModeLink"][];
+            /** Holiday Mode Id */
+            holiday_mode_id: number | null;
         };
         /** Rule */
         Rule: {
@@ -3544,6 +3796,16 @@ export interface components {
             /** Hora do aviso da revisão de domingo */
             review_time?: components["schemas"]["_Clock"];
         };
+        /** SkipArgs */
+        SkipArgs: {
+            /** Id */
+            id: number;
+            /**
+             * Dia
+             * Format: date
+             */
+            date: string;
+        };
         /** Statement */
         Statement: {
             /** Id */
@@ -3602,6 +3864,27 @@ export interface components {
             due_date: string;
             /** Spent Cents */
             spent_cents: number;
+        };
+        /**
+         * Suggestion
+         * @description Algo que o Jarvis percebeu. Nada acontece antes do toque.
+         */
+        Suggestion: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Accept */
+            accept: string;
+        };
+        /** SuggestionResult */
+        SuggestionResult: {
+            /** Left */
+            left: components["schemas"]["Suggestion"][];
+            /** Can Undo */
+            can_undo: boolean;
         };
         /** Task */
         Task: {
@@ -4660,6 +4943,90 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["IdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_pular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_voltar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipArgs"];
             };
         };
         responses: {
@@ -6750,6 +7117,90 @@ export interface operations {
             };
         };
     };
+    rotina_ligar_agenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkAgendaArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rotina_modo_feriado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolidayModeArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     revisao_hoje: {
         parameters: {
             query?: never;
@@ -6844,6 +7295,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SaveDayArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Rituals_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_fechar_dia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseDayArgs"];
             };
         };
         responses: {
@@ -7148,6 +7641,174 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_Hit__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Suggestion__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_aceitar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_SuggestionResult_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_desfazer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_SuggestionResult_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sugestoes_dispensar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_SuggestionResult_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

@@ -1,22 +1,13 @@
-import { useEffect, useState } from 'react'
-import type { DayPlan } from '@/api/client'
+import type { AgendaEvent, DayPlan } from '@/api/client'
 import { clockOf } from '@/lib/dates'
-import { nowAndNext } from './day'
+import { useNow } from '@/lib/useNow'
+import { nowAndNext, withEvents } from './day'
 import { ProgressRing } from './ProgressRing'
 
-function useClock(): string {
-  const [clock, setClock] = useState(() => clockOf(new Date()))
-  useEffect(() => {
-    const timer = window.setInterval(() => setClock(clockOf(new Date())), 10_000)
-    return () => window.clearInterval(timer)
-  }, [])
-  return clock
-}
-
 /** O dia em 3 segundos: o que é agora, o que vem depois e quanto já foi. */
-export function NowCard({ plan }: { plan: DayPlan }) {
-  const clock = useClock()
-  const { current, next } = nowAndNext(plan.items, clock)
+export function NowCard({ plan, events = [] }: { plan: DayPlan; events?: AgendaEvent[] }) {
+  const clock = clockOf(useNow())
+  const { current, next } = nowAndNext(withEvents(plan.items, events), clock)
   const complete = plan.expected > 0 && plan.kept >= plan.expected
 
   const title = current?.title ?? (next ? `Livre até ${next.start_time}` : complete ? 'Dia completo' : 'Tempo livre')

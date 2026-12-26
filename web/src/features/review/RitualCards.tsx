@@ -1,10 +1,14 @@
-import { ArrowRight, Compass, Moon } from 'lucide-react'
+import { ArrowRight, Check, Compass, Moon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import type { DayItem } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { formatWeek } from '@/lib/dates'
-import { useRituals, useSaveDay } from './useReview'
+import { formatAmount, isKept } from '@/features/routine/day'
+import { useDay } from '@/features/routine/useRoutine'
+import { formatWeek, todayISO } from '@/lib/dates'
+import { cn } from '@/lib/utils'
+import { useCloseDay, useRituals } from './useReview'
 
 /** A partir desta hora, Hoje oferece fechar o dia. De madrugada o dia já é outro. */
 const EVENING = 18
@@ -35,16 +39,41 @@ export function RitualCards({ hour }: { hour: number }) {
           <span className="font-medium break-words">{focus}</span>
         </p>
       )}
-      {hour >= EVENING && <CloseDay key={note ?? ''} saved={note} />}
+      {hour >= EVENING && <CloseDay key={note ?? ''} saved={note} usual={rituals.data.usual} />}
     </>
   )
 }
 
-function CloseDay({ saved }: { saved: string | null }) {
+/** Tudo de uma vez: os hábitos em aberto como fichas e uma linha sobre o dia. */
+function CloseDay({ saved, usual }: { saved: string | null; usual: number[] }) {
+  const day = useDay(todayISO())
+  const open = (day.data?.items ?? []).filter((item) => item.habit_id !== null && item.target && !isKept(item) && !item.optional)
+  // Só o que a pessoa quase sempre faz já vem marcado, e ela vê antes de confirmar.
+  const [touched, setTouched] = useState<Record<number, boolean>>({})
+  const marked = (item: DayItem) => touched[item.habit_id ?? 0] ?? usual.includes(item.habit_id ?? 0)
   const [text, setText] = useState(saved ?? '')
   const [editing, setEditing] = useState(false)
-  const save = useSaveDay(() => setEditing(false))
+  const [closed, setClosed] = useState(false)
+  const close = useCloseDay(() => {
+    setEditing(false)
+    setClosed(true)
+  })
 
+  if (closed && !saved && !editing) {
+    return (
+      <section aria-label="Diário de hoje" className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-sm">
+        <Moon className="size-4 shrink-0 text-primary" aria-hidden />
+        <p className="flex-1">Dia fechado. Bom descanso.</p>
+        <button
+          type="button"
+          className="-my-2 shrink-0 rounded-md py-2 font-medium text-primary underline-offset-4 hover:underline"
+          onClick={() => setEditing(true)}
+        >
+          Escrever algo
+        </button>
+      </section>
+    )
+  }
   if (saved && !editing) {
     return (
       <section aria-label="Diário de hoje" className="flex items-start gap-3 rounded-2xl border bg-card p-4">
@@ -63,13 +92,45 @@ function CloseDay({ saved }: { saved: string | null }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate(text)
+    close.mutate({
+      ...(text.trim() !== (saved ?? '') && { text }),
+      done: open.filter((item) => marked(item)),
+      before: saved,
+    })
   }
+  const nothing = text.trim() === (saved ?? '') && !open.some(marked)
+
   return (
     <form onSubmit={submit} aria-label="Fechar o dia" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+      {open.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+            <Moon className="size-4 text-primary" aria-hidden />
+            Hoje também teve:
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {open.map((item) => (
+              <button
+                key={item.habit_id}
+                type="button"
+                aria-pressed={marked(item)}
+                onClick={() => setTouched({ ...touched, [item.habit_id ?? 0]: !marked(item) })}
+                className={cn(
+                  'flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm text-muted-foreground transition-colors',
+                  marked(item) && 'border-primary bg-accent font-medium text-accent-foreground',
+                )}
+              >
+                {marked(item) && <Check className="size-4 shrink-0" aria-hidden />}
+                {item.title}
+                {item.unit !== 'check' && item.target && ` · ${formatAmount(item.target, item.unit)}`}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <label htmlFor="day-note" className="flex items-center gap-2 text-sm font-medium">
-        <Moon className="size-4 text-primary" aria-hidden />
-        Como foi o dia?
+        {open.length === 0 && <Moon className="size-4 text-primary" aria-hidden />}
+        Como foi o dia? {open.length > 0 && <span className="font-normal text-muted-foreground">(opcional)</span>}
       </label>
       <Textarea
         id="day-note"
@@ -79,7 +140,7 @@ function CloseDay({ saved }: { saved: string | null }) {
         maxLength={4000}
         className="min-h-14"
       />
-      <Button type="submit" className="h-11 self-end px-5" disabled={save.isPending || (!text.trim() && !saved)}>
+      <Button type="submit" className="h-11 self-end px-5" disabled={close.isPending || nothing}>
         Fechar o dia
       </Button>
     </form>
