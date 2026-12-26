@@ -298,8 +298,8 @@ def test_unreadable_model_output_is_retried(statuses: list[int], works: bool, ca
         server.shutdown()
         server.server_close()
     assert len(seen) == calls
-    temperatures = [request["options"]["temperature"] for request in seen]
-    assert temperatures == sorted(set(temperatures))
+    # Só as novas tentativas levam o lembrete de formato.
+    assert [len(request["messages"]) for request in seen] == [0, 1, 1][:calls]
 
 
 def test_model_remembers_and_knows_what_happened_to_proposals(

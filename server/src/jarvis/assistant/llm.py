@@ -53,6 +53,9 @@ def _parse_calls(raw: object) -> list[ToolCall]:
     return calls
 
 
+_FORMAT_NUDGE = "[Sistema: chame a ferramenta no formato certo.]"
+
+
 class _BadOutput(Exception):
     """O Ollama recebeu do modelo algo que não conseguiu ler."""
 
@@ -91,14 +94,16 @@ class OllamaModel:
             ) from exc
 
     def _post_until_readable(self, body: dict[str, Any]) -> dict[str, Any]:
-        """Às vezes o modelo escreve uma chamada torta e o Ollama não a entende.
+        """Às vezes o modelo escreve uma chamada torta e o Ollama não a entende (erro 500).
 
-        Com a mesma temperatura ele tende a repetir o erro: cada nova tentativa varia mais.
+        Repetir igual, ou só com mais variação, falha de novo na metade das vezes. Um lembrete no
+        fim da conversa resolveu todos os casos medidos.
         """
-        for temperature in (0.1, 0.6, 1.0):
-            body["options"] = {**body["options"], "temperature": temperature}
+        nudged = [*body["messages"], {"role": "user", "content": _FORMAT_NUDGE}]
+        for messages, temperature in ((body["messages"], 0.1), (nudged, 0.1), (nudged, 0.6)):
+            options = {**body["options"], "temperature": temperature}
             try:
-                return self._post(body)
+                return self._post({**body, "messages": messages, "options": options})
             except _BadOutput:
                 continue
         raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.")
