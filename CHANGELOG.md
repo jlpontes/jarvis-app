@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.23 (2026-12-26)
+
+Quanto foi com isso?
+
+- **Pergunte ao Jarvis:** "quanto gastei com iFood este ano?", "quando comprei ração pela última vez?", "qual foi meu maior
+  gasto do ano?". A soma é feita pelo servidor, e não pela IA.
+- **Procurar gastos,** em Finanças ou no ⌘K: o total com um lugar ou uma categoria, a média, mês a mês e cada lançamento.
+- **Uma soma é mais rígida que uma busca:** "mercado" é a categoria, sem o Mercado Livre, e "bar" não conta a barbearia.
+- Os estornos do cartão aparecem à parte, fora do total.
+
 ## 1.0.22 (2026-12-26)
 
 A fatura avisa o que mudou.

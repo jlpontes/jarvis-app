@@ -124,9 +124,15 @@ Regras:
 | `add` | `{description, amount, kind? = "expense", category?, date? = hoje}` | `Transaction`; sem `category`, vale a da última vez no mesmo lugar ou uma pelo nome |
 | `listar` | `{month?}` (`AAAA-MM`; vazio = mês atual) | `Transaction[]` |
 | `resumo` | `{month?}` | `{month, income_cents, expense_cents, balance_cents, categories: [{category, total_cents}]}` |
+| `buscar` | `{text?, start?, end?, kind? = "expense"}` (meses; vazio = os últimos 12) | `Found`: `{text, category, kind, start, end, total_cents, count, refunds_cents, average_cents, months: [{month, total_cents}], places: [{name, count, total_cents}], biggest, items}` |
 | `categorias` | `{}` | `string[]` |
 | `editar` | `{id, description?, amount?, kind?, category?, date?}` | `Transaction` |
 | `remover` | `{id}` | `Transaction` (como estava antes de apagar) |
+
+Em `buscar`, um `text` igual ao nome de uma categoria soma só ela (`category` vem preenchida). Senão, valem as palavras da
+descrição: as de até 3 letras precisam ser iguais, e as outras, o começo de uma palavra. `average_cents` usa só meses
+completos e é `null` com menos de dois. `refunds_cents` são os estornos do cartão, fora do total. `items` traz até 100, e o
+total conta todos. O período vai até dez anos.
 
 ## Módulo `avisos`
 
