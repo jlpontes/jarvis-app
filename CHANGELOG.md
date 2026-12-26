@@ -11,6 +11,8 @@ A rotina lembra e se encaixa.
 - **A semana que encaixa:** se a academia pede 3 vezes e ainda faltam 2 sem hora, o Jarvis acha horários livres,
   espaçados e um por dia, e marca na agenda com um toque. Dá para desfazer.
 - **O plano do dia** não encaixa de novo um hábito que já está na agenda.
+- **A hora não se perde:** se você disse "me lembra toda segunda às 20h" e a IA esqueceu a hora, o Jarvis percebe e
+  pede para ela corrigir antes de criar a tarefa.
 
 ## 1.0.16 (2026-12-26)
 

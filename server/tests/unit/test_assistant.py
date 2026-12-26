@@ -165,6 +165,22 @@ def test_money_is_never_recorded_in_the_future(
     assert listed is not None and [m.date.isoformat() for m in listed] == ["2026-11-12"]
 
 
+def test_the_hour_of_a_reminder_is_not_lost(ctx: Context, registry: ModuleRegistry) -> None:
+    task = {"title": "Levar o lixo", "repeat": "toda segunda"}
+    call, fixed = use(("tarefas_add", task)), use(("tarefas_add", {**task, "due_time": "20:00"}))
+    said = "me lembra toda segunda às 20h de levar o lixo"
+
+    turn = assistant(registry, call, fixed, say("Anotado.")).ask(ctx, said)
+    assert [a.message for a in turn.actions] == [
+        "Tarefa #1 adicionada: Levar o lixo (seg 23/11 às 20:00, toda segunda)"
+    ]
+    # A IA insistiu: a hora era de outra coisa, e a tarefa entra como veio.
+    other = "me lembra de levar o documento na consulta das 9h"
+    call = use(("tarefas_add", {"title": "Levar o documento"}))
+    turn = assistant(registry, call, call, say("Anotado.")).ask(ctx, other)
+    assert [a.message for a in turn.actions] == ["Tarefa #2 adicionada: Levar o documento"]
+
+
 def test_repeated_calls_run_once(
     ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
 ) -> None:
