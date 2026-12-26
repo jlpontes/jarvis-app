@@ -57,9 +57,14 @@ export function NoticesSheet() {
             )}
           </div>
 
-          <Button variant="outline" className="h-11" disabled={test.isPending} onClick={() => test.mutate()}>
-            Mostrar um aviso de teste
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button variant="outline" className="h-11" disabled={test.isPending} onClick={() => test.mutate()}>
+              Mostrar um aviso de teste
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Não apareceu? No Mac, abra Ajustes do Sistema → Notificações → Jarvis e permita.
+            </p>
+          </div>
         </div>
       </SheetContent>
     </Sheet>
