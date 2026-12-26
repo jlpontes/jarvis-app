@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.12 (2026-12-26)
+
+Primeiros passos.
+
+- **Um caminho de poucos minutos** para o Jarvis conhecer você: rotina, renda, contas fixas, aulas, reserva,
+  fatura e investimentos. Aparece em Hoje enquanto faltar algo, e fica em Rotina e no ⌘K.
+- **A rotina se monta sozinha:** diga os horários e marque o que quer manter. Ele preenche os cinco modos, com o
+  mínimo nos dias de aula, de viagem e nos caóticos.
+- **Cada passo se marca sozinho** quando o dado existe, mesmo cadastrado por outra tela. O que não usa, pule.
+
 ## 1.0.11 (2026-12-26)
 
 Faculdade em dia.

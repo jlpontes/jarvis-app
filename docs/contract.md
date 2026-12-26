@@ -288,6 +288,21 @@ minutos em dias espaçados, nas horas livres (nos dias úteis, depois das 18h).
 `proposed: true` é o que o Jarvis encaixou; `left` são os títulos que não couberam. Tarefas sem hora ocupam 30
 minutos, no máximo seis por dia. Um hábito em minutos entra inteiro ou, se não der, com ao menos o mínimo.
 
+## Módulo `inicio`
+
+`Setup`: `{steps: [{key, title, detail, state}], left, hidden}`, com `key` ∈ `routine | income | bills | classes |
+reserve | statement | investments` e `state` ∈ `todo | done | skipped`. `done` sai dos dados, não de um toque.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `passos` | `{}` | `Setup` |
+| `pular` | `{key, skip? = true}` | `Setup` |
+| `esconder` | `{hide? = true}` | `Setup`; só tira o cartão de Hoje |
+| `montar_rotina` | `{wake?, sleep?, work_start?, work_end?, habits: [{name, unit?, target?, min_target?, weekly_target?, north?, where?}]}` | `Setup` |
+
+`where` ∈ `all | weekdays | weekend`. `montar_rotina` preenche todos os modos de uma vez, ou nenhum, e recusa quem
+já tem uma rotina. Em Aula, Viagem e Caótico a meta é o mínimo do hábito.
+
 ## Módulo `previsao`
 
 | Ação | Corpo | `data` |

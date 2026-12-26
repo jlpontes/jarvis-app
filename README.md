@@ -48,6 +48,8 @@ ele abrir aplicativos e mudar o volume, compile o `jarvis-mac` do
 [Jarvis em C++](https://github.com/jlpontes/jarvis) numa pasta `Jarvis` ao lado desta antes do
 `make install`. Detalhes em [`docs/runbook.md`](docs/runbook.md).
 
+Comece pelo cartão **Deixe o Jarvis do seu jeito**, em Hoje: rotina, renda, contas e aulas em poucos minutos.
+
 Na primeira vez, o macOS pergunta se o Jarvis pode enviar notificações: escolha **Permitir**.
 
 Exemplos de conversa: "me lembra às 15h de ligar pro banco", "tenho dentista terça às 14h30", "gastei 32,50
