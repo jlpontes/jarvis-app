@@ -33,7 +33,7 @@ export function ModeChips({ plan }: { plan: DayPlan }) {
               disabled={choose.isPending}
               onClick={() => !active && choose.mutate(mode.id)}
               className={cn(
-                'h-10 shrink-0 rounded-full border px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
+                'h-11 shrink-0 rounded-full border px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
                 active && 'border-primary bg-primary text-primary-foreground hover:text-primary-foreground',
               )}
             >

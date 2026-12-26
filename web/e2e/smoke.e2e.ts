@@ -56,7 +56,7 @@ test('tarefas: entende a frase, volta ao concluir e some ao desfazer', async ({ 
   await open(page, 'Tarefas')
   const box = page.getByLabel('Nova tarefa')
   await box.fill('regar a horta amanhã às 9h')
-  await expect(page.getByRole('status')).toContainText('Regar a horta · amanhã 09:00')
+  await expect(page.getByRole('status')).toContainText('amanhã 09:00 · Regar a horta')
   await page.getByRole('button', { name: /Deixar sem data/ }).click()
   await expect(page.getByRole('status')).toBeHidden()
   await box.fill('')
@@ -155,7 +155,9 @@ test('avisos: hora na tarefa e resumo do dia', async ({ page }, info) => {
   // Sem dia não há hora.
   await page.getByRole('button', { name: new RegExp(title) }).click()
   await expect(page.getByLabel('Hora do aviso')).toBeDisabled()
-  await page.getByRole('button', { name: 'Amanhã', exact: true }).click()
+  await page.getByRole('button', { name: 'Amanhã', exact: true }).click() // o atalho já salva
+  await expect(page.getByText('Prazo: amanhã.')).toBeVisible()
+  await page.getByRole('button', { name: new RegExp(title) }).click()
   await page.getByLabel('Hora do aviso').fill('15:00')
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByRole('button', { name: new RegExp(title) })).toContainText('amanhã 15:00')
@@ -256,6 +258,7 @@ test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ pa
 test('rituais: traz o treino, fecha o dia e revê a semana', async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${saoPauloDate()}T20:00:00-03:00`)) // a tela só oferece à noite
   await login(page)
+  await page.getByRole('button', { name: 'Fechar o dia' }).click() // recolhido até as 21h
   await page.getByLabel('Como foi o dia?').fill('Aprendi a ler um dump')
   await page.getByRole('button', { name: 'Fechar o dia' }).click()
   await expect(page.getByRole('region', { name: 'Diário de hoje' })).toContainText('Aprendi a ler um dump')
@@ -409,15 +412,44 @@ test('sugestão: aceita com um toque, desfaz e dispensa', async ({ page }) => {
   const card = page.getByRole('region', { name: 'Sugestão' })
   // Perto de um feriado há outras na frente.
   await expect(card).toBeVisible()
-  while (!(await card.textContent())?.includes('ficaram para trás')) {
+  while (!(await card.textContent())?.includes('de dias anteriores')) {
     const before = await card.textContent()
-    await card.getByRole('button', { name: 'Não sugerir mais isso' }).click()
+    await card.getByRole('button', { name: 'Não sugerir mais' }).click()
     await expect(card).not.toHaveText(before ?? '')
   }
   await card.getByRole('button', { name: 'Trazer' }).click()
+  await expect(page.getByText('Feito.')).toBeVisible()
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await expect(page.getByText('Desfeito.')).toBeVisible()
   await expect(card).toBeHidden()
+})
+
+test('Hoje: anota, remove e desfaz, e não paga duas vezes a mesma conta', async ({ page }) => {
+  await login(page)
+  const box = page.getByLabel('Nova tarefa')
+  await box.fill('Passar no correio')
+  await box.press('Enter')
+  const task = page.getByRole('button', { name: /^Passar no correio/ })
+  await expect(task).toContainText('hoje') // aqui, sem dia é para hoje
+  await expect(page.getByRole('checkbox', { name: 'Concluir “Passar no correio”' })).toBeEnabled()
+  await task.click()
+  await page.getByRole('button', { name: 'Remover' }).click()
+  await expect(task).toBeHidden()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(task).toContainText('hoje')
+
+  const today = saoPauloDate()
+  const day = Number(today.slice(8))
+  await page.request.post('/api/planejamento/nova_conta', { data: { name: 'Ginástica', amount: 87, day } })
+  await page.request.post('/api/financas/add', { data: { description: 'Studio Corpo', amount: 87, date: today } })
+  await page.reload()
+  const bills = page.getByRole('list', { name: 'Contas a pagar' })
+  await bills.getByRole('button', { name: 'Paguei Ginástica' }).click()
+  await expect(bills).toContainText('Você já lançou “Studio Corpo” com esse valor.')
+  await bills.getByRole('button', { name: 'É essa' }).click()
+  await expect(bills).toBeHidden()
+  const month = await page.request.post('/api/financas/listar', { data: { month: today.slice(0, 7) } })
+  expect((await month.json()).data.filter((t: { amount_cents: number }) => t.amount_cents === 8700)).toHaveLength(1)
 })
 
 test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { Bell } from 'lucide-react'
+import { Bell, LogOut } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import type { Notice } from '@/api/client'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
+import { useLogout } from '@/features/auth/session'
 import { formatMoment } from '@/lib/dates'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
@@ -24,6 +25,7 @@ export function NoticesSheet() {
   const settings = useNoticeSettings(open)
   const notices = useNotices(open)
   const test = useTestNotice()
+  const logout = useLogout()
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -78,6 +80,12 @@ export function NoticesSheet() {
               Não apareceu? No Mac, abra Ajustes do Sistema → Notificações → Jarvis e permita.
             </p>
           </div>
+
+          {/* No Mac, "Sair" está na lateral. */}
+          <Button variant="ghost" className="h-11 self-start px-3 text-muted-foreground md:hidden" onClick={() => logout.mutate()}>
+            <LogOut aria-hidden />
+            Sair do Jarvis
+          </Button>
         </div>
       </SheetContent>
     </Sheet>

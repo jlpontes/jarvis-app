@@ -40,9 +40,9 @@ export function useAnswer() {
   })
   const dismiss = useMutation({
     mutationFn: (args: { key: string; forever: boolean }) => call('/api/sugestoes/dispensar', args),
-    onSuccess: ({ message, data }) => {
+    onSuccess: ({ message, data }, { key: id }) => {
       queryClient.setQueryData(key, data.left)
-      toast({ message })
+      toast({ message, action: { label: 'Desfazer', onClick: () => undo.mutate(id) } })
     },
     onError,
   })

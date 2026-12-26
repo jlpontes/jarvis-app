@@ -1615,7 +1615,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Desfaz uma sugestão aceita */
+        /** Desfaz uma sugestão aceita, ou traz de volta uma dispensada */
         post: operations["sugestoes_desfazer"];
         delete?: never;
         options?: never;
@@ -1969,6 +1969,7 @@ export interface components {
             on_card: boolean;
             /** Transaction Id */
             transaction_id: number | null;
+            lookalike: components["schemas"]["Lookalike"] | null;
         };
         /** BillArgs */
         BillArgs: {
@@ -2956,6 +2957,18 @@ export interface components {
         LoginArgs: {
             /** Password */
             password: string;
+        };
+        /**
+         * Lookalike
+         * @description Um lançamento com o valor exato da conta, mas com outro nome.
+         */
+        Lookalike: {
+            /** Id */
+            id: number;
+            /** Description */
+            description: string;
+            /** Amount Cents */
+            amount_cents: number;
         };
         /** Me */
         Me: {

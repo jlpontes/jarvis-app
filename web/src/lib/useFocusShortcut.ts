@@ -6,8 +6,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /** `/` foca o campo principal da tela. (⌘K abre a paleta.) */
-export function useFocusShortcut(ref: RefObject<HTMLElement | null>): void {
+export function useFocusShortcut(ref: RefObject<HTMLElement | null>, enabled = true): void {
   useEffect(() => {
+    if (!enabled) return
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === '/' && !isTypingTarget(event.target)) {
         event.preventDefault()
@@ -16,5 +17,5 @@ export function useFocusShortcut(ref: RefObject<HTMLElement | null>): void {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [ref])
+  }, [ref, enabled])
 }

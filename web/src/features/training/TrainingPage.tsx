@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { formatMinutes } from '@/features/routine/day'
 import { useRoutineConfig } from '@/features/routine/useRoutine'
-import { formatDue, formatMoment, todayISO } from '@/lib/dates'
+import { formatDue, formatMoment, todayISO, shortMonth } from '@/lib/dates'
 import { useImportTraining, useLinkHabit, useTraining } from './useTraining'
 
 const HEADING = 'mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
@@ -53,13 +53,17 @@ function Workouts({ data }: { data: Training }) {
       <div>
         <h2 className={HEADING}>Treinos por semana</h2>
         <ol className="grid grid-cols-8 items-end gap-2 rounded-[var(--radius)] border bg-card p-4">
-          {data.weeks.map((week) => (
+          {data.weeks.map((week, i) => (
             <li key={week.start} className="flex flex-col items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
               <span className="font-medium text-foreground">{week.sessions}</span>
               <span aria-hidden className="flex h-16 w-full max-w-6 items-end rounded-md bg-muted">
                 <span className="w-full rounded-md bg-primary" style={{ height: `${(week.sessions / most) * 100}%` }} />
               </span>
-              <span>{`${week.start.slice(8)}/${week.start.slice(5, 7)}`}</span>
+              <span className="flex flex-col items-center leading-tight">
+                {week.start.slice(8)}
+                {/* O mês só onde ele muda: oito datas inteiras não cabem no celular. */}
+                <span className="h-4">{week.start.slice(5, 7) !== data.weeks[i - 1]?.start.slice(5, 7) && shortMonth(week.start)}</span>
+              </span>
             </li>
           ))}
         </ol>
@@ -79,7 +83,7 @@ function Workouts({ data }: { data: Training }) {
                 <span className="block text-xs text-muted-foreground">{formatDue(session.date, today)}</span>
               </span>
               <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                {formatMinutes(session.minutes)} · {session.sets} séries
+                {formatMinutes(session.minutes)} · {session.sets} {session.sets === 1 ? 'série' : 'séries'}
               </span>
             </li>
           ))}

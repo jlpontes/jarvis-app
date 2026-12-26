@@ -28,10 +28,10 @@ export function Suggestions() {
           variant="ghost"
           size="icon"
           className="-mt-2 -mr-2 size-11 text-muted-foreground"
-          aria-label="Não sugerir mais isso"
-          title="Não sugerir mais isso"
+          aria-label="Agora não"
+          title="Agora não"
           disabled={busy}
-          onClick={() => dismiss.mutate({ key: first.key, forever: true })}
+          onClick={() => dismiss.mutate({ key: first.key, forever: false })}
         >
           <X aria-hidden />
         </Button>
@@ -40,8 +40,8 @@ export function Suggestions() {
         <Button className="h-11 px-5" disabled={busy} onClick={answer}>
           {first.accept}
         </Button>
-        <Button variant="ghost" className="h-11 px-4" disabled={busy} onClick={() => dismiss.mutate({ key: first.key, forever: false })}>
-          Agora não
+        <Button variant="ghost" className="h-11 px-3 text-muted-foreground" disabled={busy} onClick={() => dismiss.mutate({ key: first.key, forever: true })}>
+          Não sugerir mais
         </Button>
         {rest.length > 0 && <span className="ml-auto text-xs text-muted-foreground">mais {rest.length}</span>}
       </div>

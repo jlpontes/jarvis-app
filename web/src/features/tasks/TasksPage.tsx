@@ -2,26 +2,17 @@ import { ChevronRight } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
-import { useToast } from '@/components/Toast'
 import { groupTasks, todayISO } from '@/lib/dates'
 import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { QuickAdd } from './QuickAdd'
+import { TaskEditor } from './TaskEditor'
 import { TaskRow } from './TaskRow'
-import { TaskSheet, type TaskChanges } from './TaskSheet'
-import {
-  useEditTask,
-  useRemoveTask,
-  useTasks,
-  useToggleTask,
-} from './useTasks'
+import { useTasks, useToggleTask } from './useTasks'
 
 export function TasksPage() {
   const tasks = useTasks()
   const toggle = useToggleTask()
-  const edit = useEditTask()
-  const remove = useRemoveTask()
-  const toast = useToast()
   const [editingId, setEditingId] = useState<number | null>(null)
   const [showDone, setShowDone] = useState(false)
   const quickAdd = useRef<HTMLInputElement>(null)
@@ -32,17 +23,6 @@ export function TasksPage() {
 
   const today = todayISO()
   const groups = useMemo(() => groupTasks(tasks.data ?? [], today), [tasks.data, today])
-  const editing = tasks.data?.find((t) => t.id === editingId) ?? null
-
-  const save = (task: Task, changes: TaskChanges) => {
-    setEditingId(null)
-    if (Object.keys(changes).length > 0) edit.mutate({ id: task.id, ...changes })
-  }
-
-  const removeTask = (task: Task) => {
-    setEditingId(null)
-    remove.mutate(task, { onSuccess: () => toast({ message: 'Tarefa removida.' }) })
-  }
 
   const pendingCount = groups.overdue.length + groups.today.length + groups.upcoming.length + groups.noDate.length
   const rowProps = { today, onToggle: toggle, onOpen: (t: Task) => setEditingId(t.id) }
@@ -82,7 +62,7 @@ export function TasksPage() {
                 aria-expanded={showDone}
                 aria-controls="done-list"
                 onClick={() => setShowDone((v) => !v)}
-                className="flex h-10 items-center gap-1 rounded-md text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
+                className="flex h-11 items-center gap-1 rounded-md text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
               >
                 <ChevronRight className={cn('size-4 transition-transform', showDone && 'rotate-90')} aria-hidden />
                 Concluídas · {groups.done.length}
@@ -99,7 +79,7 @@ export function TasksPage() {
         </div>
       )}
 
-      <TaskSheet task={editing} onClose={() => setEditingId(null)} onSave={save} onRemove={removeTask} />
+      <TaskEditor id={editingId} onClose={() => setEditingId(null)} />
     </section>
   )
 }

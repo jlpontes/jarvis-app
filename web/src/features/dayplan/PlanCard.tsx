@@ -2,7 +2,8 @@ import { Bell, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import type { Slot } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { useEditTask } from '@/features/tasks/useTasks'
+import { useToast } from '@/components/Toast'
+import { useEditTask, useTasks } from '@/features/tasks/useTasks'
 import { cn } from '@/lib/utils'
 import { useDayPlan } from './useDayPlan'
 
@@ -50,6 +51,18 @@ export function PlanCard({ today }: { today: string }) {
 
 function SlotRow({ slot, today }: { slot: Slot; today: string }) {
   const edit = useEditTask()
+  const task = useTasks().data?.find((t) => slot.kind === 'task' && t.id === slot.id)
+  const toast = useToast()
+  const remind = () => {
+    if (!task) return
+    const { id, due_date, due_time } = task
+    edit.mutate({ id, due_date: today, due_time: slot.start })
+    // Já no toque: a linha sai do plano assim que a hora é marcada.
+    toast({
+      message: `Aviso hoje às ${slot.start}.`,
+      action: { label: 'Desfazer', onClick: () => edit.mutate({ id, due_date, due_time }) },
+    })
+  }
   return (
     <li className={cn('flex min-h-11 items-center gap-3 text-sm', !slot.proposed && 'text-muted-foreground')}>
       <span className="w-11 shrink-0 tabular-nums">{slot.start}</span>
@@ -58,13 +71,13 @@ function SlotRow({ slot, today }: { slot: Slot; today: string }) {
         {slot.title}
         {slot.note && <span className="text-xs text-muted-foreground"> · {slot.note}</span>}
       </span>
-      {slot.proposed && slot.kind === 'task' && slot.id !== null && (
+      {slot.proposed && task && (
         <Button
           variant="ghost"
           className="h-11 shrink-0 gap-1.5 px-2.5 text-xs text-muted-foreground"
           disabled={edit.isPending}
           aria-label={`Avisar às ${slot.start}: ${slot.title}`}
-          onClick={() => edit.mutate({ id: slot.id ?? 0, due_date: today, due_time: slot.start })}
+          onClick={remind}
         >
           <Bell className="size-3.5" aria-hidden />
           Avisar

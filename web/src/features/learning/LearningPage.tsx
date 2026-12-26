@@ -104,7 +104,7 @@ function NoteRow({ note, open, onEdit }: { note: Note; open: boolean; onEdit: ()
         </summary>
         <div className="flex flex-col items-start gap-3 px-4 pb-4">
           {note.body && <p className="text-sm break-words whitespace-pre-wrap">{note.body}</p>}
-          <button type="button" onClick={onEdit} className="rounded-md py-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
+          <button type="button" onClick={onEdit} className="-mb-2 min-h-11 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline">
             Editar
           </button>
         </div>

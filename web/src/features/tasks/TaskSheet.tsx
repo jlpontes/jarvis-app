@@ -1,17 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Trash2 } from 'lucide-react'
 import type { Priority, Task } from '@/api/client'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -66,17 +55,22 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
   const [repeat, setRepeat] = useState(task.repeat ?? '')
   const today = todayISO()
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
+  /** `day`: o prazo de um atalho, que já salva. */
+  const save = (day = due) => {
     const changes: TaskChanges = {}
     if (title.trim() !== task.title) changes.title = title.trim()
-    if ((due || null) !== task.due_date) changes.due_date = due || null
+    if ((day || null) !== task.due_date) changes.due_date = day || null
     // Sem dia não há hora: apagar o prazo apaga as duas.
-    const dueTime = due && time ? time : null
+    const dueTime = day && time ? time : null
     if (dueTime !== task.due_time) changes.due_time = dueTime
     if (priority !== task.priority) changes.priority = priority
-    if (due && (repeat || null) !== task.repeat) changes.repeat = repeat || null
+    if (day && (repeat || null) !== task.repeat) changes.repeat = repeat || null
     onSave(task, changes)
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    save()
   }
 
   const shortcuts = [
@@ -129,10 +123,10 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
               key={s.label}
               type="button"
               variant="outline"
-              size="sm"
+              disabled={!title.trim()}
               aria-pressed={due === s.value}
-              className="h-8 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
-              onClick={() => setDue(s.value)}
+              className="h-11 aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+              onClick={() => save(s.value)}
             >
               {s.label}
             </Button>
@@ -150,7 +144,7 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
             </option>
           ))}
         </Select>
-        <p className="text-xs text-muted-foreground">Ao concluir, a próxima aparece sozinha.</p>
+        {due && repeat && <p className="text-xs text-muted-foreground">Ao concluir, a próxima aparece sozinha.</p>}
       </div>
 
       <fieldset className="flex flex-col gap-2">
@@ -176,28 +170,11 @@ function TaskForm({ task, onSave, onRemove }: Omit<Props, 'onClose'> & { task: T
       </fieldset>
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-between">
-        {/* O Trigger devolve o foco para "Remover" quando a confirmação fecha */}
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <Button type="button" variant="destructive" className="h-11 gap-2 sm:h-10">
-              <Trash2 aria-hidden />
-              Remover
-            </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Remover esta tarefa?</AlertDialogTitle>
-              <AlertDialogDescription>“{task.title}” será apagada. Não dá para desfazer.</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" onClick={() => onRemove(task)}>
-                Remover
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-        <Button type="submit" className="h-11 sm:h-10 sm:px-6" disabled={!title.trim()}>
+        <Button type="button" variant="destructive" className="h-11 gap-2" onClick={() => onRemove(task)}>
+          <Trash2 aria-hidden />
+          Remover
+        </Button>
+        <Button type="submit" className="h-11 sm:px-6" disabled={!title.trim()}>
           Salvar
         </Button>
       </div>

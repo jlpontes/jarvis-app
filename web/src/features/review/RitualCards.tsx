@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Compass, Moon } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Compass, Moon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import type { DayItem } from '@/api/client'
@@ -8,10 +8,13 @@ import { formatAmount, isKept } from '@/features/routine/day'
 import { useDay } from '@/features/routine/useRoutine'
 import { formatWeek, todayISO } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { useDayClosed } from './useDayClosed'
 import { useCloseDay, useRituals } from './useReview'
 
 /** A partir desta hora, Hoje oferece fechar o dia. De madrugada o dia já é outro. */
 const EVENING = 18
+/** Até esta hora ele fica recolhido: a noite ainda tem hábitos pela frente. */
+const LATE = 21
 
 /** Os rituais na hora deles: a revisão no domingo, a linha do dia à noite. Fora disso, nada. */
 export function RitualCards({ hour }: { hour: number }) {
@@ -39,13 +42,13 @@ export function RitualCards({ hour }: { hour: number }) {
           <span className="font-medium break-words">{focus}</span>
         </p>
       )}
-      {hour >= EVENING && <CloseDay key={note ?? ''} saved={note} usual={rituals.data.usual} />}
+      {hour >= EVENING && <CloseDay key={note ?? ''} saved={note} usual={rituals.data.usual} late={hour >= LATE} />}
     </>
   )
 }
 
 /** Tudo de uma vez: os hábitos em aberto como fichas e uma linha sobre o dia. */
-function CloseDay({ saved, usual }: { saved: string | null; usual: number[] }) {
+function CloseDay({ saved, usual, late }: { saved: string | null; usual: number[]; late: boolean }) {
   const day = useDay(todayISO())
   const open = (day.data?.items ?? []).filter((item) => item.habit_id !== null && item.target && !isKept(item) && !item.optional)
   // Só o que a pessoa quase sempre faz já vem marcado, e ela vê antes de confirmar.
@@ -53,11 +56,15 @@ function CloseDay({ saved, usual }: { saved: string | null; usual: number[] }) {
   const marked = (item: DayItem) => touched[item.habit_id ?? 0] ?? usual.includes(item.habit_id ?? 0)
   const [text, setText] = useState(saved ?? '')
   const [editing, setEditing] = useState(false)
-  const [closed, setClosed] = useState(false)
-  const close = useCloseDay(() => {
-    setEditing(false)
-    setClosed(true)
-  })
+  const [closed, setClosed] = useDayClosed(todayISO())
+  const [opened, setOpened] = useState(false)
+  const close = useCloseDay(
+    () => {
+      setEditing(false)
+      setClosed(true)
+    },
+    () => setClosed(false),
+  )
 
   if (closed && !saved && !editing) {
     return (
@@ -87,6 +94,20 @@ function CloseDay({ saved, usual }: { saved: string | null; usual: number[] }) {
           Editar
         </button>
       </section>
+    )
+  }
+
+  if (!late && !opened && !editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpened(true)}
+        className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 text-left text-sm font-medium"
+      >
+        <Moon className="size-4 shrink-0 text-primary" aria-hidden />
+        <span className="flex-1">Fechar o dia</span>
+        <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+      </button>
     )
   }
 
