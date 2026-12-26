@@ -1,0 +1,432 @@
+"""Módulo "investimentos": quanto há, quanto rendeu de verdade e quanto deve render.
+
+A estimativa anda sozinha pelo CDI; o saldo que a pessoa informa sempre vale mais que ela.
+"""
+
+import logging
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from typing import Any
+
+from jarvis.core.command import Response
+from jarvis.core.database import Database
+from jarvis.core.errors import JarvisError
+from jarvis.core.module import Context, Module, action
+from jarvis.core.text import plain
+from jarvis.modules.finance.money import format_brl, to_cents
+from jarvis.modules.investments import cdi, migrations
+from jarvis.modules.investments.fund import (
+    Cdi,
+    Result,
+    annual_growth,
+    automatic,
+    project,
+    simulate,
+)
+from jarvis.modules.investments.models import (
+    CdiArgs,
+    EditInvestmentArgs,
+    Investment,
+    InvestmentIdArgs,
+    InvestmentKind,
+    InvestmentMoveArgs,
+    InvestmentPlanArgs,
+    InvestmentUpdateArgs,
+    Move,
+    MoveKind,
+    NewInvestmentArgs,
+    NoArgs,
+    Plan,
+    Portfolio,
+    RemoveMoveArgs,
+)
+from jarvis.modules.investments.repository import InvestmentRepository, InvestmentRow
+
+log = logging.getLogger(__name__)
+
+SHOWN_MOVES = 12
+RETRY = timedelta(hours=1)
+# O Banco Central entrega no máximo 10 anos por pedido.
+OLDEST = timedelta(days=3600)
+
+
+def percent(rate: int) -> str:
+    """11000 → "110%"; 1365 → "13,65%"."""
+    return f"{rate / 100:.2f}".rstrip("0").rstrip(".").replace(".", ",") + "%"
+
+
+def _rate(value: Decimal | None) -> int | None:
+    return None if value is None else round(value * 100)
+
+
+def terms(kind: InvestmentKind, rate: int | None) -> str:
+    if rate is None:
+        return "previdência" if kind is InvestmentKind.pension else "sem taxa combinada"
+    unit = "ao ano" if kind is InvestmentKind.fixed else "do CDI"
+    return f"{percent(rate)} {unit}"
+
+
+def _line(item: Investment) -> str:
+    text = f"{item.name} ({terms(item.kind, item.rate)}): {format_brl(item.value_cents)}"
+    if item.estimated:
+        text += " ESTIMADO"
+    if item.confirmed_date and item.confirmed_cents is not None:
+        text += f", saldo real de {item.confirmed_date:%d/%m}: {format_brl(item.confirmed_cents)}"
+    text += f"; rendeu {format_brl(item.earned_cents)} até hoje"
+    if item.company_cents:
+        text += f"; a empresa pôs {format_brl(item.company_cents)}"
+    if item.net_cents is not None:
+        text += f"; tirando o imposto, cerca de {format_brl(item.net_cents)}"
+    if item.real_rate is not None:
+        text += f"; na prática, {percent(item.real_rate)} do CDI"
+    if item.plan and item.plan.own_cents + item.plan.company_cents:
+        text += f"; aporte automático de {format_brl(item.plan.own_cents)} por mês"
+        if item.plan.company_cents:
+            text += f" mais {format_brl(item.plan.company_cents)} da empresa"
+    return text
+
+
+def portfolio_text(data: Portfolio) -> str:
+    if not data.investments:
+        return "Nenhum investimento cadastrado. Cadastre em Finanças → Investimentos."
+    lines = [
+        f"Total investido hoje: {format_brl(data.total_cents)}"
+        f" ({format_brl(data.pension_cents)} em previdência)."
+        f" Rendimento até hoje: {format_brl(data.earned_cents)}."
+    ]
+    lines += [f"- {_line(i)}" for i in data.investments]
+    if data.cdi is None:
+        lines.append("Falta a taxa do CDI para estimar o rendimento.")
+    else:
+        lines.append(f"CDI: {percent(data.cdi)} ao ano.")
+    ahead = ", ".join(
+        f"{p.years} ano{'s' if p.years > 1 else ''} {format_brl(p.total_cents)}"
+        for p in data.projections
+    )
+    lines.append(f"PROJEÇÃO com a taxa e os aportes de hoje, sem imposto: {ahead}.")
+    return "\n".join(lines)
+
+
+class InvestmentsModule(Module):
+    name = "investimentos"
+
+    def __init__(self, fetch: cdi.Fetch = cdi.fetch) -> None:
+        self._fetch = fetch
+        self._last_try: datetime | None = None
+
+    def init(self, db: Database) -> None:
+        for version, sql in enumerate(migrations.ALL, start=1):
+            db.migrate(self.name, version, sql)
+
+    # --- CDI ---
+
+    def sync(self, ctx: Context) -> None:
+        """Busca o que falta do CDI, e só se houver investimento. Sem rede, tenta depois."""
+        repo = InvestmentRepository(ctx.db)
+        if not repo.all():
+            return
+        yesterday = ctx.today - timedelta(days=1)
+        while not cdi.is_business_day(yesterday):
+            yesterday -= timedelta(days=1)
+        rates = repo.rates()
+        dates = [m.date for moves in repo.moves().values() for m in moves]
+        first = max(min(dates, default=yesterday), ctx.today - OLDEST)
+        first = min(first, yesterday)  # ao menos a taxa mais recente
+        # Uma semana de folga: o primeiro dia pode cair num feriado prolongado.
+        if rates and min(rates) <= first + timedelta(days=7):
+            if max(rates) >= yesterday:
+                return
+            first = max(rates) + timedelta(days=1)
+        if self._last_try is not None and ctx.now - self._last_try < RETRY:
+            return
+        self._last_try = ctx.now
+        try:
+            found = self._fetch(first, ctx.today)
+        except JarvisError as exc:
+            log.warning("CDI: %s", exc.message)
+            return
+        with ctx.db.transaction():
+            repo.put_rates(found)
+
+    # --- Consulta ---
+
+    @staticmethod
+    def _find(ctx: Context, wanted: str) -> InvestmentRow:
+        """Pelo número ou pelo nome, sem acento; um pedaço serve se só um tiver."""
+        rows = InvestmentRepository(ctx.db).all()
+        text = plain(wanted.strip().removeprefix("#"))
+        found = [r for r in rows if text.isdigit() and r.id == int(text)]
+        found = found or [r for r in rows if plain(r.name) == text]
+        found = found or [r for r in rows if text in plain(r.name) or plain(r.name) in text]
+        if len(found) == 1:
+            return found[0]
+        names = ", ".join(r.name for r in found or rows) or "nenhum"
+        problem = (
+            "Mais de um investimento parecido" if found else f"Investimento “{wanted}” não achado"
+        )
+        raise JarvisError(f"{problem}. Cadastrados: {names}.")
+
+    @staticmethod
+    def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list[Move]]:
+        repo = InvestmentRepository(ctx.db)
+        moves = [
+            *repo.moves().get(row.id, []),
+            *automatic(repo.plans().get(row.id, []), until),
+        ]
+        return simulate(row.kind, row.rate, moves, Cdi(repo.rates()), until), moves
+
+    def _investment(self, ctx: Context, row: InvestmentRow, now: Cdi) -> Investment:
+        result, moves = self._result(ctx, row, ctx.today)
+        plans = InvestmentRepository(ctx.db).plans().get(row.id, [])
+        value = round(result.value)
+        rent = row.kind in (InvestmentKind.cdi, InvestmentKind.fixed)
+        current = now.last[1] if now.last else None
+        growth = annual_growth(row.kind, row.rate, result.real_rate, current)
+        return Investment(
+            id=row.id,
+            name=row.name,
+            kind=row.kind,
+            rate=row.rate,
+            taxed=row.taxed,
+            note=row.note,
+            plan=plans[-1] if plans else None,
+            value_cents=value,
+            estimated=value != round(result.flat),
+            has_estimate=growth != 0,
+            confirmed_cents=result.confirmed[1] if result.confirmed else None,
+            confirmed_date=result.confirmed[0] if result.confirmed else None,
+            own_cents=result.own,
+            company_cents=result.company,
+            withdrawn_cents=result.withdrawn,
+            earned_cents=result.earned,
+            net_cents=round(result.value - result.tax) if rent and row.taxed else None,
+            real_rate=result.real_rate,
+            moves=sorted(moves, key=lambda m: (m.date, m.id or 0), reverse=True)[:SHOWN_MOVES],
+        )
+
+    def _portfolio(self, ctx: Context) -> Portfolio:
+        repo = InvestmentRepository(ctx.db)
+        rates = Cdi(repo.rates())
+        items = [self._investment(ctx, row, rates) for row in repo.all()]
+        current = rates.last[1] if rates.last else None
+        plans = [i.plan for i in items if i.plan is not None]
+        return Portfolio(
+            investments=items,
+            total_cents=sum(i.value_cents for i in items),
+            pension_cents=sum(i.value_cents for i in items if i.kind is InvestmentKind.pension),
+            own_cents=sum(i.own_cents for i in items),
+            company_cents=sum(i.company_cents for i in items),
+            withdrawn_cents=sum(i.withdrawn_cents for i in items),
+            earned_cents=sum(i.earned_cents for i in items),
+            monthly_own_cents=sum(p.own_cents for p in plans),
+            monthly_company_cents=sum(p.company_cents for p in plans),
+            cdi=current,
+            cdi_date=rates.last[0] if rates.last else None,
+            projections=project(
+                [
+                    (
+                        i.value_cents,
+                        annual_growth(i.kind, i.rate, i.real_rate, current),
+                        i.plan.own_cents + i.plan.company_cents if i.plan else 0,
+                    )
+                    for i in items
+                ]
+            ),
+        )
+
+    def _done(self, ctx: Context, message: str) -> Response[Portfolio]:
+        return Response.success(message, self._portfolio(ctx))
+
+    def ai_context(self, ctx: Context) -> str | None:
+        # Só os nomes: com os valores aqui, a IA os confundia com o que a pessoa tem guardado.
+        names = ", ".join(row.name for row in InvestmentRepository(ctx.db).all())
+        return f"Investimentos: {names}" if names else None
+
+    def describe_target(self, ctx: Context, args: Any) -> str | None:
+        if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs):
+            row = self._find(ctx, args.investment)
+            rates = Cdi(InvestmentRepository(ctx.db).rates())
+            return _line(self._investment(ctx, row, rates))
+        return None
+
+    @action(
+        "resumo",
+        "Investimentos: valor de cada um, rendimento, previdência, CDI de hoje e projeção",
+        args=NoArgs,
+        result=Portfolio,
+        needs_ok=False,
+        reads=True,
+    )
+    def resumo(self, ctx: Context, args: NoArgs) -> Response[Portfolio]:
+        data = self._portfolio(ctx)
+        return Response.success(portfolio_text(data), data)
+
+    # --- Mudanças ---
+
+    @staticmethod
+    def _refuse_repeated(repo: InvestmentRepository, name: str, but: int | None) -> None:
+        if any(plain(r.name) == plain(name) and r.id != but for r in repo.all()):
+            raise JarvisError(f"Já existe um investimento chamado {name}.")
+
+    @staticmethod
+    def _day(ctx: Context, day: date | None) -> date:
+        if day is not None and day > ctx.today:
+            raise JarvisError("Esse dia ainda não chegou.")
+        return day or ctx.today
+
+    @action(
+        "novo",
+        "Cadastra um investimento que a pessoa JÁ TEM ou acabou de abrir, com o saldo de hoje",
+        args=NewInvestmentArgs,
+        result=Portfolio,
+        needs_ok=False,
+    )
+    def novo(self, ctx: Context, args: NewInvestmentArgs) -> Response[Portfolio]:
+        repo = InvestmentRepository(ctx.db)
+        balance = to_cents(args.balance)
+        invested = to_cents(args.invested) if args.invested is not None else balance
+        row = InvestmentRow(0, args.name, args.kind, _rate(args.rate), args.taxed, args.note)
+        with ctx.db.transaction():
+            self._refuse_repeated(repo, args.name, None)
+            new = repo.add(row, ctx.now)
+            if invested:
+                repo.add_move(new, ctx.today, MoveKind.own, invested)
+            repo.add_move(new, ctx.today, MoveKind.balance, balance)
+        return self._done(ctx, f"{args.name}: {format_brl(balance)}, {terms(row.kind, row.rate)}.")
+
+    @action(
+        "movimentar",
+        "Registra dinheiro que a pessoa COLOCOU (own) ou RETIROU (withdraw) de um investimento",
+        args=InvestmentMoveArgs,
+        result=Portfolio,
+        needs_ok=False,
+    )
+    def movimentar(self, ctx: Context, args: InvestmentMoveArgs) -> Response[Portfolio]:
+        day = self._day(ctx, args.date)
+        cents = to_cents(args.amount)
+        with ctx.db.transaction():
+            row = self._find(ctx, args.investment)
+            if args.kind is MoveKind.withdraw:
+                has = round(self._result(ctx, row, day)[0].value)
+                if cents > has:
+                    raise JarvisError(
+                        f"{row.name} tem {format_brl(has)} em {day:%d/%m}, menos que"
+                        f" {format_brl(cents)}. Se o saldo real é outro, atualize ele antes."
+                    )
+            InvestmentRepository(ctx.db).add_move(row.id, day, args.kind, cents)
+        what = {
+            MoveKind.own: "Aporte",
+            MoveKind.company: "Aporte da empresa",
+            MoveKind.withdraw: "Retirada",
+        }[args.kind]
+        return self._done(ctx, f"{what} de {format_brl(cents)} em {row.name}, {day:%d/%m}.")
+
+    @action(
+        "atualizar",
+        "Grava o número REAL de um investimento: o saldo que aparece no banco (balance) ou quanto"
+        " rendeu desde o último saldo (earned)",
+        args=InvestmentUpdateArgs,
+        result=Portfolio,
+        needs_ok=False,
+    )
+    def atualizar(self, ctx: Context, args: InvestmentUpdateArgs) -> Response[Portfolio]:
+        day = self._day(ctx, args.date)
+        with ctx.db.transaction():
+            row = self._find(ctx, args.investment)
+            before = self._result(ctx, row, day)[0]
+            if args.balance is not None:
+                balance = to_cents(args.balance)
+            else:
+                assert args.earned is not None
+                balance = round(before.flat) + to_cents(args.earned)
+            InvestmentRepository(ctx.db).add_move(row.id, day, MoveKind.balance, balance)
+        text = f"{row.name}: {format_brl(balance)} em {day:%d/%m}."
+        guess = round(before.value)
+        if before.confirmed is not None and before.confirmed[0] < day:
+            gain = balance - round(before.flat)
+            verb = "Rendeu" if gain >= 0 else "Caiu"
+            text += f" {verb} {format_brl(abs(gain))} desde {before.confirmed[0]:%d/%m}"
+            if guess != round(before.flat):
+                text += f"; a estimativa era {format_brl(guess - round(before.flat))}"
+            text += "."
+        return self._done(ctx, text)
+
+    @action(
+        "editar",
+        "Corrige nome, tipo, taxa ou observação de um investimento",
+        args=EditInvestmentArgs,
+        result=Portfolio,
+        for_ai=False,
+    )
+    def editar(self, ctx: Context, args: EditInvestmentArgs) -> Response[Portfolio]:
+        repo = InvestmentRepository(ctx.db)
+        with ctx.db.transaction():
+            row = self._find(ctx, str(args.id))
+            self._refuse_repeated(repo, args.name, row.id)
+            repo.replace(
+                InvestmentRow(row.id, args.name, args.kind, _rate(args.rate), args.taxed, args.note)
+            )
+        return self._done(ctx, f"Investimento corrigido: {args.name}.")
+
+    @action(
+        "aporte_automatico",
+        "Define o aporte de todo mês, da pessoa e da empresa. Vale de amanhã em diante",
+        args=InvestmentPlanArgs,
+        result=Portfolio,
+        for_ai=False,
+    )
+    def aporte_automatico(self, ctx: Context, args: InvestmentPlanArgs) -> Response[Portfolio]:
+        own, company = to_cents(args.own), to_cents(args.company)
+        # De amanhã em diante: o saldo informado hoje já tem o que entrou hoje.
+        start = ctx.today + timedelta(days=1)
+        with ctx.db.transaction():
+            row = self._find(ctx, str(args.id))
+            InvestmentRepository(ctx.db).set_plan(
+                row.id, Plan(from_date=start, own_cents=own, company_cents=company, day=args.day)
+            )
+        if own + company == 0:
+            return self._done(ctx, f"{row.name}: sem aporte automático.")
+        extra = f" mais {format_brl(company)} da empresa" if company else ""
+        return self._done(
+            ctx, f"{row.name}: {format_brl(own)}{extra}, todo dia {args.day}, a partir de amanhã."
+        )
+
+    @action(
+        "remover_movimento",
+        "Apaga um movimento lançado errado",
+        args=RemoveMoveArgs,
+        result=Portfolio,
+        text_arg="id",
+        for_ai=False,
+    )
+    def remover_movimento(self, ctx: Context, args: RemoveMoveArgs) -> Response[Portfolio]:
+        if not InvestmentRepository(ctx.db).remove_move(args.id):
+            raise JarvisError(f"Movimento #{args.id} não encontrado.")
+        return self._done(ctx, "Movimento apagado.")
+
+    @action(
+        "remover",
+        "Apaga um investimento e todo o histórico dele",
+        args=InvestmentIdArgs,
+        result=Portfolio,
+        text_arg="id",
+        for_ai=False,
+    )
+    def remover(self, ctx: Context, args: InvestmentIdArgs) -> Response[Portfolio]:
+        row = self._find(ctx, str(args.id))
+        InvestmentRepository(ctx.db).remove(row.id)
+        return self._done(ctx, f"Investimento apagado: {row.name}.")
+
+    @action(
+        "definir_cdi",
+        "Informa o CDI de hoje à mão, para quando o Banco Central não responde",
+        args=CdiArgs,
+        result=Portfolio,
+        text_arg="rate",
+        for_ai=False,
+    )
+    def definir_cdi(self, ctx: Context, args: CdiArgs) -> Response[Portfolio]:
+        rate = _rate(args.rate)
+        assert rate is not None
+        InvestmentRepository(ctx.db).put_rates({ctx.today: rate})
+        return self._done(ctx, f"CDI: {percent(rate)} ao ano.")

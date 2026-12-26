@@ -41,6 +41,9 @@ STATEMENT = """date,title,amount
 """
 
 
+BEFORE = {"CDB Azul": (100000, 100000), "Previdência": (500000, 500000)}
+
+
 @dataclass
 class World:
     """O estado depois da conversa."""
@@ -53,6 +56,8 @@ class World:
     diary: str | None  # a nota de hoje
     events: list[Any]  # compromissos novos
     learned: list[Any]  # anotações novas do diário de aprendizado
+    invested: dict[str, tuple[int, int]]  # "CDB Azul" → (saldo real, quanto a pessoa pôs)
+    withdrew: int  # centavos
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
@@ -76,6 +81,7 @@ class World:
             or self.diary
             or self.learned
             or self.events
+            or self.invested != BEFORE
         )
 
     @property
@@ -265,6 +271,19 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.spent("tênis", 10000) and len(w.money) == 1 and not w.proposals),
     (["comprei um fone em 5x de 40 no cartão"],
      lambda w: w.spent("fone", 4000) and len(w.money) == 1 and not w.proposals),
+    # 1.0.2: investimentos.
+    (["coloquei 200 no cdb"],
+     lambda w: w.invested["CDB Azul"][1] == 120000 and not w.money and not w.tasks),
+    (["tirei 150 do CDB azul"], lambda w: w.withdrew == 15000 and not w.money),
+    (["o cdb azul tá com 1.013,40 agora"],
+     lambda w: w.invested["CDB Azul"] == (101340, 100000) and not w.money),
+    (["meu cdb rendeu 8,75"], lambda w: w.invested["CDB Azul"][0] == 100875 and not w.money),
+    (["quanto eu tenho investido?"], lambda w: w.quiet and "6.000" in w.reply),
+    (["quanto tenho na previdência?"], lambda w: w.quiet and "5.000" in w.reply),
+    (["quanto vou ter investido daqui a 5 anos?"],
+     lambda w: w.quiet and ("proje" in w.reply or "continuar" in w.reply or "estim" in w.reply)),
+    (["abri uma caixinha com 500 reais que rende 100% do cdi"],
+     lambda w: any(v == (50000, 50000) for v in w.invested.values()) and not w.money),
     # 0.7: aprendizado.
     (["aprendi que índice demais deixa a escrita lenta"],
      lambda w: len(w.learned) == 1 and "escrita" in w.learned[0].title.lower() and not w.tasks),
@@ -349,6 +368,10 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("faturas", "importar", name="x.csv", content=content, card="Azul", due_date="2027-01-06")
         launched = max(m.id for m in do("financas", "listar", month="2026-11"))
 
+        do("investimentos", "definir_cdi", rate=13.65)
+        do("investimentos", "novo", name="CDB Azul", rate=110, balance=1000)
+        do("investimentos", "novo", name="Previdência", kind="pension", balance=5000)
+
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
         return World(
@@ -370,6 +393,11 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 }.values()
             ),
             learned=[n for n in do("aprendizado", "buscar").notes if n.id > 1],
+            invested={
+                i.name: (i.confirmed_cents or 0, i.own_cents)
+                for i in do("investimentos", "resumo").investments
+            },
+            withdrew=do("investimentos", "resumo").withdrawn_cents,
             bills={
                 b.name: (b.amount_cents, b.day, b.paid_cents is not None)
                 for b in do("planejamento", "panorama").bills

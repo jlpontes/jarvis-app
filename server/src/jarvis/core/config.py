@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     # Mandar avisos sozinho. Vazio = só em produção: o `make dev` não deve avisar em dobro.
     notices: bool | None = None
 
+    # Buscar o CDI no Banco Central quando houver investimentos. Vazio = só em produção.
+    cdi: bool | None = None
+
     # Cookie só por HTTPS. Vazio = ligado em produção. Desligue apenas quando o Jarvis é
     # aberto em http://localhost, no próprio computador (o Safari recusa o cookie seguro ali).
     cookie_secure: bool | None = None
@@ -113,6 +116,10 @@ class Settings(BaseSettings):
     @property
     def use_notices(self) -> bool:
         return self.env is Environment.production if self.notices is None else self.notices
+
+    @property
+    def use_cdi(self) -> bool:
+        return self.env is Environment.production if self.cdi is None else self.cdi
 
     @property
     def use_secure_cookie(self) -> bool:

@@ -12,6 +12,11 @@ from jarvis.core.text import plain
 from jarvis.modules.agenda.models import CreateArgs
 from jarvis.modules.finance.models import AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
+from jarvis.modules.investments.models import (
+    InvestmentMoveArgs,
+    InvestmentUpdateArgs,
+    NewInvestmentArgs,
+)
 from jarvis.modules.planning.models import NewBillArgs, PayBillArgs
 from jarvis.modules.routine.models import CheckinArgs
 from jarvis.modules.tasks.models import AddTaskArgs
@@ -71,6 +76,20 @@ def _moment_of(args: BaseModel) -> tuple[date | None, list[str]]:
     return None, []
 
 
+def _values_of(args: BaseModel) -> list[Decimal]:
+    """Os números que a pessoa precisa ter dito para a IA gravar sozinha."""
+    match args:
+        case AddTransactionArgs() | NewBillArgs() | PayBillArgs() | InvestmentMoveArgs():
+            values = [args.amount]
+        case InvestmentUpdateArgs():
+            values = [args.balance, args.earned]
+        case NewInvestmentArgs():
+            values = [args.balance, args.invested, args.rate]
+        case _:
+            values = []
+    return [value for value in values if value]
+
+
 def _clocks_said(user_texts: Iterable[str], now: datetime) -> set[str]:
     return {o for text in user_texts for c in clocks_in(text, now) for o in c.options}
 
@@ -81,10 +100,9 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
     Um modelo local às vezes inventa ou troca um valor ou uma hora. Se não está no que a pessoa
     escreveu, vira proposta.
     """
-    if isinstance(args, AddTransactionArgs | NewBillArgs | PayBillArgs) and args.amount is not None:
-        said = {amount for text in user_texts for amount in amounts_in(text)}
-        if args.amount not in said:
-            return "o valor não aparece na mensagem"
+    user_texts = list(user_texts)
+    if not set(_values_of(args)) <= {n for text in user_texts for n in amounts_in(text)}:
+        return "o valor não aparece na mensagem"
     _, clocks = _moment_of(args)
     if clocks and not set(clocks) <= _clocks_said(user_texts, now):
         return "a hora não aparece na mensagem"

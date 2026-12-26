@@ -1,0 +1,339 @@
+"""Investimentos. Todos os valores são inventados. FIXED_NOW é terça-feira, 17/11/2026."""
+
+from collections.abc import Iterator
+from datetime import date, datetime, timedelta
+from typing import Any
+
+import pytest
+
+from jarvis.assistant.guards import doubt_about
+from jarvis.core.database import Database
+from jarvis.core.errors import JarvisError
+from jarvis.core.module import Context
+from jarvis.modules.investments.cdi import is_business_day, parse
+from jarvis.modules.investments.fund import (
+    Cdi,
+    automatic,
+    daily,
+    income_tax,
+    project,
+    simulate,
+)
+from jarvis.modules.investments.models import (
+    InvestmentKind,
+    InvestmentMoveArgs,
+    InvestmentUpdateArgs,
+    Move,
+    MoveKind,
+    NewInvestmentArgs,
+    Plan,
+)
+from jarvis.modules.investments.module import InvestmentsModule, percent
+from tests.conftest import FIXED_NOW, Dispatch
+
+CDI = InvestmentKind.cdi
+JAN = date(2026, 1, 5)
+RATES = Cdi({JAN: 1365})
+
+
+def ok(dispatch: Dispatch, action: str, module: str = "investimentos", **args: Any) -> Any:
+    response = dispatch(module, action, **args)
+    assert response.ok, response.message
+    return response
+
+
+def later(days: int) -> datetime:
+    return FIXED_NOW + timedelta(days=days)
+
+
+def move(day: date, kind: str, cents: int) -> Move:
+    return Move(id=1, date=day, kind=MoveKind(kind), amount_cents=cents)
+
+
+# --- O CDI ---
+
+
+def test_banks_close_on_weekends_and_national_holidays() -> None:
+    closed = ["2026-02-16", "2026-02-17", "2026-04-03", "2026-06-04", "2026-11-20", "2026-12-25"]
+    assert not any(is_business_day(date.fromisoformat(d)) for d in [*closed, "2026-11-21"])
+    assert is_business_day(date(2026, 2, 18)) and is_business_day(date(2026, 11, 19))
+
+
+def test_reads_the_central_bank_answer() -> None:
+    body = b'[{"data":"22/12/2026","valor":"13.65"},{"data":"23/12/2026","valor":"0"}]'
+    assert parse(body) == {date(2026, 12, 22): 1365}
+
+
+def test_the_rate_of_each_day() -> None:
+    rates = Cdi({date(2026, 1, 10): 1400, date(2026, 6, 10): 1300})
+    assert rates.on(date(2026, 1, 1)) == 1400  # antes da primeira conhecida
+    assert rates.on(date(2026, 6, 9)) == 1400 and rates.on(date(2026, 12, 1)) == 1300
+
+
+# --- As contas ---
+
+
+def test_252_business_days_make_the_annual_rate() -> None:
+    day, count = JAN, 0
+    while count < 252:
+        count += is_business_day(day)
+        day += timedelta(days=1)
+    result = simulate(CDI, 10_000, [move(JAN, "own", 1_000_00)], RATES, day)
+    assert round(result.value) == 1_136_50
+    fixed = simulate(InvestmentKind.fixed, 1000, [move(JAN, "own", 1_000_00)], Cdi({}), day)
+    assert round(fixed.value) == 1_100_00
+
+
+def test_part_of_the_cdi_multiplies_the_daily_rate() -> None:
+    until = date(2026, 1, 6)
+    result = simulate(CDI, 11_000, [move(JAN, "own", 100_000_00)], RATES, until)
+    assert result.value == pytest.approx(100_000_00 * (1 + daily(1365) * 1.1))
+
+
+def test_the_real_balance_wins_and_the_estimate_restarts_from_it() -> None:
+    moves = [move(JAN, "own", 1_000_00), move(date(2026, 3, 2), "balance", 1_050_00)]
+    at = simulate(CDI, 10_000, moves, RATES, date(2026, 3, 2))
+    assert round(at.value) == 1_050_00 and at.earned == 50_00
+    after = simulate(CDI, 10_000, moves, RATES, date(2026, 3, 3))
+    assert after.value == pytest.approx(1_050_00 * (1 + daily(1365)))
+
+
+def test_money_in_and_out_is_not_earnings() -> None:
+    moves = [
+        move(JAN, "own", 1_000_00),
+        move(date(2026, 2, 2), "own", 500_00),
+        move(date(2026, 2, 3), "company", 200_00),
+        move(date(2026, 2, 4), "withdraw", 300_00),
+        move(date(2026, 3, 2), "balance", 1_430_00),
+    ]
+    result = simulate(CDI, 10_000, moves, RATES, date(2026, 3, 2))
+    assert (result.own, result.company, result.withdrawn) == (1_500_00, 200_00, 300_00)
+    assert result.earned == 30_00
+
+
+def test_measures_how_much_of_the_cdi_it_really_earned() -> None:
+    # O dobro do CDI num período: sem taxa combinada, é essa média que passa a valer.
+    until = date(2026, 3, 2)
+    full = simulate(CDI, 20_000, [move(JAN, "own", 1_000_00)], RATES, until)
+    moves = [
+        move(JAN, "own", 1_000_00),
+        move(JAN, "balance", 1_000_00),
+        move(until, "balance", round(full.value)),
+    ]
+    result = simulate(InvestmentKind.pension, None, moves, RATES, until)
+    assert result.real_rate == pytest.approx(20_000, rel=0.03)
+    ahead = simulate(InvestmentKind.pension, None, moves, RATES, date(2026, 3, 3))
+    assert ahead.value > result.value
+    # Dois saldos na mesma semana dizem pouco.
+    few = [*moves[:2], move(date(2026, 1, 8), "balance", 1_010_00)]
+    assert simulate(CDI, 10_000, few, RATES, until).real_rate is None
+
+
+def test_weekly_updates_add_up_to_a_measure() -> None:
+    moves = [move(JAN, "own", 1_000_00)]
+    for week in range(1, 6):
+        moves.append(move(JAN + timedelta(weeks=week), "balance", 1_000_00 + week * 3_00))
+    assert simulate(CDI, 10_000, moves, RATES, date(2026, 2, 9)).real_rate is not None
+
+
+def test_income_tax_falls_with_time_and_ignores_losses() -> None:
+    assert [round(income_tax(100, d), 1) for d in (180, 181, 361, 721)] == [22.5, 20, 17.5, 15]
+    assert income_tax(-10, 1) == 0
+
+
+def test_a_withdrawal_takes_the_oldest_money_first() -> None:
+    moves = [
+        move(JAN, "own", 100_00),
+        move(date(2026, 2, 2), "own", 100_00),
+        move(date(2026, 2, 3), "withdraw", 100_00),
+    ]
+    lots = simulate(InvestmentKind.other, None, moves, Cdi({}), date(2026, 2, 3)).lots
+    assert [(lot.day, round(lot.cost)) for lot in lots] == [(date(2026, 2, 2), 100_00)]
+
+
+def test_automatic_deposits_keep_the_past_when_the_amount_changes() -> None:
+    plans = [
+        Plan(from_date=date(2026, 1, 20), own_cents=100, company_cents=50, day=31),
+        Plan(from_date=date(2026, 3, 1), own_cents=200, company_cents=0, day=5),
+    ]
+    found = [(m.date.isoformat(), m.kind.value, m.amount_cents) for m in automatic(plans, JAN)]
+    assert found == []
+    found = [
+        (m.date.isoformat(), m.kind.value, m.amount_cents)
+        for m in automatic(plans, date(2026, 3, 10))
+    ]
+    assert found == [
+        ("2026-01-31", "own", 100),
+        ("2026-01-31", "company", 50),
+        ("2026-02-28", "own", 100),
+        ("2026-02-28", "company", 50),
+        ("2026-03-05", "own", 200),
+    ]
+
+
+def test_projection_with_and_without_growth() -> None:
+    one = project([(1_000_00, 0.10, 0), (0, 0.0, 100_00)])[0]
+    assert (one.years, one.total_cents, one.put_cents) == (1, 1_100_00 + 1_200_00, 2_200_00)
+
+
+# --- As ações ---
+
+
+def test_new_investment_estimates_from_the_next_day(dispatch: Dispatch) -> None:
+    ok(dispatch, "definir_cdi", rate="13,65%")
+    new = ok(dispatch, "novo", name="CDB Azul", rate="110% do CDI", balance=1000, invested=900)
+    assert new.message == "CDB Azul: R$ 1.000,00, 110% do CDI."
+    item = new.data.investments[0]
+    assert (item.value_cents, item.earned_cents, item.estimated) == (1_000_00, 100_00, False)
+    assert item.rate == 11_000
+    # Mandar os mesmos argumentos já validados não muda a taxa (a API valida duas vezes).
+    month = ok(dispatch, "resumo", now=later(30)).data.investments[0]
+    assert month.estimated and 1_010_00 < month.value_cents < 1_013_00
+    assert month.net_cents is not None and month.net_cents < month.value_cents
+
+
+def test_real_numbers_as_a_balance_or_as_earnings(dispatch: Dispatch) -> None:
+    ok(dispatch, "definir_cdi", rate=13.65)
+    ok(dispatch, "novo", name="CDB Azul", rate=100, balance=1000)
+    ok(dispatch, "movimentar", investment="cdb", amount=200, now=later(5))
+    told = ok(dispatch, "atualizar", investment="azul", earned="9,50", now=later(30))
+    assert "CDB Azul: R$ 1.209,50 em 17/12. Rendeu R$ 9,50 desde 17/11" in told.message
+    assert "a estimativa era R$ 1" in told.message
+    again = ok(dispatch, "atualizar", investment="azul", balance=1205, now=later(30))
+    assert again.data.investments[0].earned_cents == 5_00  # corrigir no mesmo dia troca o saldo
+    fall = ok(dispatch, "atualizar", investment="azul", balance=1200, now=later(40))
+    assert "Caiu R$ 5,00" in fall.message
+
+
+def test_cannot_take_more_than_there_is(dispatch: Dispatch) -> None:
+    ok(dispatch, "novo", name="Caixinha", rate=100, balance=100)
+    refused = dispatch("investimentos", "movimentar", investment="1", amount=150, kind="withdraw")
+    assert not refused.ok and "menos que R$ 150,00" in refused.message
+    ok(dispatch, "movimentar", investment="1", amount=100, kind="withdraw")
+    assert ok(dispatch, "resumo").data.total_cents == 0
+
+
+def test_pension_with_the_company_part(dispatch: Dispatch) -> None:
+    ok(dispatch, "definir_cdi", rate=13.65)
+    new = ok(dispatch, "novo", name="Previdência", kind="pension", balance=5000).data
+    pension = new.investments[0].id
+    ok(dispatch, "aporte_automatico", id=pension, own=300, company="300,00", day=20)
+    data = ok(dispatch, "resumo", now=later(35)).data  # 20/11 e 20/12 já passaram
+    item = data.investments[0]
+    assert (item.own_cents, item.company_cents) == (5_600_00, 600_00)
+    assert item.value_cents == 6_200_00 and not item.has_estimate
+    assert (data.pension_cents, data.monthly_company_cents) == (6_200_00, 300_00)
+    assert data.projections[0].put_cents == 6_200_00 + 12 * 600_00
+    # Zerar para de somar, e o que já entrou fica.
+    ok(dispatch, "aporte_automatico", id=pension, own=0, day=20, now=later(35))
+    assert ok(dispatch, "resumo", now=later(90)).data.total_cents == 6_200_00
+
+
+@pytest.mark.parametrize(
+    ("action", "args", "message"),
+    [
+        ("novo", {"name": "X", "balance": 1}, "Falta a taxa"),
+        ("novo", {"name": "X", "balance": 1, "rate": "muito"}, "Taxa inválida"),
+        ("novo", {"name": "cdb azul", "balance": 1, "rate": 100}, "Já existe"),
+        ("movimentar", {"investment": "poupança", "amount": 1}, "não achado"),
+        ("movimentar", {"investment": "cd", "amount": 1}, "Mais de um"),
+        ("movimentar", {"investment": "1", "amount": 1, "date": "2027-01-01"}, "não chegou"),
+        ("movimentar", {"investment": "1", "amount": 1, "kind": "balance"}, "use atualizar"),
+        ("atualizar", {"investment": "1"}, "um dos dois"),
+        ("remover_movimento", {"id": 999}, "não encontrado"),
+    ],
+)
+def test_refuses_with_a_reason(
+    dispatch: Dispatch, action: str, args: dict[str, Any], message: str
+) -> None:
+    ok(dispatch, "novo", name="CDB Azul", rate=100, balance=100)
+    ok(dispatch, "novo", name="CDB Verde", rate=100, balance=100)
+    response = dispatch("investimentos", action, **args)
+    assert not response.ok and message in response.message
+
+
+def test_edit_and_remove(dispatch: Dispatch) -> None:
+    ok(dispatch, "novo", name="LCI", rate=90, balance=100)
+    edited = ok(dispatch, "editar", id=1, name="LCI Sol", rate=95, taxed=False).data
+    assert (edited.investments[0].name, edited.investments[0].net_cents) == ("LCI Sol", None)
+    balance = next(m for m in edited.investments[0].moves if m.kind == "balance")
+    ok(dispatch, "remover_movimento", id=balance.id)
+    assert ok(dispatch, "remover", id=1).data.investments == []
+
+
+def test_investing_is_not_spending(dispatch: Dispatch) -> None:
+    ok(dispatch, "novo", name="CDB", rate=100, balance=100)
+    ok(dispatch, "movimentar", investment="cdb", amount=50)
+    assert ok(dispatch, "listar", "financas").data == []
+
+
+# --- A busca do CDI ---
+
+
+class Bank:
+    def __init__(self) -> None:
+        self.asked: list[tuple[date, date]] = []
+        self.fails = False
+
+    def __call__(self, start: date, end: date) -> dict[date, int]:
+        self.asked.append((start, end))
+        if self.fails:
+            raise JarvisError("Sem resposta do Banco Central.")
+        days = [start + timedelta(days=i) for i in range((end - start).days)]
+        return {d: 1365 for d in days if is_business_day(d)}
+
+
+@pytest.fixture
+def bank(db: Database) -> Iterator[tuple[Bank, InvestmentsModule]]:
+    bank = Bank()
+    module = InvestmentsModule(bank)
+    module.init(db)
+    yield bank, module
+
+
+def test_asks_the_bank_only_for_what_is_missing(
+    bank: tuple[Bank, InvestmentsModule], db: Database, settings: Any
+) -> None:
+    server, module = bank
+
+    def sync(now: datetime) -> None:
+        module.sync(Context.create(db, settings.zone, now))
+
+    sync(FIXED_NOW)
+    assert server.asked == []  # sem investimento, nenhum pedido
+    db.execute(
+        "INSERT INTO investments (name, kind, rate, created_at) VALUES ('X', 'cdi', 10000, '')"
+    )
+    db.execute(
+        "INSERT INTO investment_moves (investment_id, date, kind, amount_cents)"
+        " VALUES (1, '2026-10-05', 'own', 100)"
+    )
+    server.fails = True
+    sync(FIXED_NOW)
+    sync(FIXED_NOW + timedelta(minutes=5))
+    assert len(server.asked) == 1  # sem resposta: espera uma hora
+    server.fails = False
+    sync(FIXED_NOW + timedelta(hours=2))
+    sync(FIXED_NOW + timedelta(hours=5))
+    assert server.asked[1:] == [(date(2026, 10, 5), date(2026, 11, 17))]
+    sync(FIXED_NOW + timedelta(days=1))
+    assert server.asked[-1] == (date(2026, 11, 17), date(2026, 11, 18))
+
+
+def test_percent_text() -> None:
+    assert [percent(r) for r in (11_000, 1365, 10_050)] == ["110%", "13,65%", "100,5%"]
+
+
+def test_the_ai_only_writes_numbers_the_person_said() -> None:
+    def doubt(args: Any, text: str) -> str | None:
+        return doubt_about(args, [text], FIXED_NOW)
+
+    move = InvestmentMoveArgs.model_validate({"investment": "cdb", "amount": 200})
+    assert doubt(move, "coloquei 200 no cdb") is None
+    assert doubt(move, "coloquei um dinheiro no cdb")
+    earned = InvestmentUpdateArgs.model_validate({"investment": "cdb", "earned": "8,75"})
+    assert doubt(earned, "meu cdb rendeu 8,75") is None
+    assert doubt(earned, "meu cdb rendeu bem")
+    new = NewInvestmentArgs.model_validate({"name": "CDB", "rate": 110, "balance": 500})
+    assert doubt(new, "abri um cdb com 500 a 110% do cdi") is None
+    assert doubt(new, "abri um cdb com 500")  # a taxa foi inventada
