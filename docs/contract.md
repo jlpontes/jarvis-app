@@ -268,3 +268,15 @@ todo.
 
 Os calendários vêm de `JARVIS_CALENDARS` e são buscados a cada 15 minutos. O endereço nunca aparece
 em resposta, erro ou log.
+
+## Módulo `busca`
+
+`Hit`: `{kind, id, title, detail, date, time, amount_cents, done}`, com `kind` ∈
+`task | event | money | note | day | week`. `amount_cents` negativo é gasto. `id` `null` = um dia, uma
+semana ou um evento de calendário assinado.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `tudo` | `{text}` | `Hit[]`: até 5 de cada tipo, com todas as palavras, sem diferenciar acento |
+
+A IA não usa esta ação: ela já tem a busca de cada módulo.

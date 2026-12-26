@@ -1,9 +1,10 @@
 """Todo o SQL do módulo de finanças mora aqui."""
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 
-from jarvis.core.database import Database
+from jarvis.core.database import Database, has_words
 from jarvis.modules.finance.models import CategoryTotal, Kind, Transaction
 
 _COLUMNS = "id, kind, amount_cents, description, category, date, created_at"
@@ -64,6 +65,16 @@ class TransactionRepository:
             f"SELECT {_COLUMNS} FROM transactions WHERE substr(date, 1, 7) = ?"
             " ORDER BY date DESC, id DESC",
             (month,),
+        )
+        return [_from_row(row) for row in rows]
+
+    def search(self, words: Sequence[str], limit: int) -> list[Transaction]:
+        """Os que têm todas as palavras na descrição ou na categoria, do mais recente."""
+        rows = self._db.query(
+            f"SELECT {_COLUMNS} FROM transactions"
+            f" WHERE {has_words("description || ' ' || category", words)}"
+            " ORDER BY date DESC, id DESC LIMIT ?",
+            (*words, limit),
         )
         return [_from_row(row) for row in rows]
 

@@ -1,9 +1,10 @@
 """Todo o SQL do módulo de revisão mora aqui."""
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import date, datetime
 
-from jarvis.core.database import Database
+from jarvis.core.database import Database, has_words
 from jarvis.modules.review.models import DayNote, PastReview
 from jarvis.modules.tasks.repository import to_db_timestamp
 
@@ -27,6 +28,22 @@ class ReviewRepository:
             (start.isoformat(), end.isoformat()),
         )
         return [DayNote(date=date.fromisoformat(r["date"]), text=r["text"]) for r in rows]
+
+    def search_notes(self, words: Sequence[str], limit: int) -> list[DayNote]:
+        rows = self._db.query(
+            f"SELECT date, text FROM review_days WHERE {has_words('text', words)}"
+            " ORDER BY date DESC LIMIT ?",
+            (*words, limit),
+        )
+        return [DayNote(date=date.fromisoformat(r["date"]), text=r["text"]) for r in rows]
+
+    def search_reviews(self, words: Sequence[str], limit: int) -> list[PastReview]:
+        text = "COALESCE(learned, '') || ' ' || COALESCE(focus, '')"
+        rows = self._db.query(
+            f"SELECT * FROM review_weeks WHERE {has_words(text, words)} ORDER BY week DESC LIMIT ?",
+            (*words, limit),
+        )
+        return [_review(row) for row in rows]
 
     def note(self, day: date) -> str | None:
         found = self.notes(day, day)

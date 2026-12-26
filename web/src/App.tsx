@@ -1,20 +1,44 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { lazy, useEffect, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { RequireAuth } from '@/components/AppShell'
 import { ToastProvider } from '@/components/Toast'
 import { ApiError } from '@/api/client'
 import { installUnauthorizedHandler } from '@/features/auth/session'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { ConversationPage } from '@/features/assistant/ConversationPage'
-import { FinancePage } from '@/features/finance/FinancePage'
-import { AgendaPage } from '@/features/agenda/AgendaPage'
-import { LearningPage } from '@/features/learning/LearningPage'
-import { ReviewPage } from '@/features/review/ReviewPage'
-import { RoutinePage } from '@/features/routine/RoutinePage'
-import { RoutineSettingsPage } from '@/features/routine/RoutineSettingsPage'
-import { TasksPage } from '@/features/tasks/TasksPage'
-import { TrainingPage } from '@/features/training/TrainingPage'
 import { TodayPage } from '@/features/today/TodayPage'
+
+/** Hoje abre na hora; as outras telas vêm à parte e já ficam prontas no primeiro descanso. */
+const pages = {
+  ConversationPage: () => import('@/features/assistant/ConversationPage').then((m) => m.ConversationPage),
+  FinancePage: () => import('@/features/finance/FinancePage').then((m) => m.FinancePage),
+  AgendaPage: () => import('@/features/agenda/AgendaPage').then((m) => m.AgendaPage),
+  LearningPage: () => import('@/features/learning/LearningPage').then((m) => m.LearningPage),
+  ReviewPage: () => import('@/features/review/ReviewPage').then((m) => m.ReviewPage),
+  RoutinePage: () => import('@/features/routine/RoutinePage').then((m) => m.RoutinePage),
+  RoutineSettingsPage: () => import('@/features/routine/RoutineSettingsPage').then((m) => m.RoutineSettingsPage),
+  TasksPage: () => import('@/features/tasks/TasksPage').then((m) => m.TasksPage),
+  TrainingPage: () => import('@/features/training/TrainingPage').then((m) => m.TrainingPage),
+}
+const load = (page: () => Promise<ComponentType>) => lazy(async () => ({ default: await page() }))
+const ConversationPage = load(pages.ConversationPage)
+const FinancePage = load(pages.FinancePage)
+const AgendaPage = load(pages.AgendaPage)
+const LearningPage = load(pages.LearningPage)
+const ReviewPage = load(pages.ReviewPage)
+const RoutinePage = load(pages.RoutinePage)
+const RoutineSettingsPage = load(pages.RoutineSettingsPage)
+const TasksPage = load(pages.TasksPage)
+const TrainingPage = load(pages.TrainingPage)
+
+function usePreloadPages() {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      for (const page of Object.values(pages)) page().catch(() => {}) // sem rede: tenta de novo ao abrir
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [])
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,6 +52,7 @@ const queryClient = new QueryClient({
 installUnauthorizedHandler(queryClient)
 
 export default function App() {
+  usePreloadPages()
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>

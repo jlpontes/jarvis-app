@@ -1,9 +1,10 @@
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { Task } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { useToast } from '@/components/Toast'
 import { groupTasks, todayISO } from '@/lib/dates'
+import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { QuickAdd } from './QuickAdd'
 import { TaskRow } from './TaskRow'
@@ -23,6 +24,11 @@ export function TasksPage() {
   const toast = useToast()
   const [editingId, setEditingId] = useState<number | null>(null)
   const [showDone, setShowDone] = useState(false)
+  const quickAdd = useRef<HTMLInputElement>(null)
+  useLinkRequest((params) => {
+    setEditingId(askedId(params))
+    if (params.has('novo')) quickAdd.current?.focus()
+  })
 
   const today = todayISO()
   const groups = useMemo(() => groupTasks(tasks.data ?? [], today), [tasks.data, today])
@@ -52,7 +58,7 @@ export function TasksPage() {
         )}
       </header>
 
-      <QuickAdd />
+      <QuickAdd inputRef={quickAdd} />
 
       {tasks.isPending && <LoadingRows />}
       {tasks.isError && <ErrorState message={tasks.error.message} onRetry={() => void tasks.refetch()} />}
@@ -64,7 +70,7 @@ export function TasksPage() {
               Digite algo como “Comprar pão” na caixa acima e aperte Enter.
             </EmptyState>
           )}
-          <Group title="Atrasadas" tone="danger" tasks={groups.overdue} {...rowProps} />
+          <Group title="De dias anteriores" tasks={groups.overdue} {...rowProps} />
           <Group title="Hoje" tasks={groups.today} {...rowProps} />
           <Group title="Próximas" tasks={groups.upcoming} {...rowProps} />
           <Group title="Sem prazo" tasks={groups.noDate} {...rowProps} />
@@ -100,25 +106,18 @@ export function TasksPage() {
 
 type GroupProps = {
   title: string
-  tone?: 'danger'
   tasks: Task[]
   today: string
   onToggle: (task: Task) => void
   onOpen: (task: Task) => void
 }
 
-function Group({ title, tone, tasks, ...rowProps }: GroupProps) {
+function Group({ title, tasks, ...rowProps }: GroupProps) {
   if (tasks.length === 0) return null
   const id = `group-${title}`
   return (
     <div>
-      <h2
-        id={id}
-        className={cn(
-          'mb-2 text-xs font-semibold tracking-wider uppercase',
-          tone === 'danger' ? 'text-destructive' : 'text-muted-foreground',
-        )}
-      >
+      <h2 id={id} className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
         {title} · {tasks.length}
       </h2>
       <ul aria-labelledby={id} className="divide-y rounded-[var(--radius)] border bg-card">

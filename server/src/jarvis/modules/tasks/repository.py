@@ -1,9 +1,10 @@
 """Todo o SQL do módulo de tarefas mora aqui (equivale a TaskRepository do C++)."""
 
 import sqlite3
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 
-from jarvis.core.database import Database
+from jarvis.core.database import Database, has_words
 from jarvis.modules.tasks.models import Priority, Task, TaskFilter
 
 _COLUMNS = "id, title, due_date, due_time, priority, done, created_at, done_at"
@@ -98,6 +99,15 @@ class TaskRepository:
             f"SELECT {_COLUMNS} FROM tasks WHERE done = 0 AND due_time IS NOT NULL"
             " AND due_date BETWEEN ? AND ? ORDER BY due_date, due_time, id",
             (first.isoformat(), last.isoformat()),
+        )
+        return [_from_row(row) for row in rows]
+
+    def search(self, words: Sequence[str], limit: int) -> Sequence[Task]:
+        """As que têm todas as palavras: pendentes antes, depois as mais novas."""
+        rows = self._db.query(
+            f"SELECT {_COLUMNS} FROM tasks WHERE {has_words('title', words)}"
+            " ORDER BY done, id DESC LIMIT ?",
+            (*words, limit),
         )
         return [_from_row(row) for row in rows]
 

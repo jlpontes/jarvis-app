@@ -2,10 +2,11 @@ import { ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { DayItem, DayPlan } from '@/api/client'
-import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
+import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { formatDue, todayISO } from '@/lib/dates'
 import { AmountSheet } from './AmountSheet'
+import { EmptyRoutine } from './EmptyRoutine'
 import { HabitList } from './HabitList'
 import { ModeChips } from './ModeChips'
 import { NorthCard } from './NorthCard'
@@ -113,15 +114,5 @@ function Day({ plan, today }: { plan: DayPlan; today: string }) {
       )}
       <AmountSheet item={open} date={plan.date} onClose={() => setOpen(null)} />
     </div>
-  )
-}
-
-export function EmptyRoutine({ mode }: { mode: string }) {
-  return (
-    <EmptyState title={`O modo ${mode} ainda está vazio.`}>
-      <Link to="/rotina/ajustes" className="font-medium text-primary underline-offset-4 hover:underline">
-        Monte sua rotina nos Ajustes
-      </Link>
-    </EmptyState>
   )
 }

@@ -1096,6 +1096,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/busca/tudo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Procura em tarefas, agenda, finanças, aprendizado e diário */
+        post: operations["busca_tudo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avisos/resumo": {
         parameters: {
             query?: never;
@@ -1812,6 +1829,11 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** FindArgs */
+        FindArgs: {
+            /** Texto */
+            text: string;
+        };
         /**
          * Freedom
          * @description Quanto tempo a pessoa vive com o que guardou, sem salário.
@@ -1899,6 +1921,35 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * Hit
+         * @description Um achado, com o que a tela precisa para mostrar e abrir.
+         */
+        Hit: {
+            kind: components["schemas"]["HitKind"];
+            /** Id */
+            id: number | null;
+            /** Title */
+            title: string;
+            /** Detail */
+            detail?: string | null;
+            /** Date */
+            date?: string | null;
+            /** Time */
+            time?: string | null;
+            /** Amount Cents */
+            amount_cents?: number | null;
+            /**
+             * Done
+             * @default false
+             */
+            done: boolean;
+        };
+        /**
+         * HitKind
+         * @enum {string}
+         */
+        HitKind: "task" | "event" | "money" | "note" | "day" | "week";
         /** IdArgs */
         IdArgs: {
             /** Id */
@@ -2542,6 +2593,18 @@ export interface components {
             message: string;
             /** Data */
             data?: components["schemas"]["Bill"][] | null;
+        };
+        /** Response[list[Hit]] */
+        Response_list_Hit__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Hit"][] | null;
         };
         /** Response[list[ModuleInfo]] */
         Response_list_ModuleInfo__: {
@@ -5701,6 +5764,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Training_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    busca_tudo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Hit__"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

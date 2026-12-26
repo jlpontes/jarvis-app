@@ -2,9 +2,10 @@
 
 import sqlite3
 from collections import Counter
+from collections.abc import Sequence
 from datetime import date, datetime
 
-from jarvis.core.database import Database
+from jarvis.core.database import Database, has_words
 from jarvis.core.text import plain
 from jarvis.modules.learning.models import Note, NoteKind
 from jarvis.modules.tasks.repository import to_db_timestamp
@@ -63,6 +64,15 @@ class LearningRepository:
             " WHERE score > 0 AND (? IS NULL OR instr(',' || tags || ',', ',' || ? || ',') > 0)"
             " ORDER BY score DESC, date DESC, id DESC LIMIT ?",
             (*words, tag, tag, limit),
+        )
+        return [_note(row) for row in rows]
+
+    def containing(self, words: Sequence[str], limit: int) -> list[Note]:
+        """As que têm todas as palavras, da mais nova."""
+        rows = self._db.query(
+            f"SELECT * FROM learning_notes WHERE {has_words('search', words)}"
+            " ORDER BY date DESC, id DESC LIMIT ?",
+            (*words, limit),
         )
         return [_note(row) for row in rows]
 

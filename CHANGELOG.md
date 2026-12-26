@@ -2,6 +2,18 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.9.0 (2026-12-26)
+
+- **`⌘K` (no celular, a lupa):** uma caixa para abrir qualquer tela, fazer o que é rápido e procurar em
+  tarefas, agenda, finanças, aprendizado e diário, sem se preocupar com acento. O que não é nada disso
+  vira um pedido ao Jarvis.
+- O que você acha abre no lugar dele: a tarefa, o lançamento no mês certo, a semana da agenda.
+- **Hoje em duas colunas** em telas largas: o dia de um lado, o que vem do outro.
+- **Sem cobrança:** tarefa atrasada e saldo negativo não aparecem mais em vermelho. Vermelho ficou só
+  para apagar e para erro.
+- **Mais leve:** cada tela carrega à parte e o servidor compacta o que envia.
+- **Conversa:** o Jarvis não diz mais que algo "já está concluído" sem ter conferido.
+
 ## 0.8.0 (2026-12-25)
 
 - **Agenda:** compromissos com dia, hora e lugar, uma vez ou toda semana até uma data (as aulas do

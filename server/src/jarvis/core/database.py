@@ -10,6 +10,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from jarvis.core.text import plain
+
 type Params = Sequence[Any]
 
 BUSY_TIMEOUT_MS = 5000
@@ -45,6 +47,8 @@ class Database:
             timeout=BUSY_TIMEOUT_MS / 1000,
         )
         conn.row_factory = sqlite3.Row
+        # plain(texto) no SQL: comparar sem acento nem maiúscula.
+        conn.create_function("plain", 1, _plain, deterministic=True)
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         conn.execute("PRAGMA journal_mode = WAL")
@@ -110,6 +114,16 @@ class Database:
                 (module, version),
             )
         return True
+
+
+def _plain(text: str | None) -> str:
+    return plain(text or "")
+
+
+def has_words(column: str, words: Sequence[str]) -> str:
+    """Condição SQL: a coluna tem todas as palavras. Passe `words` nos parâmetros."""
+    # instr, e não LIKE: "100%" é texto, não curinga.
+    return " AND ".join(f"instr(plain({column}), ?) > 0" for _ in words) or "1"
 
 
 def _split_statements(sql: str) -> list[str]:

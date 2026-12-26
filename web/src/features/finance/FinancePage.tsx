@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
+import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { Bills } from './Bills'
 import { BillSheet } from './BillSheet'
@@ -27,6 +28,13 @@ export function FinancePage() {
   const overview = useOverview(month)
   const [bill, setBill] = useState<Bill | 'new' | null>(null)
   const [category, setCategory] = useState<string | null>(null)
+  const [asked, setAsked] = useState<number | null>(null)
+  useLinkRequest((params) => {
+    const link = params.get('mes') ?? ''
+    if (/^\d{4}-\d{2}$/.test(link)) setMonth(link)
+    if (params.has('novo')) setTarget('new')
+    setAsked(askedId(params))
+  })
   const error = summary.error ?? items.error ?? overview.error
 
   return (
@@ -118,7 +126,13 @@ export function FinancePage() {
         budget={overview.data?.budgets.find((b) => b.category === category)}
         onClose={() => setCategory(null)}
       />
-      <TransactionSheet target={target} onClose={() => setTarget(null)} />
+      <TransactionSheet
+        target={target ?? items.data?.find((item) => item.id === asked) ?? null}
+        onClose={() => {
+          setTarget(null)
+          setAsked(null)
+        }}
+      />
     </section>
   )
 }
@@ -134,7 +148,7 @@ function Totals({ summary, overview, current }: TotalsProps) {
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-[var(--radius)] border bg-card p-4">
       <div className="col-span-2">
         <dt className="text-xs text-muted-foreground">Saldo do mês</dt>
-        <dd className={cn('text-xl font-semibold tracking-tight tabular-nums', summary.balance_cents < 0 && 'text-destructive')}>
+        <dd className="text-xl font-semibold tracking-tight tabular-nums">
           {formatCents(summary.balance_cents)}
         </dd>
       </div>

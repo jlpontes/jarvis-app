@@ -5,13 +5,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
 }
 
-/** `/` ou ⌘K foca o campo principal da tela. */
+/** `/` foca o campo principal da tela. (⌘K abre a paleta.) */
 export function useFocusShortcut(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      const cmdK = event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)
-      const slash = event.key === '/' && !isTypingTarget(event.target)
-      if (cmdK || slash) {
+      if (event.key === '/' && !isTypingTarget(event.target)) {
         event.preventDefault()
         ref.current?.focus()
       }

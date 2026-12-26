@@ -1,9 +1,11 @@
-import { BookOpen, CalendarDays, CheckSquare, LogOut, MessageCircle, Repeat, Sun, Wallet, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarDays, CheckSquare, LogOut, MessageCircle, Repeat, Search, Sun, Wallet, type LucideIcon } from 'lucide-react'
+import { Suspense, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/Logo'
-import { ErrorState } from '@/components/StatusViews'
+import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { useLogout, useSession } from '@/features/auth/session'
+import { Palette } from '@/features/palette/Palette'
 import { cn } from '@/lib/utils'
 
 type NavItem = { to: string; label: string; icon: LucideIcon }
@@ -45,6 +47,8 @@ export function RequireAuth() {
 
 function AppShell() {
   const logout = useLogout()
+  const { pathname } = useLocation()
+  const [searching, setSearching] = useState(false)
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[14rem_1fr]">
@@ -54,6 +58,15 @@ function AppShell() {
           <Logo className="size-7 text-sm" />
           <span className="font-semibold tracking-tight">Jarvis</span>
         </div>
+        <button
+          type="button"
+          onClick={() => setSearching(true)}
+          className="flex h-10 items-center gap-3 rounded-[var(--radius)] border bg-background px-3 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <Search className="size-[18px]" aria-hidden />
+          <span className="flex-1 text-left">Procurar</span>
+          <kbd className="font-sans text-xs">⌘K</kbd>
+        </button>
         <nav aria-label="Principal" className="flex flex-col gap-1">
           {[...NAV, ...MORE].map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -88,13 +101,26 @@ function AppShell() {
             <Logo className="size-6 text-xs" />
             <span className="text-sm font-semibold tracking-tight">Jarvis</span>
           </div>
-          <Button variant="ghost" size="icon" className="size-10" aria-label="Sair" onClick={() => logout.mutate()}>
-            <LogOut className="size-[18px]" aria-hidden />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" className="size-11" aria-label="Procurar" onClick={() => setSearching(true)}>
+              <Search className="size-5" aria-hidden />
+            </Button>
+            <Button variant="ghost" size="icon" className="size-11" aria-label="Sair" onClick={() => logout.mutate()}>
+              <LogOut className="size-[18px]" aria-hidden />
+            </Button>
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[40rem] flex-1 px-4 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:pt-10 md:pb-16">
-          <Outlet />
+        <main
+          key={pathname}
+          className={cn(
+            'mx-auto w-full max-w-[40rem] flex-1 px-4 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] animate-in fade-in-0 duration-200 motion-reduce:animate-none md:px-8 md:pt-10 md:pb-16',
+            pathname === '/hoje' && 'xl:max-w-[68rem]',
+          )}
+        >
+          <Suspense fallback={<LoadingRows />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
@@ -119,6 +145,7 @@ function AppShell() {
           </NavLink>
         ))}
       </nav>
+      <Palette open={searching} onOpenChange={setSearching} />
     </div>
   )
 }

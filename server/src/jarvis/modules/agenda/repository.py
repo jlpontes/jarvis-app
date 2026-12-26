@@ -1,10 +1,11 @@
 """Todo o SQL da agenda mora aqui."""
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from jarvis.core.database import Database
+from jarvis.core.database import Database, has_words
 from jarvis.modules.agenda.models import Event, Feed
 from jarvis.modules.tasks.repository import to_db_timestamp
 
@@ -54,6 +55,13 @@ class AgendaRepository:
             "SELECT * FROM agenda_events WHERE date <= ?"
             " AND (date >= ? OR (weekly = 1 AND (until IS NULL OR until >= ?)))",
             (end.isoformat(), start.isoformat(), start.isoformat()),
+        )
+        return [_row(row) for row in rows]
+
+    def search_own(self, words: Sequence[str]) -> list[EventRow]:
+        text = "title || ' ' || COALESCE(place, '')"
+        rows = self._db.query(
+            f"SELECT * FROM agenda_events WHERE {has_words(text, words)}", tuple(words)
         )
         return [_row(row) for row in rows]
 

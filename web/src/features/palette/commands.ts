@@ -1,0 +1,92 @@
+import {
+  BookOpen,
+  CalendarDays,
+  CalendarPlus,
+  CheckSquare,
+  CirclePlus,
+  Dumbbell,
+  Lightbulb,
+  ListChecks,
+  MessageCircle,
+  NotebookPen,
+  Receipt,
+  Repeat,
+  SlidersHorizontal,
+  Sun,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
+import type { Hit, HitKind } from '@/api/client'
+import { plain } from '@/lib/text'
+
+export type Command = { label: string; to: string; icon: LucideIcon; words: string }
+
+/** O que se faz mais vezes, primeiro. `words`: outros jeitos de procurar o mesmo. */
+export const ACTIONS: Command[] = [
+  { label: 'Nova tarefa', to: '/tarefas?novo=1', icon: CirclePlus, words: 'criar adicionar lembrete' },
+  { label: 'Lançar gasto ou receita', to: '/financas?novo=1', icon: Receipt, words: 'novo dinheiro despesa paguei recebi' },
+  { label: 'Marcar compromisso', to: '/agenda?novo=1', icon: CalendarPlus, words: 'novo evento agenda aula' },
+  { label: 'Anotar aprendizado', to: '/aprendizado?novo=1', icon: Lightbulb, words: 'nova nota aprendi diario' },
+]
+
+export const PAGES: Command[] = [
+  { label: 'Hoje', to: '/hoje', icon: Sun, words: 'inicio dia' },
+  { label: 'Conversa', to: '/conversa', icon: MessageCircle, words: 'chat jarvis perguntar' },
+  { label: 'Rotina', to: '/rotina', icon: Repeat, words: 'habitos semana norte' },
+  { label: 'Tarefas', to: '/tarefas', icon: CheckSquare, words: 'pendentes lista' },
+  { label: 'Finanças', to: '/financas', icon: Wallet, words: 'dinheiro gastos contas orcamento liberdade' },
+  { label: 'Agenda', to: '/agenda', icon: CalendarDays, words: 'calendario compromissos aulas' },
+  { label: 'Aprendizado', to: '/aprendizado', icon: BookOpen, words: 'diario notas estudo passo' },
+  { label: 'Revisão da semana', to: '/revisao', icon: ListChecks, words: 'domingo tema' },
+  { label: 'Treino', to: '/treino', icon: Dumbbell, words: 'academia gymapp ficha' },
+  { label: 'Ajustes da rotina', to: '/rotina/ajustes', icon: SlidersHorizontal, words: 'configurar modos habitos semestre norte' },
+]
+
+/**
+ * Cada palavra digitada precisa começar uma palavra do comando. Quem casa no nome vem antes; os
+ * sinônimos só entram com 3 letras, para não passar na frente do que a pessoa procura.
+ */
+export function matchCommands(commands: Command[], text: string): Command[] {
+  const typed = plain(text).split(/\s+/).filter(Boolean)
+  if (typed.length === 0) return commands
+  const startsAll = (where: string) => {
+    const words = plain(where).split(/\s+/)
+    return typed.every((t) => words.some((word) => word.startsWith(t)))
+  }
+  const byLabel = commands.filter((c) => startsAll(c.label))
+  if (typed.join('').length < 3) return byLabel
+  const byWords = commands.filter((c) => !byLabel.includes(c) && startsAll(`${c.label} ${c.words}`))
+  return [...byLabel, ...byWords]
+}
+
+export const HIT_KIND: Record<HitKind, { label: string; icon: LucideIcon }> = {
+  task: { label: 'Tarefa', icon: CheckSquare },
+  event: { label: 'Agenda', icon: CalendarDays },
+  money: { label: 'Finanças', icon: Wallet },
+  note: { label: 'Aprendizado', icon: BookOpen },
+  day: { label: 'Diário', icon: NotebookPen },
+  week: { label: 'Revisão da semana', icon: ListChecks },
+}
+
+function query(values: Record<string, string | number | null | undefined>): string {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(values)) if (value != null) params.set(name, String(value))
+  return params.toString()
+}
+
+/** O endereço que abre o achado no lugar dele. */
+export function hitLink(hit: Hit): string {
+  switch (hit.kind) {
+    case 'task':
+      return `/tarefas?${query({ abrir: hit.id })}`
+    case 'event':
+      return `/agenda?${query({ dia: hit.date, abrir: hit.id })}`
+    case 'money':
+      return `/financas?${query({ mes: hit.date?.slice(0, 7), abrir: hit.id })}`
+    case 'note':
+      return `/aprendizado?${query({ texto: hit.title, abrir: hit.id })}`
+    case 'day':
+    case 'week':
+      return `/revisao?${query({ semana: hit.date })}`
+  }
+}

@@ -15,11 +15,11 @@ import { NoticesSheet } from '@/features/notices/NoticesSheet'
 import { RecallCard } from '@/features/learning/RecallCard'
 import { RitualCards } from '@/features/review/RitualCards'
 import { AmountSheet } from '@/features/routine/AmountSheet'
+import { EmptyRoutine } from '@/features/routine/EmptyRoutine'
 import { HabitList } from '@/features/routine/HabitList'
 import { ModeChips } from '@/features/routine/ModeChips'
 import { NorthCard } from '@/features/routine/NorthCard'
 import { NowCard } from '@/features/routine/NowCard'
-import { EmptyRoutine } from '@/features/routine/RoutinePage'
 import { useDay, useWeek } from '@/features/routine/useRoutine'
 import { TaskRow } from '@/features/tasks/TaskRow'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
@@ -47,14 +47,21 @@ export function TodayPage() {
         </div>
         <NoticesSheet />
       </header>
-      <RitualCards hour={now.getHours()} />
-      <Routine />
-      {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
-      <TodayAgenda />
-      <DueTasks />
-      <RecallCard />
-      <North />
-      <MonthMoney />
+      {/* Tela larga: o dia à esquerda, o que vem e o resto à direita. */}
+      <div className="grid gap-8 xl:grid-cols-2 xl:gap-10">
+        <div className="flex min-w-0 flex-col gap-8">
+          <RitualCards hour={now.getHours()} />
+          <Routine />
+          {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
+        </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          <TodayAgenda />
+          <DueTasks />
+          <RecallCard />
+          <North />
+          <MonthMoney />
+        </div>
+      </div>
     </section>
   )
 }
@@ -126,7 +133,7 @@ function DueTasks() {
       {due.length > 0 && (
         <ul className="divide-y rounded-[var(--radius)] border bg-card">
           {due.map((task) => (
-            <TaskRow key={task.id} task={task} today={today} onToggle={toggle} onOpen={() => void navigate('/tarefas')} />
+            <TaskRow key={task.id} task={task} today={today} onToggle={toggle} onOpen={() => void navigate(`/tarefas?abrir=${task.id}`)} />
           ))}
         </ul>
       )}
