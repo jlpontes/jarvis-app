@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.9 (2026-12-26)
+
+Comprovante por foto.
+
+- **Mande a foto, confira e salve:** um print do Pix, a nota do mercado ou o papel da maquininha viram um
+  lançamento preenchido, com a imagem ao lado. Pelo clipe em Hoje ou na Conversa, colando com ⌘V, arrastando
+  para a caixa, ou em Finanças → Lançar → "Ler de um comprovante".
+- **A leitura é feita no seu Mac.** A foto não é guardada e não vai para a internet, e nada entra em Finanças
+  antes de você tocar em Salvar.
+- **Ele prefere deixar vazio a inventar:** o que não aparece na imagem fica em branco e ele avisa. Foto de lado
+  é girada sozinha. Pagamento só agendado não entra.
+- **Avisa se já existe** um lançamento de mesmo valor nos dias próximos.
+
 ## 1.0.8 (2026-12-26)
 
 Hoje mais leve.

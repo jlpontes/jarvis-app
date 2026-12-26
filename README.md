@@ -11,6 +11,7 @@ escreve ou fala sai dele. A única consulta automática à internet é a taxa do
 | **Quando o dia muda** | modos (normal, aula, viagem, caótico, fim de semana) trocam a meta sem quebrar o hábito |
 | **À noite** | fecha o dia com um botão: os hábitos que faltavam e uma linha sobre ele |
 | **Quando ele percebe algo** | feriado, aula nova, tarefas para trás: oferece resolver com um toque |
+| **Quando você paga algo** | lê a foto ou o print do comprovante e preenche o lançamento para você conferir |
 | **Quando a fatura fecha** | lê o CSV ou o Excel do banco: para onde foi, o que dá para cortar e as parcelas dos próximos meses |
 | **Quando o dinheiro rende** | estima os investimentos pelo CDI do dia e acerta a conta quando você informa o saldo real |
 | **No domingo** | revisão da semana: o que você manteve, aprendeu e quer para a próxima |
