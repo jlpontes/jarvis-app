@@ -381,15 +381,15 @@ Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `
 
 ## Módulo `agenda`
 
-`Event`: `{key, id, title, date, start_time, end_time, place, weekly, until, source, skipped, missed}`, uma
+`Event`: `{key, id, title, date, start_time, end_time, place, weekly, yearly, until, source, skipped, missed}`, uma
 entrada por dia; `skipped` = neste dia não acontece; `missed` = teve, e a pessoa faltou. `id` `null` = veio de um calendário assinado (`source`) e só se lê. `start_time` `null` = o dia
 todo.
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `ver` | `{start? = hoje, days? = 7}` (até 62) | `{start, end, events, holidays: [{date, name}], feeds: [{name, fetched_at, error}]}` |
-| `criar` | `{title, date, start_time?, end_time?, place?, weekly? = false, until?}` | `Event` |
-| `editar` | `{id, ...}` (só os enviados mudam; numa repetição, muda todas as semanas) | `Event` |
+| `ver` | `{start? = hoje, days? = 7, text? = ""}` (até 62). Com `text`, procura pelo nome em qualquer data, até 10, um por compromisso | `{start, end, events, holidays: [{date, name}], feeds: [{name, fetched_at, error}]}` |
+| `criar` | `{title, date, start_time?, end_time?, place?, weekly? = false, yearly? = false, until?}`; `weekly` ou `yearly`, nunca os dois | `Event`; num anual, o próximo dia |
+| `editar` | `{id, ...}` (só os enviados mudam; numa repetição, muda todas as vezes) | `Event` |
 | `remover` | `{id}` | `Event` (como estava) |
 | `pular`, `voltar` | `{id, date}` (só para os semanais) | `Event`; as outras semanas não mudam |
 | `faltar` | `{title, date? = a última aula que já começou, missed? = true}`; `title` aceita nome ou número | `Attendance` |
@@ -400,13 +400,29 @@ todo.
 nacional e dia pulado não são dias de aula, e uma falta num dia pulado não conta. Aulas de um semestre encerrado
 ficam de fora. `limit` é um quarto dos dias, para baixo; sem o fim da aula, `null`.
 
+Um compromisso `yearly` volta no mesmo dia e mês, a partir do ano de `date`; 29 de fevereiro vira 28 quando não existe.
+Até 10 dias antes de um aniversário, `sugestoes` oferece um lembrete, 3 dias antes dele.
+
 Os calendários vêm de `JARVIS_CALENDARS` e são buscados a cada 15 minutos. O endereço nunca aparece
 em resposta, erro ou log.
+
+## Módulo `memoria`
+
+O que a pessoa pediu para lembrar sobre ela. Só entra o que ela disse; os mais novos vão em cada conversa.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `guardar` | `{text}` (até 300 letras) | `Fact`: `{id, text, date}`. O mesmo texto não entra duas vezes |
+| `listar` | `{text? = ""}` | `Fact[]`, do mais novo |
+| `editar` | `{id, text}` | `Fact` |
+| `esquecer` | `{id}` | `Fact` (como estava) |
+
+Senha, PIN e número de cartão são recusados: as cópias de segurança não são cifradas.
 
 ## Módulo `busca`
 
 `Hit`: `{kind, id, title, detail, date, time, amount_cents, done}`, com `kind` ∈
-`task | event | money | note | day | week`. `amount_cents` negativo é gasto. `id` `null` = um dia, uma
+`task | event | money | fact | note | day | week`. `amount_cents` negativo é gasto. `id` `null` = um dia, uma
 semana ou um evento de calendário assinado.
 
 | Ação | Corpo | `data` |
