@@ -285,6 +285,23 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 `proposed: true` é o que o Jarvis encaixou; `left` são os títulos que não couberam. Tarefas sem hora ocupam 30
 minutos, no máximo seis por dia. Um hábito em minutos entra inteiro ou, se não der, com ao menos o mínimo.
 
+## Módulo `previsao`
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `sobra` | `{price? = null, installments? = 1}` (1 a 24) | `Outlook`; não grava nada |
+
+`Outlook.months`: `{month, income_cents, bills_cents, spent_cents, usual_cents, installments_cents, left_cents,
+purchase_cents, after_cents}`, a partir do mês atual. São 3 meses, ou mais se a compra tiver mais parcelas.
+`verdict` ∈ `fits | tight | short | unknown`, ou `null` sem `price`. `tight`: sobra menos de 10% da renda.
+`unknown`: não se sabe quanto entra. `saved_by` e `split_in` só vêm com `short`.
+
+- Uma conta fixa conta no mês dela, mesmo se foi paga nos últimos dias do anterior.
+- `usual_cents`: média do dia a dia em até 3 meses completos, sem contas fixas nem parcelas. No mês atual, só a
+  parte dos dias que faltam.
+- `installments_cents`: a parcela da fatura que vence em fevereiro conta em janeiro, quando a compra é lançada.
+- Não entram: aportes em investimentos, juros do parcelamento e o saldo da conta no banco.
+
 ## Módulo `entrada`
 
 Uma pasta do computador (`JARVIS_INBOX_DIR`; em produção, `~/Jarvis-entrada`). Só arquivos comuns, sem atalhos

@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.10 (2026-12-26)
+
+Posso comprar isso?
+
+- **Quanto deve sobrar no mês**, em Finanças: o que entra, menos as contas fixas, o que já saiu, o que você
+  costuma gastar no dia a dia e as parcelas já assumidas. Com o valor que dá para gastar por dia.
+- **Pergunte antes de comprar**, na tela ou na Conversa ("posso comprar um celular de 2 mil em 10x?"). Ele
+  responde se cabe, em que mês aperta e quanto faltaria.
+- **Se ainda não cabe, mostra saídas:** em que mês o que sobra paga à vista, e em quantas vezes caberia sem juros.
+- **É só previsão:** nada é lançado, e sem saber quanto entra ele não arrisca uma resposta.
+- Corrigido: ao desfazer uma tarefa que se repete, a próxima cópia some na hora.
+- Corrigido: criar uma conta fixa enquanto Hoje carregava podia dar erro na lista de contas.
+
 ## 1.0.9 (2026-12-26)
 
 Comprovante por foto.
