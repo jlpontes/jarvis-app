@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime
 
 from jarvis.core.database import Database
-from jarvis.modules.notices.models import Notice
+from jarvis.modules.notices.models import Notice, NoticeSettings
 from jarvis.modules.tasks.repository import to_db_timestamp
 
 _COLUMNS = "id, title, text, created_at, sent_at"
@@ -58,9 +58,18 @@ class NoticeRepository:
     def forget_before(self, moment: datetime) -> None:
         self._db.execute("DELETE FROM notices WHERE created_at < ?", (to_db_timestamp(moment),))
 
-    def summary_time(self) -> str | None:
-        row = self._db.query_one("SELECT summary_time FROM notice_settings WHERE id = 1")
-        return row["summary_time"] if row is not None else None
+    def settings(self) -> NoticeSettings:
+        row = self._db.query_one("SELECT * FROM notice_settings WHERE id = 1")
+        assert row is not None  # criada na migration
+        return NoticeSettings(
+            summary_time=row["summary_time"],
+            evening_time=row["evening_time"],
+            review_time=row["review_time"],
+        )
 
-    def set_summary_time(self, value: str | None) -> None:
-        self._db.execute("UPDATE notice_settings SET summary_time = ? WHERE id = 1", (value,))
+    def save_settings(self, settings: NoticeSettings) -> None:
+        self._db.execute(
+            "UPDATE notice_settings SET summary_time = ?, evening_time = ?, review_time = ?"
+            " WHERE id = 1",
+            (settings.summary_time, settings.evening_time, settings.review_time),
+        )

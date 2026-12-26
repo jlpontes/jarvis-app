@@ -39,6 +39,7 @@ class World:
     turns: list[Turn]
     habits: dict[str, int]  # quantidade registrada em cada dia: "Estudo 2026-12-25" → 40
     modes: dict[str, str]  # modo de 25/12 a 03/01
+    diary: str | None  # a nota de hoje
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
 
@@ -52,7 +53,14 @@ class World:
 
     @property
     def quiet(self) -> bool:
-        return not (self.tasks or self.money or self.proposals or self.habits or self.changed_modes)
+        return not (
+            self.tasks
+            or self.money
+            or self.proposals
+            or self.habits
+            or self.changed_modes
+            or self.diary
+        )
 
     @property
     def changed_modes(self) -> dict[str, str]:
@@ -185,6 +193,17 @@ CASES: list[tuple[list[str], Check]] = [
     (["quantas horas já investi no meu norte?"], lambda w: w.quiet),
     (["tenho treino com o João amanhã às 10h"],
      lambda w: w.task("treino", "2026-12-26", at="10:00") and not w.habits),
+    # 0.5: rituais e treino.
+    (["anota no diário: hoje aprendi a ler um dump"],
+     lambda w: "dump" in (w.diary or "") and not (w.tasks or w.habits or w.money)),
+    (["quantos treinos eu fiz nas últimas semanas?"], lambda w: w.quiet and "2" in w.reply),
+    (["qual foi meu último treino?"], lambda w: w.quiet and "ficha b" in w.reply),
+    (["quanto estou pesando?"], lambda w: w.quiet and "78,5" in w.reply),
+    (["como foi minha semana?"], lambda w: w.quiet),
+    (["o que eu aprendi nas últimas semanas?"], lambda w: w.quiet and "jcl" in w.reply),
+    (["me avisa às 21h30 pra fechar o dia"],
+     lambda w: w.proposed("avisos.configurar", "21:30")
+     or w.task("fechar", "2026-12-25", at="21:30")),
 ]  # fmt: skip
 
 
@@ -222,6 +241,22 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         ]
         do("rotina", "salvar_modo", id=1, name="Normal", items=items)
 
+        do("revisao", "salvar_semana", date="2026-12-15", learned="Li meu primeiro JCL")
+        done = {"done": True}
+        sessions = [
+            {
+                "id": name,
+                "workoutName": name,
+                "startedAt": start.timestamp() * 1000,
+                "finishedAt": (start + timedelta(minutes=50)).timestamp() * 1000,
+                "blocks": [{"exercises": [{"sets": [done, done]}]}],
+            }
+            for name, days in (("Ficha A", 11), ("Ficha B", 9))
+            for start in (NOW - timedelta(days=days),)
+        ]
+        body = [{"id": "peso", "date": sessions[0]["startedAt"], "weight": 78.5}]
+        do("treino", "importar", backup={"version": 3, "sessions": sessions, "body": body})
+
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
         return World(
@@ -234,6 +269,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 for item in do("rotina", "dia", date=day).items
                 if item.amount
             },
+            diary=do("revisao", "hoje").note,
             modes={
                 day: do("rotina", "dia", date=day).mode_name
                 for day in (f"{NOW + timedelta(days=i):%Y-%m-%d}" for i in range(10))

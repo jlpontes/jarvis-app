@@ -1,4 +1,4 @@
-import { SlidersHorizontal } from 'lucide-react'
+import { ChevronRight, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { DayItem, DayPlan } from '@/api/client'
@@ -52,7 +52,23 @@ export function RoutinePage() {
         </div>
       )}
       {week.data && <NorthCard north={week.data.north} />}
+      <nav aria-label="Mais da rotina" className="divide-y rounded-[var(--radius)] border bg-card">
+        <MoreLink to={`/revisao?semana=${date}`} title="Revisão da semana" hint="O que foi mantido, o que aprendi e o próximo tema" />
+        <MoreLink to="/treino" title="Treino" hint="Os treinos do GymApp" />
+      </nav>
     </section>
+  )
+}
+
+function MoreLink({ to, title, hint }: { to: string; title: string; hint: string }) {
+  return (
+    <Link to={to} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/50">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   )
 }
 

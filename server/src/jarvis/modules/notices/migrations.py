@@ -21,4 +21,12 @@ CREATE TABLE notice_settings (
 INSERT INTO notice_settings (id, summary_time) VALUES (1, '08:00');
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+V2 = """
+-- Os dois rituais nascem desligados: a pessoa escolhe a hora.
+ALTER TABLE notice_settings ADD COLUMN evening_time TEXT
+    CHECK (evening_time IS NULL OR strftime('%H:%M', evening_time) = evening_time);
+ALTER TABLE notice_settings ADD COLUMN review_time TEXT
+    CHECK (review_time IS NULL OR strftime('%H:%M', review_time) = review_time);
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

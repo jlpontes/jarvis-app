@@ -3,6 +3,11 @@ import { expect, test, type Page } from '@playwright/test'
 // Senha definida em e2e/serve.sh (banco temporário, só para este teste).
 const PASSWORD = 'senha-do-teste-e2e'
 
+/** O dia no fuso do servidor e do navegador do teste. A máquina do CI vive em UTC. */
+function saoPauloDate(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+}
+
 async function login(page: Page) {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
@@ -110,12 +115,15 @@ test('avisos: hora na tarefa e resumo do dia', async ({ page }, info) => {
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
   await page.getByRole('button', { name: 'Avisos' }).click()
   const sheet = page.getByRole('dialog', { name: 'Avisos' })
-  await expect(sheet.getByLabel('Resumo do dia')).toHaveValue(/^\d{2}:\d{2}$/)
-  await sheet.getByLabel('Resumo do dia').fill('07:15')
-  await sheet.getByRole('button', { name: 'Salvar' }).click()
+  const summary = sheet.getByRole('form', { name: 'Resumo do dia' })
+  await expect(summary.getByLabel('Resumo do dia')).toHaveValue(/^\d{2}:\d{2}$/)
+  await summary.getByLabel('Resumo do dia').fill('07:15')
+  await summary.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByText('Resumo do dia às 07:15.')).toBeVisible()
-  await sheet.getByRole('button', { name: 'Desligar' }).click()
-  await expect(sheet.getByLabel('Resumo do dia (desligado)')).toBeVisible()
+  await summary.getByRole('button', { name: 'Desligar' }).click()
+  await expect(summary.getByLabel('Resumo do dia (desligado)')).toBeVisible()
+  await sheet.getByRole('form', { name: 'Fechar o dia' }).getByRole('button', { name: 'Ligar' }).click()
+  await expect(page.getByText('Fechar o dia às 21:30.')).toBeVisible()
 })
 
 test('voz: ouve, manda para o Jarvis e mostra a resposta', async ({ page }) => {
@@ -195,4 +203,51 @@ test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ pa
   await expect(row).toContainText('1h15') // o que foi feito continua contando
   await page.getByRole('button', { name: 'voltar ao automático' }).click()
   await expect(page.getByText('Escolhido por você')).toBeHidden()
+})
+
+test('rituais: traz o treino, fecha o dia e revê a semana', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${saoPauloDate()}T20:00:00-03:00`)) // a tela só oferece à noite
+  await login(page)
+  await page.getByLabel('Como foi o dia?').fill('Aprendi a ler um dump')
+  await page.getByRole('button', { name: 'Fechar o dia' }).click()
+  await expect(page.getByRole('region', { name: 'Diário de hoje' })).toContainText('Aprendi a ler um dump')
+
+  await open(page, 'Rotina')
+  await page.getByRole('link', { name: /^Treino/ }).click()
+  await expect(page.getByText('Nenhum treino por aqui ainda.')).toBeVisible()
+  const start = Date.now() - 2 * 86_400_000
+  const set = { load: 20, reps: 10, done: true }
+  const backup = {
+    version: 3,
+    format: 'gymapp-backup',
+    exportedAt: new Date().toISOString(),
+    sessions: [
+      {
+        id: 's1',
+        workoutName: 'Ficha A',
+        startedAt: start,
+        finishedAt: start + 55 * 60_000,
+        blocks: [{ exercises: [{ sets: [set, set] }] }],
+      },
+    ],
+  }
+  const file = { name: 'gymapp-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) }
+  await page.getByLabel('Backup do GymApp').setInputFiles(file)
+  await expect(page.getByText('1 treino novo.')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Últimos treinos' })).toContainText('55 min · 2 séries')
+
+  await page.getByRole('link', { name: 'Voltar para Rotina' }).click()
+  await page.getByRole('link', { name: /^Revisão da semana/ }).click()
+  await expect(page.getByRole('list', { name: 'Diário da semana' })).toContainText('Aprendi a ler um dump')
+  await page.getByLabel('O que eu aprendi nesta semana').fill('Dumps contam uma história')
+  await page.getByRole('combobox', { name: /^Modo de/ }).first().selectOption({ label: 'Viagem' })
+  await expect(page.getByRole('combobox', { name: /^Modo de/ }).first()).toBeEnabled()
+  await page.getByLabel('Tema da próxima semana', { exact: true }).fill('Automação')
+  await page.getByRole('button', { name: 'Concluir revisão' }).click()
+  await expect(page.getByText('Semana revista.')).toBeVisible()
+  await expect(page).toHaveURL(/\/hoje$/)
+  await open(page, 'Rotina')
+  await page.getByRole('link', { name: /^Revisão da semana/ }).click()
+  await expect(page.getByLabel('O que eu aprendi nesta semana')).toHaveValue('Dumps contam uma história')
+  await expect(page.getByRole('combobox', { name: /^Modo de/ }).first()).toHaveValue('3') // o rascunho e o modo ficaram
 })

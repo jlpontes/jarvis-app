@@ -25,6 +25,20 @@ export function addDays(iso: string, days: number): string {
   return toISODate(date)
 }
 
+/** A segunda-feira da semana desse dia. */
+export function mondayOf(iso: string): string {
+  return addDays(iso, -weekdayOf(iso))
+}
+
+/** `9 a 15 de novembro` ou `30 de novembro a 6 de dezembro`, a partir da segunda-feira. */
+export function formatWeek(monday: string): string {
+  const [start, end] = [parseISODate(monday), parseISODate(addDays(monday, 6))]
+  const last = `${end.getDate()} de ${MONTHS[end.getMonth()]}`
+  return start.getMonth() === end.getMonth()
+    ? `${start.getDate()} a ${last}`
+    : `${start.getDate()} de ${MONTHS[start.getMonth()]} a ${last}`
+}
+
 /** Dia da semana com 0 = segunda, como no servidor. */
 export function weekdayOf(iso: string): number {
   return (parseISODate(iso).getDay() + 6) % 7

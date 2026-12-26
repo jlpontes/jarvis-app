@@ -9,9 +9,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { formatMoment } from '@/lib/dates'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
-import { useNoticeSettings, useNotices, useSetSummaryTime, useTestNotice } from './useNotices'
+import { useNoticeSettings, useNotices, useSetNoticeTime, useTestNotice, type NoticeKind } from './useNotices'
 
-/** O sino da tela Hoje: hora do resumo diário, aviso de teste e os últimos avisos. */
+const TIMES: { kind: NoticeKind; label: string; suggestion: string }[] = [
+  { kind: 'summary_time', label: 'Resumo do dia', suggestion: '08:00' },
+  { kind: 'evening_time', label: 'Fechar o dia', suggestion: '21:30' },
+  { kind: 'review_time', label: 'Revisão de domingo', suggestion: '18:00' },
+]
+
+/** O sino da tela Hoje: hora de cada aviso, aviso de teste e os últimos avisos. */
 export function NoticesSheet() {
   const [open, setOpen] = useState(false)
   const desktop = useMediaQuery('(min-width: 768px)')
@@ -32,16 +38,23 @@ export function NoticesSheet() {
       >
         <SheetHeader className="px-5 pt-5">
           <SheetTitle className="text-base font-semibold">Avisos</SheetTitle>
-          <SheetDescription>Aparecem na tela do Mac: o resumo do dia e as tarefas com hora marcada.</SheetDescription>
+          <SheetDescription>Aparecem na tela do Mac: o resumo do dia, os rituais e as tarefas com hora marcada.</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-6 overflow-y-auto px-5 pb-5">
           {settings.isPending && <LoadingRows rows={1} />}
           {settings.isError && (
             <ErrorState message={settings.error.message} onRetry={() => void settings.refetch()} />
           )}
-          {settings.data && (
-            <SummaryTime key={settings.data.summary_time ?? 'off'} saved={settings.data.summary_time} />
-          )}
+          {settings.data &&
+            TIMES.map(({ kind, label, suggestion }) => (
+              <NoticeTime
+                key={`${kind}-${settings.data[kind] ?? 'off'}`}
+                kind={kind}
+                label={label}
+                suggestion={suggestion}
+                saved={settings.data[kind]}
+              />
+            ))}
 
           <div>
             <h3 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Últimos</h3>
@@ -71,9 +84,11 @@ export function NoticesSheet() {
   )
 }
 
-function SummaryTime({ saved }: { saved: string | null }) {
-  const [time, setTime] = useState(saved ?? '08:00')
-  const save = useSetSummaryTime()
+type TimeProps = { kind: NoticeKind; label: string; suggestion: string; saved: string | null }
+
+function NoticeTime({ kind, label, suggestion, saved }: TimeProps) {
+  const [time, setTime] = useState(saved ?? suggestion)
+  const save = useSetNoticeTime(kind)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -81,11 +96,11 @@ function SummaryTime({ saved }: { saved: string | null }) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <Label htmlFor="summary-time">Resumo do dia{saved === null && ' (desligado)'}</Label>
+    <form onSubmit={submit} aria-label={label} className="flex flex-col gap-2">
+      <Label htmlFor={kind}>{label}{saved === null && ' (desligado)'}</Label>
       <div className="flex gap-2">
         <Input
-          id="summary-time"
+          id={kind}
           type="time"
           value={time}
           onChange={(e) => setTime(e.target.value)}

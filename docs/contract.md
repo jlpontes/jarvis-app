@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** 0.4.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.5.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -128,9 +128,9 @@ O servidor confere os avisos a cada 20 s (só em produção, ou com `JARVIS_NOTI
 | Ação | Corpo | `data` |
 |---|---|---|
 | `resumo` | `{}` | `{date, overdue: Task[], today: Task[], mode, habits: string[], spent_yesterday_cents, month_expense_cents, month_balance_cents}` |
-| `configuracao` | `{}` | `{summary_time}`: `HH:MM`, ou `null` se desligado. Começa em `08:00` |
-| `configurar` | `{summary_time}` | a configuração nova |
-| `desligar` | `{}` | `{summary_time: null}` |
+| `configuracao` | `{}` | `{summary_time, evening_time, review_time}`: `HH:MM`, ou `null` se desligado. Só o resumo nasce ligado (`08:00`) |
+| `configurar` | `{summary_time?, evening_time?, review_time?}` (só os enviados mudam; `null` desliga) | a configuração nova |
+| `desligar` | `{}` | desliga só o resumo do dia; devolve a configuração |
 | `listar` | `{}` | os 20 últimos: `{id, title, text, created_at, sent_at}[]` |
 | `testar` | `{}` | `null`; mostra um aviso agora |
 
@@ -193,3 +193,26 @@ Precisa do programa `jarvis-mac` (`JARVIS_MAC_BIN`). Sem ele, as ações respond
 Em produção (`JARVIS_ENV=production`), a mesma porta serve o app web compilado. Uma navegação
 do navegador (`Accept: text/html`) para um caminho desconhecido recebe o `index.html` (SPA).
 Um caminho desconhecido dentro de `/api` sempre responde **404 em JSON**.
+
+## Módulo `revisao`
+
+Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da semana.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `hoje` | `{}` | `{note, focus, review_week}`: `review_week` só existe no domingo e na segunda, até a revisão ser salva |
+| `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
+| `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
+| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, next_days, learned, focus, done_at}` |
+| `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |
+| `historico` | `{}` | `{week, learned, focus, done_at}[]`, da mais nova para a mais antiga |
+
+## Módulo `treino`
+
+Só leitura do backup JSON do GymApp (formatos 1 a 3). O id do treino é o de lá.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `resumo` | `{}` | `{habit_id, imported_at, exported_at, total, recent, weeks, weight_g, weight_date, weight_change_g}` |
+| `importar` | `{backup}` (o arquivo inteiro) | como `resumo`; importar de novo não duplica |
+| `ligar_habito` | `{habit_id}` (`null` desliga) | como `resumo`; vale também para os treinos já importados |

@@ -17,6 +17,7 @@ from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.notices.module import NoticesModule
+from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
 from jarvis.modules.tasks.module import TasksModule
 from tests.conftest import make_settings
@@ -45,7 +46,13 @@ class World:
         self.screen = Screen()
         self.notices = NoticesModule(self.screen)
         self.registry = ModuleRegistry()
-        for module in (TasksModule(), FinanceModule(), RoutineModule(), self.notices):
+        for module in (
+            TasksModule(),
+            FinanceModule(),
+            RoutineModule(),
+            ReviewModule(),
+            self.notices,
+        ):
             self.registry.add(module)
         self.registry.init_all(db)
 
@@ -222,7 +229,7 @@ def test_loop_survives_errors_and_stops(tmp_path: Path, settings: Settings) -> N
     time.sleep(0.1)
     now = datetime.now(UTC)
     with Database.open(path) as db:
-        for item in (TasksModule(), FinanceModule(), RoutineModule(), module):
+        for item in (TasksModule(), FinanceModule(), RoutineModule(), ReviewModule(), module):
             item.init(db)
         local = (now - timedelta(minutes=1)).astimezone(settings.zone)
         db.execute(
@@ -240,3 +247,39 @@ def test_only_production_warns_by_itself(tmp_path: Path) -> None:
     assert not make_settings(tmp_path).use_notices
     assert make_settings(tmp_path, env=Environment.production).use_notices
     assert not make_settings(tmp_path, env=Environment.production, notices=False).use_notices
+
+
+def test_evening_invites_to_close_the_day(world: World) -> None:
+    world.do("07:00", "rotina", "salvar_habito", name="Leitura")
+    world.do("07:00", "rotina", "salvar_modo", id=1, name="Normal", items=[{"habit_id": 1}])
+    assert world.tick("21:30") == []  # nasce desligado
+    world.do("07:00", "avisos", "configurar", evening_time="21:30")
+    assert world.tick("21:29") == []
+    assert world.tick("21:30") == [("Fechar o dia", "0 de 1 hábitos hoje. Falta registrar algum?")]
+    assert world.tick("21:31") == []
+
+
+def test_evening_is_silent_when_the_day_is_closed(world: World) -> None:
+    world.do("07:00", "rotina", "salvar_habito", name="Leitura")
+    world.do("07:00", "rotina", "salvar_modo", id=1, name="Normal", items=[{"habit_id": 1}])
+    world.do("07:00", "avisos", "configurar", evening_time="21:30")
+    world.do("20:00", "rotina", "registrar", habit="1")
+    world.do("20:00", "revisao", "salvar_dia", text="Dia tranquilo")
+    assert world.tick("21:30") == []
+
+
+def test_sunday_review_invites_once_and_only_if_not_done(world: World) -> None:
+    world.do("07:00", "avisos", "configurar", review_time="18:00")
+    assert world.tick("18:00", day=21) == []  # sábado
+    assert [title for title, _ in world.tick("18:00", day=22)] == ["Revisão da semana"]
+    assert world.tick("19:00", day=22) == []
+    world.do("10:00", "revisao", "salvar_semana", date="2026-11-17")
+    assert world.tick("18:00", day=29)  # a semana seguinte tem a sua própria revisão
+
+
+def test_settings_change_only_what_was_sent(world: World) -> None:
+    world.do("07:00", "avisos", "configurar", summary_time="07:15")
+    data = world.do("07:00", "avisos", "configurar", evening_time="22:00").data
+    assert (data.summary_time, data.evening_time, data.review_time) == ("07:15", "22:00", None)
+    data = world.do("07:00", "avisos", "configurar", evening_time=None).data
+    assert (data.summary_time, data.evening_time) == ("07:15", None)

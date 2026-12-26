@@ -8,6 +8,7 @@ import { useAssistant } from '@/features/assistant/useAssistant'
 import { CategoryBars } from '@/features/finance/CategoryBars'
 import { useMonthSummary } from '@/features/finance/useFinance'
 import { NoticesSheet } from '@/features/notices/NoticesSheet'
+import { RitualCards } from '@/features/review/RitualCards'
 import { AmountSheet } from '@/features/routine/AmountSheet'
 import { HabitList } from '@/features/routine/HabitList'
 import { ModeChips } from '@/features/routine/ModeChips'
@@ -41,6 +42,7 @@ export function TodayPage() {
         </div>
         <NoticesSheet />
       </header>
+      <RitualCards hour={now.getHours()} />
       <Routine />
       {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
       <DueTasks />

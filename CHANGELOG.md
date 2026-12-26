@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.5.0 (2026-12-25)
+
+- **Fechar o dia:** à noite, Hoje pergunta como foi o dia. Uma linha basta e vai para o diário.
+- **Revisão da semana:** o que foi mantido, o que aprendi, o modo de cada dia da próxima semana e um
+  tema, que fica à vista em Hoje. Aparece no domingo, espera até segunda e guarda o histórico.
+- **Treino:** traz o backup JSON do GymApp (Rotina → Treino), só para ler. Trazer de novo não
+  duplica. Os treinos podem registrar um hábito sozinhos.
+- **Avisos** para fechar o dia e para a revisão de domingo, desligados até você escolher a hora.
+- Na conversa: "anota no diário...", "qual foi meu último treino?", "como foi minha semana?".
+
 ## 0.4.0 (2026-12-25)
 
 - **Voz:** toque no microfone (ou `⌘J`), fale e pronto. A gravação para sozinha no silêncio, o

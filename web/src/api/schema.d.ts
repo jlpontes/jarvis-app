@@ -620,6 +620,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/revisao/hoje": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A nota de hoje, o tema da semana e se há revisão esperando */
+        post: operations["revisao_hoje"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/revisao/anotar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escreve no diário pessoal como foi o dia. Só quando a pessoa fala em diário */
+        post: operations["revisao_anotar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/revisao/salvar_dia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca a nota de um dia. Vazio apaga */
+        post: operations["revisao_salvar_dia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/revisao/semana": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A revisão de uma semana: hábitos, Norte, diário, aprendizados e o tema seguinte */
+        post: operations["revisao_semana"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/revisao/salvar_semana": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Conclui a revisão da semana */
+        post: operations["revisao_salvar_semana"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/revisao/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** As revisões das semanas passadas, com o que a pessoa aprendeu */
+        post: operations["revisao_historico"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treino/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Treinos feitos no GymApp: últimos treinos, semanas recentes e peso do corpo */
+        post: operations["treino_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treino/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Traz os treinos e o peso do backup JSON do GymApp */
+        post: operations["treino_importar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treino/ligar_habito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Escolhe o hábito da rotina que os treinos importados registram */
+        post: operations["treino_ligar_habito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avisos/resumo": {
         parameters: {
             query?: never;
@@ -646,7 +799,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mostra a que horas o resumo do dia chega */
+        /** Mostra a que horas chegam o resumo do dia e os outros avisos */
         post: operations["avisos_configuracao"];
         delete?: never;
         options?: never;
@@ -663,7 +816,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Liga o resumo diário, ou muda a hora em que ele chega (HH:MM) */
+        /** Liga ou muda a hora (HH:MM) do resumo diário, de fechar o dia ou da revisão de domingo */
         post: operations["avisos_configurar"];
         delete?: never;
         options?: never;
@@ -1016,6 +1169,16 @@ export interface components {
             /** Optional */
             optional: boolean;
         };
+        /** DayNote */
+        DayNote: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Text */
+            text: string;
+        };
         /** DayPlan */
         DayPlan: {
             /**
@@ -1174,6 +1337,13 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** ImportArgs */
+        ImportArgs: {
+            /** Backup do GymApp */
+            backup: {
+                [key: string]: unknown;
+            };
+        };
         /** ItemIn */
         ItemIn: {
             /** Habit Id */
@@ -1203,6 +1373,11 @@ export interface components {
          * @enum {string}
          */
         Level: "none" | "started" | "kept" | "full";
+        /** LinkArgs */
+        LinkArgs: {
+            /** Hábito */
+            habit_id: number | null;
+        };
         /** ListTasksArgs */
         ListTasksArgs: {
             /**
@@ -1328,6 +1503,10 @@ export interface components {
         NoticeSettings: {
             /** Summary Time */
             summary_time: string | null;
+            /** Evening Time */
+            evening_time: string | null;
+            /** Review Time */
+            review_time: string | null;
         };
         /** OpenAppArgs */
         OpenAppArgs: {
@@ -1338,6 +1517,23 @@ export interface components {
         OpenedApp: {
             /** App */
             app: string;
+        };
+        /** PastReview */
+        PastReview: {
+            /**
+             * Week
+             * Format: date
+             */
+            week: string;
+            /** Learned */
+            learned: string | null;
+            /** Focus */
+            focus: string | null;
+            /**
+             * Done At
+             * Format: date-time
+             */
+            done_at: string;
         };
         /**
          * Priority
@@ -1388,6 +1584,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Battery"] | null;
+        };
+        /** Response[DayNote] */
+        Response_DayNote_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["DayNote"] | null;
         };
         /** Response[DayPlan] */
         Response_DayPlan_: {
@@ -1467,6 +1674,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["OpenedApp"] | null;
         };
+        /** Response[Rituals] */
+        Response_Rituals_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Rituals"] | null;
+        };
         /** Response[RoutineConfig] */
         Response_RoutineConfig_: {
             /**
@@ -1488,6 +1706,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Task"] | null;
+        };
+        /** Response[Training] */
+        Response_Training_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Training"] | null;
         };
         /** Response[Transaction] */
         Response_Transaction_: {
@@ -1533,6 +1762,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Volume"] | null;
         };
+        /** Response[WeekReview] */
+        Response_WeekReview_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["WeekReview"] | null;
+        };
         /** Response[Week] */
         Response_Week_: {
             /**
@@ -1567,6 +1807,18 @@ export interface components {
             message: string;
             /** Data */
             data?: components["schemas"]["Notice"][] | null;
+        };
+        /** Response[list[PastReview]] */
+        Response_list_PastReview__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["PastReview"][] | null;
         };
         /** Response[list[Task]] */
         Response_list_Task__: {
@@ -1604,6 +1856,18 @@ export interface components {
             /** Data */
             data?: string[] | null;
         };
+        /**
+         * Rituals
+         * @description O que a tela Hoje precisa saber.
+         */
+        Rituals: {
+            /** Note */
+            note: string | null;
+            /** Focus */
+            focus: string | null;
+            /** Review Week */
+            review_week: string | null;
+        };
         /** RoutineConfig */
         RoutineConfig: {
             /** North */
@@ -1634,6 +1898,16 @@ export interface components {
         RuleIdArgs: {
             /** Id */
             id: number;
+        };
+        /** SaveDayArgs */
+        SaveDayArgs: {
+            /** Texto */
+            text: string | null;
+            /**
+             * Dia
+             * @description Vazio = hoje
+             */
+            date?: string | null;
         };
         /**
          * SaveHabitArgs
@@ -1689,10 +1963,29 @@ export interface components {
             /** Fim */
             end_date?: string | null;
         };
-        /** SettingsArgs */
+        /** SaveWeekArgs */
+        SaveWeekArgs: {
+            /**
+             * Dia
+             * @description Qualquer dia da semana
+             */
+            date?: string | null;
+            /** O que aprendi */
+            learned?: string | null;
+            /** Tema da próxima semana */
+            focus?: string | null;
+        };
+        /**
+         * SettingsArgs
+         * @description Só os campos enviados mudam. `null` desliga.
+         */
         SettingsArgs: {
-            /** Hora do resumo */
-            summary_time: string;
+            /** Hora do resumo da manhã */
+            summary_time?: components["schemas"]["_Clock"];
+            /** Hora do aviso para fechar o dia */
+            evening_time?: components["schemas"]["_Clock"];
+            /** Hora do aviso da revisão de domingo */
+            review_time?: components["schemas"]["_Clock"];
         };
         /** Task */
         Task: {
@@ -1724,6 +2017,55 @@ export interface components {
         TaskIdArgs: {
             /** Id */
             id: number;
+        };
+        /** Training */
+        Training: {
+            /** Habit Id */
+            habit_id: number | null;
+            /** Imported At */
+            imported_at: string | null;
+            /** Exported At */
+            exported_at: string | null;
+            /** Total */
+            total: number;
+            /** Recent */
+            recent: components["schemas"]["TrainingSession"][];
+            /** Weeks */
+            weeks: components["schemas"]["TrainingWeek"][];
+            /** Weight G */
+            weight_g: number | null;
+            /** Weight Date */
+            weight_date: string | null;
+            /** Weight Change G */
+            weight_change_g: number | null;
+        };
+        /** TrainingSession */
+        TrainingSession: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Minutes */
+            minutes: number;
+            /** Sets */
+            sets: number;
+        };
+        /** TrainingWeek */
+        TrainingWeek: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Sessions */
+            sessions: number;
+            /** Minutes */
+            minutes: number;
         };
         /** Transaction */
         Transaction: {
@@ -1816,6 +2158,45 @@ export interface components {
             habits: components["schemas"]["HabitWeek"][];
             north: components["schemas"]["North"];
         };
+        /** WeekArgs */
+        WeekArgs: {
+            /**
+             * Dia
+             * @description Qualquer dia da semana
+             */
+            date?: string | null;
+        };
+        /** WeekReview */
+        WeekReview: {
+            week: components["schemas"]["Week"];
+            /** Kept */
+            kept: number;
+            /** Kept Before */
+            kept_before: number;
+            /** North Before */
+            north_before: number;
+            /** Notes */
+            notes: components["schemas"]["DayNote"][];
+            /** Next Days */
+            next_days: components["schemas"]["DayDot"][];
+            /** Learned */
+            learned: string | null;
+            /** Focus */
+            focus: string | null;
+            /** Done At */
+            done_at: string | null;
+        };
+        /** WriteArgs */
+        WriteArgs: {
+            /** Texto */
+            text: string;
+            /**
+             * Dia
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+        };
+        _Clock: string | null;
     };
     responses: never;
     parameters: never;
@@ -3293,6 +3674,384 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_hoje: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Rituals_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_anotar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_DayNote_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_salvar_dia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDayArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Rituals_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_semana: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeekArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_WeekReview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_salvar_semana: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWeekArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_WeekReview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revisao_historico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_PastReview__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    treino_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Training_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    treino_importar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Training_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    treino_ligar_habito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Training_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
