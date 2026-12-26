@@ -704,7 +704,7 @@ test('primeiros passos: cadastra uma aula e pula o que não usa', async ({ page 
   await expect(page.getByLabel('Matéria')).toBeHidden()
   await show(/^Aulas do semestre/)
   await expect(page.getByLabel('Matéria')).toHaveValue('Química de teste')
-  await page.getByLabel('Dia', { exact: true }).selectOption({ label: 'Quarta' })
+  await step(/^Aulas do semestre/).getByLabel('Dia', { exact: true }).selectOption({ label: 'Quarta' })
   await page.getByLabel('Começa').fill('06:10')
   await page.getByLabel('Até', { exact: true }).fill(saoPauloDate(-90))
   await page.getByRole('button', { name: 'Salvar aula' }).click()
