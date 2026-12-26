@@ -22,6 +22,9 @@ from jarvis.modules.notices.models import (
     SettingsArgs,
 )
 from jarvis.modules.notices.repository import NoticeRepository
+from jarvis.modules.review.module import SUNDAY, waiting_review
+from jarvis.modules.review.repository import ReviewRepository
+from jarvis.modules.routine.plan import day_plan
 from jarvis.modules.tasks.repository import TaskRepository
 
 log = logging.getLogger(__name__)
@@ -32,6 +35,7 @@ type Notify = Callable[[str, str], None]
 # O Mac pode estar dormindo na hora certa. Ao acordar, ainda vale avisar dentro destes prazos.
 TASK_GRACE = timedelta(hours=12)
 SUMMARY_GRACE = timedelta(hours=10)
+RITUAL_GRACE = timedelta(hours=4)
 LATE = timedelta(minutes=5)  # a partir daqui o aviso diz para que horas era
 RETRY_FOR = timedelta(hours=1)
 MAX_ATTEMPTS = 3
@@ -42,8 +46,24 @@ def _moment(day: date, clock: str, ctx: Context) -> datetime:
     return datetime.combine(day, time.fromisoformat(clock), ctx.tz).astimezone(UTC)
 
 
-def _settings_text(value: str | None) -> str:
-    return f"Resumo do dia às {value}." if value else "Resumo do dia desligado."
+def _settings_text(settings: NoticeSettings) -> str:
+    summary_time = settings.summary_time
+    parts = [f"Resumo do dia às {summary_time}." if summary_time else "Resumo do dia desligado."]
+    if settings.evening_time:
+        parts.append(f"Fechar o dia às {settings.evening_time}.")
+    if settings.review_time:
+        parts.append(f"Revisão de domingo às {settings.review_time}.")
+    return " ".join(parts)
+
+
+def _evening_text(ctx: Context) -> str | None:
+    """None quando não há nada a fechar. É um convite, não uma cobrança."""
+    plan = day_plan(ctx, ctx.today)
+    if plan.kept < plan.expected:
+        return f"{plan.kept} de {plan.expected} hábitos hoje. Falta registrar algum?"
+    if ReviewRepository(ctx.db).note(ctx.today) is None:
+        return "Dia completo. Quer guardar uma linha sobre hoje?" if plan.expected else None
+    return None
 
 
 class NoticesModule(Module):
@@ -57,7 +77,7 @@ class NoticesModule(Module):
             db.migrate(self.name, version, sql)
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
-        return _settings_text(NoticeRepository(ctx.db).summary_time())
+        return _settings_text(NoticeRepository(ctx.db).settings())
 
     # --- Na hora certa ---
 
@@ -73,12 +93,29 @@ class NoticesModule(Module):
                 key = f"task:{task.id}:{task.due_date.isoformat()}T{task.due_time}"
                 yield key, f"Lembrete das {task.due_time}", task.title[:300] + late
 
-        clock = NoticeRepository(ctx.db).summary_time()
-        if clock is not None:
-            at = _moment(ctx.today, clock, ctx)
-            key = f"summary:{ctx.today.isoformat()}"
-            if at <= now <= at + SUMMARY_GRACE and not NoticeRepository(ctx.db).exists(key):
-                yield key, "Resumo do dia", summary.short_text(summary.build(ctx))
+        settings = NoticeRepository(ctx.db).settings()
+        if key := self._arrived(ctx, "summary", settings.summary_time, SUMMARY_GRACE):
+            yield key, "Resumo do dia", summary.short_text(summary.build(ctx))
+        if (key := self._arrived(ctx, "evening", settings.evening_time, RITUAL_GRACE)) and (
+            text := _evening_text(ctx)
+        ):
+            yield key, "Fechar o dia", text
+        if (
+            ctx.today.weekday() == SUNDAY
+            and (key := self._arrived(ctx, "review", settings.review_time, RITUAL_GRACE))
+            and waiting_review(ctx)
+        ):
+            yield key, "Revisão da semana", "20 minutos para fechar esta semana e abrir a próxima."
+
+    @staticmethod
+    def _arrived(ctx: Context, kind: str, clock: str | None, grace: timedelta) -> str | None:
+        """A chave do aviso diário, se está na hora dele e ele ainda não saiu hoje."""
+        if clock is None:
+            return None
+        at = _moment(ctx.today, clock, ctx)
+        key = f"{kind}:{ctx.today.isoformat()}"
+        on_time = at <= ctx.now.astimezone(UTC) <= at + grace
+        return key if on_time and not NoticeRepository(ctx.db).exists(key) else None
 
     def deliver_due(self, ctx: Context) -> int:
         """Grava e mostra os avisos que chegaram na hora. Devolve quantos apareceram na tela."""
@@ -114,28 +151,36 @@ class NoticesModule(Module):
 
     @action(
         "configuracao",
-        "Mostra a que horas o resumo do dia chega",
+        "Mostra a que horas chegam o resumo do dia e os outros avisos",
         args=NoArgs,
         result=NoticeSettings,
         needs_ok=False,
         reads=True,
     )
     def configuracao(self, ctx: Context, args: NoArgs) -> Response[NoticeSettings]:
-        value = NoticeRepository(ctx.db).summary_time()
-        return Response.success(_settings_text(value), NoticeSettings(summary_time=value))
+        settings = NoticeRepository(ctx.db).settings()
+        return Response.success(_settings_text(settings), settings)
 
     @action(
         "configurar",
-        "Liga o resumo diário, ou muda a hora em que ele chega (HH:MM)",
+        "Liga ou muda a hora (HH:MM) do resumo diário, de fechar o dia ou da revisão de domingo",
         args=SettingsArgs,
         result=NoticeSettings,
         text_arg="summary_time",
     )
     def configurar(self, ctx: Context, args: SettingsArgs) -> Response[NoticeSettings]:
-        NoticeRepository(ctx.db).set_summary_time(args.summary_time)
-        return Response.success(
-            _settings_text(args.summary_time), NoticeSettings(summary_time=args.summary_time)
-        )
+        changes = args.model_dump(exclude_unset=True)
+        if not changes:
+            raise JarvisError("Diga qual hora mudar.")
+        return self._save(ctx, changes)
+
+    @staticmethod
+    def _save(ctx: Context, changes: dict[str, Any]) -> Response[NoticeSettings]:
+        repo = NoticeRepository(ctx.db)
+        with ctx.db.transaction():
+            settings = repo.settings().model_copy(update=changes)
+            repo.save_settings(settings)
+        return Response.success(_settings_text(settings), settings)
 
     @action(
         "desligar",
@@ -144,8 +189,7 @@ class NoticesModule(Module):
         result=NoticeSettings,
     )
     def desligar(self, ctx: Context, args: NoArgs) -> Response[NoticeSettings]:
-        NoticeRepository(ctx.db).set_summary_time(None)
-        return Response.success(_settings_text(None), NoticeSettings(summary_time=None))
+        return self._save(ctx, {"summary_time": None})
 
     @action(
         "listar",

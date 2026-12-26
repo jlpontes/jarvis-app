@@ -1,0 +1,77 @@
+"""Formas de dados do módulo de revisão."""
+
+from datetime import date as Date
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+
+from jarvis.modules.routine.models import DayDot, Week
+
+
+class DayNote(BaseModel):
+    date: Date
+    text: str
+
+
+class PastReview(BaseModel):
+    week: Date  # a segunda-feira
+    learned: str | None
+    focus: str | None
+    done_at: datetime
+
+
+class Rituals(BaseModel):
+    """O que a tela Hoje precisa saber."""
+
+    note: str | None  # a nota de hoje
+    focus: str | None  # o tema desta semana, escolhido na revisão passada
+    review_week: Date | None  # a semana que espera revisão, se houver
+
+
+class WeekReview(BaseModel):
+    week: Week
+    kept: int  # hábitos mantidos na semana, somando os dias
+    kept_before: int  # na semana anterior
+    north_before: int  # minutos do Norte na semana anterior
+    notes: list[DayNote]
+    next_days: list[DayDot]
+    learned: str | None
+    focus: str | None
+    done_at: datetime | None
+
+
+class _Args(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _blank_to_none(value: object) -> object:
+    return None if isinstance(value, str) and not value.strip() else value
+
+
+LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
+OptionalText = Annotated[LongText | None, BeforeValidator(_blank_to_none)]
+Day = Annotated[Date | None, Field(title="Dia", description="Vazio = hoje")]
+
+
+class NoArgs(_Args):
+    pass
+
+
+class WriteArgs(_Args):
+    text: Annotated[LongText, Field(title="Texto", min_length=1)]
+    date: Day = None
+
+
+class SaveDayArgs(_Args):
+    text: Annotated[OptionalText, Field(title="Texto")]
+    date: Day = None
+
+
+class WeekArgs(_Args):
+    date: Annotated[Date | None, Field(title="Dia", description="Qualquer dia da semana")] = None
+
+
+class SaveWeekArgs(WeekArgs):
+    learned: Annotated[OptionalText, Field(title="O que aprendi")] = None
+    focus: Annotated[OptionalText, Field(title="Tema da próxima semana")] = None

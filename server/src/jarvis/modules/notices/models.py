@@ -18,6 +18,8 @@ class Notice(BaseModel):
 
 class NoticeSettings(BaseModel):
     summary_time: str | None  # "HH:MM"; None = sem resumo diário
+    evening_time: str | None  # convite para fechar o dia
+    review_time: str | None  # aos domingos: convite para a revisão da semana
 
 
 class DaySummary(BaseModel):
@@ -39,5 +41,12 @@ class NoArgs(_Args):
     pass
 
 
+type _Clock = Annotated[str | None, BeforeValidator(parse_time)]
+
+
 class SettingsArgs(_Args):
-    summary_time: Annotated[str, BeforeValidator(parse_time), Field(title="Hora do resumo")]
+    """Só os campos enviados mudam. `null` desliga."""
+
+    summary_time: Annotated[_Clock, Field(title="Hora do resumo da manhã")] = None
+    evening_time: Annotated[_Clock, Field(title="Hora do aviso para fechar o dia")] = None
+    review_time: Annotated[_Clock, Field(title="Hora do aviso da revisão de domingo")] = None

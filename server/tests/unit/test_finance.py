@@ -171,4 +171,9 @@ def test_risky_actions_need_ok() -> None:
         "rotina.registrar",
         "rotina.modo",  # trocar o modo do dia é livre: o plano pede um toque ou a voz
         "rotina.configuracao",
+        "revisao.hoje",
+        "revisao.anotar",
+        "revisao.semana",
+        "revisao.historico",
+        "treino.resumo",
     }
