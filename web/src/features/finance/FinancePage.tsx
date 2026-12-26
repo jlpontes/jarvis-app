@@ -1,13 +1,14 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import type { Bill, MonthSummary, Overview, Transaction } from '@/api/client'
+import type { Bill, MonthSummary, Overview } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { clearWaiting, waitingFile } from '@/features/cards/incoming'
+import { useAccounts } from '@/features/accounts/useAccounts'
 import { useCards } from '@/features/cards/useCards'
 import { useInvestments } from '@/features/investments/useInvestments'
-import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
+import { addMonths, formatMonth, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 import { listed } from '@/lib/text'
 import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
@@ -19,6 +20,7 @@ import { CategoryBars } from './CategoryBars'
 import { FreedomCard } from './FreedomCard'
 import { MonthsChart } from './MonthsChart'
 import { OutlookCard } from './OutlookCard'
+import { TransactionRow } from './TransactionRow'
 import { TransactionSheet, type SheetTarget } from './TransactionSheet'
 import { useMonthSummary, useTransactions } from './useFinance'
 import { useOverview } from './usePlanning'
@@ -128,16 +130,18 @@ export function FinancePage() {
                 </h2>
                 <ul aria-labelledby="tx-list" className="divide-y rounded-[var(--radius)] border bg-card">
                   {items.data.map((item) => (
-                    <Row key={item.id} item={item} today={today} onOpen={() => setTarget(item)} />
+                    <TransactionRow key={item.id} item={item} today={today} onOpen={() => setTarget(item)} />
                   ))}
                 </ul>
               </div>
             </>
           )}
-          <div>
-            <h2 className={cn(HEADING, 'mb-2')}>Seis meses</h2>
-            <MonthsChart months={overview.data.months} />
-          </div>
+          {overview.data.months.some((m) => m.income_cents + m.expense_cents > 0) && (
+            <div>
+              <h2 className={cn(HEADING, 'mb-2')}>Seis meses</h2>
+              <MonthsChart months={overview.data.months} />
+            </div>
+          )}
           <FreedomCard freedom={overview.data.freedom} />
         </>
       )}
@@ -164,6 +168,7 @@ export function FinancePage() {
 /** Os caminhos para o mês, Faturas e Investimentos, com o número que mais interessa. */
 function MoreMoney({ month }: { month: string }) {
   const next = useCards().data?.upcoming[0]
+  const last = useAccounts().data?.[0]
   const portfolio = useInvestments().data
   const links = [
     {
@@ -172,9 +177,19 @@ function MoreMoney({ month }: { month: string }) {
       hint: 'O que mudou, onde mais foi e o que você construiu',
     },
     {
+      to: '/gastos',
+      title: 'Procurar gastos',
+      hint: 'Quanto foi com um lugar ou categoria, mês a mês',
+    },
+    {
       to: '/faturas',
       title: 'Faturas do cartão',
       hint: next ? `${formatCents(next.total_cents)} em parcelas para ${formatMonth(next.month)}` : 'Traga o arquivo do banco e veja para onde foi',
+    },
+    {
+      to: '/extrato',
+      title: 'Extrato da conta',
+      hint: last ? `${last.account}, até ${last.last_day.slice(8)}/${last.last_day.slice(5, 7)}` : 'Salário, Pix e boletos de uma vez só',
     },
     {
       to: '/investimentos',
@@ -228,28 +243,5 @@ function Totals({ summary, overview, current }: TotalsProps) {
         {overview.open_income_cents > 0 && <p>Previsto, ainda a receber: {formatCents(overview.open_income_cents)}</p>}
       </div>
     </dl>
-  )
-}
-
-function Row({ item, today, onOpen }: { item: Transaction; today: string; onOpen: () => void }) {
-  const income = item.kind === 'income'
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex min-h-14 w-full items-center gap-3 rounded-md px-4 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm break-words">{item.description}</span>
-          <span className="block text-xs text-muted-foreground">
-            {item.category} · {formatDue(item.date, today)}
-          </span>
-        </span>
-        <span className={cn('shrink-0 text-sm font-medium tabular-nums', income && 'text-primary')}>
-          {income ? '+' : '−'} {formatCents(item.amount_cents)}
-        </span>
-      </button>
-    </li>
   )
 }

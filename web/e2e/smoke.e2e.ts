@@ -124,6 +124,53 @@ test('conversa: registra um gasto direto e só apaga com o ok', async ({ page })
   await expect(page.getByText('Nada lançado neste mês.')).toBeVisible()
 })
 
+test('conversa: desfaz com um toque o que o Jarvis fez', async ({ page }) => {
+  await login(page)
+  await open(page, 'Finanças')
+  const lunches = page.getByRole('button', { name: /almoço/ })
+  await expect(page.getByRole('heading', { name: 'Finanças' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const before = await lunches.count()
+
+  await open(page, 'Conversa')
+  await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  const lists = page.getByRole('list', { name: 'O que foi feito' })
+  const answers = await lists.count()
+  await page.getByLabel('Falar com o Jarvis').fill('gastei 32,50 no almoço')
+  await page.keyboard.press('Enter')
+  await expect(lists).toHaveCount(answers + 1) // a resposta nova, e não a de antes
+  const last = lists.last()
+  await last.getByRole('button', { name: /^Desfazer/ }).click()
+  await expect(last).toContainText('Desfeito.')
+  await expect(last.getByRole('button', { name: /^Desfazer/ })).toBeHidden()
+
+  await open(page, 'Finanças')
+  await page.waitForLoadState('networkidle')
+  await expect(lunches).toHaveCount(before)
+})
+
+test('finanças: soma os gastos com um lugar, a partir da busca', async ({ page }, info) => {
+  const place = `Livraria Sol${'abcdefgh'[info.repeatEachIndex]}${info.project.name.length}`
+  await login(page)
+  for (const value of ['40,00', '25,50']) {
+    await open(page, 'Finanças')
+    await page.getByRole('button', { name: 'Lançar' }).click()
+    await page.getByLabel('Valor (R$)').fill(value)
+    await page.getByLabel('Descrição').fill(place)
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('combobox', { name: 'Procurar ou pedir' }).fill(place)
+  await page.getByRole('option', { name: /Quanto gastei com/ }).click()
+  await expect(page.getByRole('heading', { name: 'Procurar gastos' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Total' })).toContainText('R$ 65,50')
+  await expect(page.getByRole('region', { name: 'Total' })).toContainText('2 lançamentos')
+  await page.getByLabel('Lugar ou categoria').fill('nada parecido')
+  await expect(page.getByText('Nenhum gasto com “nada parecido” neste período.')).toBeVisible()
+})
+
 test('finanças: lança e corrige pela tela', async ({ page }, info) => {
   const name = `Mercado do mês ${info.repeatEachIndex}`
   await login(page)
@@ -581,6 +628,46 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   await page.keyboard.press('Escape')
   await open(page, 'Tarefas')
   await expect(page.getByRole('checkbox', { name: 'Concluir “Pagar a fatura Banco”' })).toBeVisible()
+})
+
+test('extrato: a conta corrente entra em Finanças sem repetir', async ({ page }) => {
+  await login(page)
+  await open(page, 'Finanças')
+  await page.getByRole('link', { name: /Extrato da conta/ }).click()
+  const [year, month, day] = saoPauloDate().split('-')
+  const row = (value: string, id: number, title: string) => `${day}/${month}/${year},${value},0f1e2d3c-0000-4000-8000-00000000000${id},${title}`
+  const lines = [
+    'Data,Valor,Identificador,Descrição',
+    row('41.00', 1, 'Transferência recebida pelo Pix - LIA MODELO - •••.1'),
+    row('-17.30', 2, 'Compra no débito - PAPELARIA LUA'),
+    row('-900.00', 3, 'Pagamento de fatura'),
+    row('-64.00', 4, 'Transferência enviada pelo Pix - RUI MODELO - •••.2'),
+  ]
+  const statement = { name: 'NU_1_extrato.csv', mimeType: 'text/csv', buffer: Buffer.from(lines.join('\n')) }
+  await page.getByLabel('Arquivo do extrato').setInputFiles(statement)
+
+  const preview = page.getByRole('dialog', { name: 'Conferir o extrato' })
+  await expect(preview.getByLabel('Conta', { exact: true })).toHaveValue('Nubank')
+  await expect(preview).toContainText('R$ 81,30')
+  await expect(preview.getByRole('list', { name: 'Fica de fora' })).toContainText('as compras vêm da fatura')
+  // Se ele errar o tipo do arquivo, dá para dizer qual é, e voltar.
+  await preview.getByRole('button', { name: /^Não é extrato/ }).click()
+  await page.getByRole('dialog', { name: 'Conferir a fatura' }).getByRole('button', { name: /^Não é fatura/ }).click()
+  // Este Pix foi para outra conta da própria pessoa: não é gasto.
+  await preview.getByRole('checkbox', { name: /Pix para Rui Modelo/ }).click()
+  await expect(preview).toContainText('R$ 17,30')
+  await preview.getByRole('button', { name: 'Gravar o extrato' }).click()
+  await expect(preview).toBeHidden()
+  await expect(page.getByRole('list', { name: 'Extratos' })).toContainText('entrou R$ 41,00, saiu R$ 17,30')
+
+  // De novo, agora pela porta das faturas: é o mesmo extrato, e nada se repete.
+  await page.goto('/faturas')
+  await page.getByLabel('Arquivo da fatura').setInputFiles(statement)
+  await expect(preview).toContainText('4 linhas já tinham vindo antes')
+  await expect(preview.getByRole('button', { name: 'Gravar o extrato' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await open(page, 'Finanças')
+  await expect(page.getByRole('button', { name: /Papelaria Lua/ })).toHaveCount(1)
 })
 
 test('investimentos: cadastra, põe a empresa na previdência e corrige com o saldo real', async ({ page }) => {

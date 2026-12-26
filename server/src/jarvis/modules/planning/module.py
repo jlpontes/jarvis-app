@@ -1,15 +1,17 @@
 """Módulo "planejamento": orçamentos, contas fixas e a meta de liberdade."""
 
 import re
+from dataclasses import asdict
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import plain
-from jarvis.modules.finance.models import DEFAULT_CATEGORY, Kind
+from jarvis.modules.finance.models import DEFAULT_CATEGORY, STARTER_CATEGORIES, Kind
 from jarvis.modules.finance.money import format_brl, to_cents
 from jarvis.modules.finance.places import guess_category, place_key
 from jarvis.modules.finance.repository import TransactionRepository
@@ -19,6 +21,7 @@ from jarvis.modules.planning.models import (
     BillArgs,
     BillMonthArgs,
     BudgetArgs,
+    ChangeBillArgs,
     EditBillArgs,
     Freedom,
     FreedomArgs,
@@ -134,22 +137,86 @@ class PlanningModule(Module):
         listed = ", ".join(f"{b.name} ({format_brl(b.amount_cents)})" for b in waiting.values())
         return f"Contas fixas em aberto: {listed}"
 
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if isinstance(args, NewBillArgs):
+            before = {bill.id for bill in PlanningRepository(ctx.db).bills()}
+
+            def close(_: Overview) -> Command | None:
+                new = [b.id for b in PlanningRepository(ctx.db).bills() if b.id not in before]
+                if len(new) != 1:
+                    return None
+                sent: Arguments = {"bill": str(new[0])}
+                return Command(module=self.name, action="apagar_conta", args=sent)
+
+            return close
+        if isinstance(args, PayBillArgs):
+            row = _find(ctx, args.bill)
+            return lambda made: Command(
+                module=self.name,
+                action="desfazer_pagamento",
+                args={"bill": str(row.id), "month": made.month},
+            )
+        return None
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        repo, bill = PlanningRepository(ctx.db), str(undo.args["bill"])
+        row = next((row for row in repo.bills() if str(row.id) == bill), None)
+        if row is None:
+            return None
+        if undo.action == "apagar_conta":
+            return {**asdict(row), "paid": repo.has_payments(row.id)}
+        paid = repo.payment(row.id, str(undo.args["month"]))
+        return {"transaction": paid[0]} if paid else None
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         repo = PlanningRepository(ctx.db)
-        if isinstance(args, BillArgs):
+        if isinstance(args, BillArgs | ChangeBillArgs):
             row = _find(ctx, args.bill)
             return f"{row.name}, {format_brl(row.amount_cents)}, dia {row.day}"
         if isinstance(args, EditBillArgs):
             return self.describe_target(ctx, BillArgs(bill=str(args.id)))
         if isinstance(args, BudgetArgs):
-            limit = repo.budgets().get(args.category)
-            return f"{args.category}: {format_brl(limit) if limit else 'sem limite'}"
+            self._refuse_place(ctx, args.category)
+            category = self._spelled(ctx, args.category)
+            limit = repo.budgets().get(category)
+            return f"{category}: {format_brl(limit) if limit else 'sem limite'}"
         if isinstance(args, FreedomArgs):
+            self._refuse_empty(args)
             return freedom_text(freedom(ctx))
         return None
 
+    @staticmethod
+    def _refuse_empty(args: FreedomArgs) -> None:
+        if not args.model_fields_set:
+            raise JarvisError("Diga quanto tem guardado, a meta em meses ou o custo de um mês.")
+
+    @staticmethod
+    def _categories(ctx: Context) -> list[str]:
+        used = TransactionRepository(ctx.db).categories()
+        return [*used, *PlanningRepository(ctx.db).budgets(), *STARTER_CATEGORIES]
+
+    @classmethod
+    def _spelled(cls, ctx: Context, category: str) -> str:
+        """Com a grafia que já existe: um limite para "saude" não contaria os gastos de "saúde"."""
+        known = cls._categories(ctx)
+        return next((name for name in known if plain(name) == plain(category)), category)
+
+    @classmethod
+    def _refuse_place(cls, ctx: Context, category: str) -> None:
+        """Um limite para "iFood" nunca contaria nada: iFood é um lugar, da alimentação."""
+        known = cls._categories(ctx)
+        if plain(category) in map(plain, known):
+            return
+        belongs = guess_category(category)
+        where = (
+            f"Esse lugar é da categoria {belongs}: ofereça o limite nela"
+            if belongs != DEFAULT_CATEGORY
+            else f"As que existem: {', '.join(dict.fromkeys(known))}"
+        )
+        raise JarvisError(f"“{category}” não é uma categoria. {where}.")
+
     def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
-        if isinstance(args, BillArgs | PayBillArgs):
+        if isinstance(args, BillArgs | PayBillArgs | ChangeBillArgs):
             return {**sent, "bill": f"#{_find(ctx, args.bill).id}"}
         return sent
 
@@ -193,10 +260,11 @@ class PlanningModule(Module):
     )
     def definir_orcamento(self, ctx: Context, args: BudgetArgs) -> Response[Overview]:
         limit = to_cents(args.limit) if args.limit is not None else None
-        PlanningRepository(ctx.db).set_budget(args.category, limit)
+        category = self._spelled(ctx, args.category)
+        PlanningRepository(ctx.db).set_budget(category, limit)
         if limit is None:
-            return self._done(ctx, f"{args.category.capitalize()} ficou sem limite.")
-        return self._done(ctx, f"{args.category.capitalize()}: até {format_brl(limit)} por mês.")
+            return self._done(ctx, f"{category.capitalize()} ficou sem limite.")
+        return self._done(ctx, f"{category.capitalize()}: até {format_brl(limit)} por mês.")
 
     @action(
         "nova_conta",
@@ -276,6 +344,30 @@ class PlanningModule(Module):
             )
         return self._done(ctx, f"Conta corrigida: {args.name}.")
 
+    @action(
+        "mudar_conta",
+        "Muda o valor ou o dia de uma conta ou receita FIXA: “o Spotify subiu pra 23,90”, “agora"
+        " ganho 6500”",
+        args=ChangeBillArgs,
+        result=Overview,
+    )
+    def mudar_conta(self, ctx: Context, args: ChangeBillArgs) -> Response[Overview]:
+        row = _find(ctx, args.bill)
+        self.editar_conta(
+            ctx,
+            EditBillArgs(
+                id=row.id,
+                name=row.name,
+                amount=args.amount or Decimal(row.amount_cents) / 100,
+                day=args.day or row.day,
+                kind=row.kind,
+                category=row.category,
+                on_card=row.on_card,
+            ),
+        )
+        row = _find(ctx, str(row.id))
+        return self._done(ctx, f"{row.name}: {format_brl(row.amount_cents)}, todo dia {row.day}.")
+
     @staticmethod
     def _settle(ctx: Context, row: BillRow, *, renamed: bool) -> None:
         """Grava os pagamentos reconhecidos pelo nome: com outro nome ou valor, deixariam de ser,
@@ -302,6 +394,23 @@ class PlanningModule(Module):
         row = _find(ctx, args.bill)
         PlanningRepository(ctx.db).archive_bill(row.id)
         return self._done(ctx, f"Conta encerrada: {row.name}.")
+
+    @action(
+        "apagar_conta",
+        "Apaga uma conta fixa cadastrada por engano, que nunca foi paga",
+        args=BillArgs,
+        result=Overview,
+        text_arg="bill",
+        for_ai=False,
+    )
+    def apagar_conta(self, ctx: Context, args: BillArgs) -> Response[Overview]:
+        repo = PlanningRepository(ctx.db)
+        with ctx.db.transaction():
+            row = _find(ctx, args.bill)
+            if repo.has_payments(row.id):
+                raise JarvisError(f"{row.name} já teve pagamento. Encerre a conta em Finanças.")
+            repo.remove_bill(row.id)
+        return self._done(ctx, f"Conta apagada: {row.name}.")
 
     @action(
         "pagar_conta",
@@ -408,8 +517,7 @@ class PlanningModule(Module):
         result=Overview,
     )
     def atualizar_liberdade(self, ctx: Context, args: FreedomArgs) -> Response[Overview]:
-        if not args.model_fields_set:
-            raise JarvisError("Diga quanto tem guardado, a meta em meses ou o custo de um mês.")
+        self._refuse_empty(args)
         repo = PlanningRepository(ctx.db)
         with ctx.db.transaction():
             goal, cost = repo.settings()

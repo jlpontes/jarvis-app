@@ -4,19 +4,13 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.modules.finance.models import Month
+from jarvis.modules.finance.models import Month, PlaceTotal
 
 
 class CategoryChange(BaseModel):
     category: str
     total_cents: int
     usual_cents: int | None  # a média dos meses anteriores; None = ainda não dá para dizer
-
-
-class PlaceTotal(BaseModel):
-    name: str
-    total_cents: int
-    count: int
 
 
 class HabitMonth(BaseModel):

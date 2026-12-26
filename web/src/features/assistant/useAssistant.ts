@@ -73,6 +73,23 @@ export function useDecide() {
   })
 }
 
+export function useUndo() {
+  const afterTurn = useAfterTurn()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: (args: { turn_id: number; position: number }) => call('/api/assistant/undo', args),
+    onSuccess: ({ message, data }) => {
+      afterTurn(data)
+      toast({ message })
+    },
+    onError: (error) => {
+      toast({ message: error.message, tone: 'error' })
+      void queryClient.invalidateQueries({ queryKey: assistantKey })
+    },
+  })
+}
+
 export function useClearConversation() {
   const queryClient = useQueryClient()
   const toast = useToast()

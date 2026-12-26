@@ -213,6 +213,13 @@ class CorrectArgs(_Args):
     date: Day = None
 
 
+class TakeBackArgs(_Args):
+    habit_id: Annotated[int, Field(title="Hábito", gt=0)]
+    date: Annotated[Date, Field(title="Dia")]
+    before: Annotated[int, Field(title="Quanto havia antes", ge=0, le=MAX_AMOUNT)]
+    after: Annotated[int, Field(title="Quanto ficou depois", ge=0, le=MAX_AMOUNT)]
+
+
 class DayRangeArgs(_Args):
     date: Day = None
     until: Annotated[
@@ -247,6 +254,40 @@ class SaveHabitArgs(_Args):
 class RemindArgs(_Args):
     habit: HabitRef
     time: Annotated[Clock, Field(title="Hora", description="HH:MM. Vazio = parar")] = None
+
+
+class GoalArgs(_Args):
+    """Só os campos enviados mudam."""
+
+    habit: HabitRef
+    amount: Annotated[
+        Amount | None, Field(title="Meta por dia", description="Em minutos ou páginas")
+    ] = None
+    per_week: Annotated[int | None, Field(title="Vezes por semana", ge=1, le=7)] = None
+
+    @model_validator(mode="after")
+    def _something(self) -> Self:
+        if self.amount is None and self.per_week is None:
+            raise ValueError("Diga a meta por dia ou quantas vezes por semana.")
+        return self
+
+
+class NewHabitArgs(_Args):
+    name: Name
+    amount: Annotated[
+        Amount | None, Field(title="Meta por dia", description="Em minutos ou páginas, se disser")
+    ] = None
+    unit: Annotated[
+        Unit | None,
+        Field(title="Medida", description="minutes=minutos, pages=páginas, check=só fez ou não"),
+    ] = None
+    per_week: Annotated[int | None, Field(title="Vezes por semana", ge=1, le=7)] = None
+
+    @model_validator(mode="after")
+    def _measured(self) -> Self:
+        if self.amount and self.unit in (None, Unit.check):
+            self.unit = Unit.minutes
+        return self
 
 
 class HabitIdArgs(_Args):

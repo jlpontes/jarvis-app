@@ -2,6 +2,128 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.29 (2026-12-26)
+
+Um cartão que funciona depois do ok.
+
+- **A prova agora aprova todos os cartões** e reclama se algum der erro.
+- **Um hábito novo, um cartão só,** e sem uma meta por semana que você não disse.
+- **"Corri 5 km" sem um hábito de corrida:** o Jarvis pergunta se você quer criar um.
+- **"Faltei no inglês essa segunda"** acha a segunda que passou.
+
+## 1.0.28 (2026-12-26)
+
+Corrigir o que você acabou de dizer.
+
+- **"Coloquei 500 no CDB" e "na verdade foi 300":** o Jarvis troca o valor do aporte, com o seu ok. Antes ele somava os dois e ainda
+  lançava uma receita.
+- **Uma correção sem gasto parecido vira pergunta,** e não um lançamento novo.
+- **"O que tenho amanhã?" e depois "cancela"** mostra o cartão do compromisso que apareceu.
+
+## 1.0.27 (2026-12-26)
+
+O Jarvis entende melhor a conversa do dia a dia.
+
+- **Criar um hábito conversando:** "quero começar a correr 2x por semana" ou "quero meditar 10 minutos todo dia". Com o seu ok, ele entra
+  no modo de todo dia.
+- **"Na verdade foi 35" corrige o gasto de antes,** em vez de lançar outro. Se o gasto não existe, nada muda.
+- **O total da fatura não vira gasto:** "a fatura veio 1890" somaria de novo as compras dela.
+- **"Corri 5 km" não conta como academia:** se você não citou o hábito, vem um cartão.
+- **"O dentista mudou pra terça"** marca o novo dia, sem concluir a tarefa de ligar.
+- **"Quase paguei", "acho que paguei" e "a internet caiu"** não marcam a conta como paga: na dúvida, vem um cartão.
+- **"Furei o treino" e "fiz tudo menos a academia"** não viram treino. "Corri", "meditei", "nadei" e "não fumei" contam no hábito certo.
+- **"Aula segunda e quarta" marca os dois dias.** Se a IA esquecer um, o Jarvis percebe.
+- **O dia é o que você disse:** se a IA usar outro, vem um cartão.
+- **Respostas mais limpas:** sem código, sem falar de "ferramenta" e sem prometer o que não fez.
+
+## 1.0.26 (2026-12-26)
+
+Um pedido, um cartão.
+
+- **Metas por conversa:** "quero ler 20 páginas por dia" e "academia 4 vezes por semana" mudam a meta do hábito, com o seu ok.
+  Os modos em que a meta é menor de propósito, como o Caótico, ficam como estão.
+- **Pedir de novo não duplica:** se você muda de ideia ou repete um pedido, vale só o cartão mais novo.
+- **Com um cartão aberto, a resposta diz que falta o seu ok,** e não que já está pronto.
+- **"Não treinei, acordei tarde" não vira treino,** e "paguei a internet?" não marca a conta como paga. Quando a frase não
+  deixa claro se já aconteceu, vem um cartão.
+- **"Muda o dentista pra amanhã" muda a tarefa que existe,** em vez de criar outra e concluir a antiga.
+- **"1 hora e 30 minutos antes" e "2h antes"** são contados certo, e ninguém inventa a hora de um aviso.
+- **"Paguei 40 e 15 de gorjeta" são dois valores,** e não R$ 40,15.
+- **Procurar gastos ficou mais exato:** "uber" não soma a Uberlândia, e "gastos com uber" procura o Uber.
+- **Mudar o seu aporte não apaga o da empresa,** e um limite para "saude" vale para "saúde".
+
+## 1.0.25 (2026-12-26)
+
+Cadastrar a vida conversando.
+
+- **Mudou o valor?** "O Spotify subiu pra 23,90" e "mudei de emprego, agora ganho 6500" corrigem a conta ou o salário, com o
+  seu ok. Antes, o salário novo virava uma receita solta.
+- **Previdência e aportes:** "ponho 300 por mês e a empresa mais 300, todo dia 5".
+- **Aulas de uma vez:** "segunda e quarta cálculo das 19 às 20h40, até 10 de julho" entra direto, sem pedir confirmação.
+- **Do jeito que se fala:** "deu 212 e 40", "trinta e dois e cinquenta", "2 livros de 40 cada", "estudei das 14 às 16".
+- **Sem adivinhar:** conta sem vencimento faz ele perguntar o dia; "faltei hoje", num dia sem aula, não vira falta em outro; e
+  "semana que vem tô de férias" não muda mais o modo de hoje.
+- Um limite é sempre de uma categoria: para "iFood", ele oferece a alimentação.
+- O cartão de confirmação tem um título curto, escrito para você.
+
+## 1.0.24 (2026-12-26)
+
+O Jarvis entende o que não aconteceu.
+
+- **"Hoje não vou treinar"** e "não consegui estudar" não registram mais nada. Antes, ele às vezes marcava o hábito como feito.
+- **"Ainda não paguei a internet"** não marca a conta como paga. "Vou pagar amanhã" vira um lembrete para amanhã.
+- **Não diz mais que fez o que não fez:** "cancelado" sem ter cancelado, ou "já apaguei" com o cartão ainda esperando o seu ok.
+- **"Cancela o compromisso de amanhã"** funciona sem dizer o nome dele.
+- **"Me lembra 1 hora antes"** cria o lembrete na hora certa, sem pedir confirmação.
+- "Quanto gasto por mês, em média?" e "por dia?" respondem com a conta pronta.
+
+## 1.0.23 (2026-12-26)
+
+Quanto foi com isso?
+
+- **Pergunte ao Jarvis:** "quanto gastei com iFood este ano?", "quando comprei ração pela última vez?", "qual foi meu maior
+  gasto do ano?". A soma é feita pelo servidor, e não pela IA.
+- **Procurar gastos,** em Finanças ou no ⌘K: o total com um lugar ou uma categoria, a média, mês a mês e cada lançamento.
+- **Uma soma é mais rígida que uma busca:** "mercado" é a categoria, sem o Mercado Livre, e "bar" não conta a barbearia.
+- Os estornos do cartão aparecem à parte, fora do total.
+
+## 1.0.22 (2026-12-26)
+
+A fatura avisa o que mudou.
+
+- **Assinatura mais cara:** se uma cobrança que se repete subiu de uma fatura para a outra, o Jarvis mostra de quanto para
+  quanto e o que isso dá em um ano.
+- **Cobrança repetida?** O mesmo lugar, o mesmo valor e o mesmo dia, a partir de R$ 15: vale conferir. Se o estorno já
+  veio, ele não avisa.
+- O gráfico de seis meses só aparece quando há algum lançamento.
+
+## 1.0.21 (2026-12-26)
+
+Desfazer com um toque.
+
+- **Desfazer na Conversa:** o Jarvis cria e registra sozinho; se entendeu errado, um toque em "Desfazer" volta atrás. Vale
+  para gasto, tarefa, compromisso, falta, hábito, modo do dia, conta fixa, pagamento, aprendizado, memória e investimento.
+- **Ou escreva "desfaz"** logo depois da resposta. Pela voz, ele pede o toque.
+- **Só o que ele fez, e só se nada mudou:** se você corrigiu, concluiu ou pagou depois, ou se o extrato confirmou o gasto,
+  ele não desfaz e explica. O botão some depois de um dia.
+- **Extrato:** duas contas com valores iguais no mesmo dia não se confundem, e você pode dizer que uma linha é nova. Fatura
+  de qualquer banco ou loja fica de fora; a da Vivo ou da Enel entra.
+- A conversa não mostra mais uma consulta como se fosse uma mudança.
+
+## 1.0.20 (2026-12-26)
+
+O extrato da conta.
+
+- **Traga o extrato da conta corrente** (CSV, OFX ou Excel): salário, Pix, boletos e compras no débito entram em
+  Finanças de uma vez, com nomes que dá para reconhecer ("Pix para Maria") e a categoria provável.
+- **Sem repetir:** o Jarvis reconhece o que você já lançou à mão, a conta fixa que você já marcou como paga e o que veio
+  num extrato anterior. Pode trazer períodos que se cruzam.
+- **Pagamento de fatura e aplicações ficam de fora,** porque as compras vêm da fatura e o que foi aplicado só mudou de
+  lugar. Você confere antes, troca o que quiser, e ele lembra da escolha na próxima vez.
+- **O arquivo diz o que é:** pela Conversa, por Faturas ou pela pasta `Jarvis-entrada`, fatura e extrato se separam
+  sozinhos. A fatura também aceita OFX.
+- **Uma vez por mês,** Hoje lembra de trazer o próximo. Boletos de luz, água, gás e IPTU já vêm com categoria.
+
 ## 1.0.19 (2026-12-26)
 
 O mês numa página.

@@ -43,6 +43,7 @@ class CardPreview(BaseModel):
     spent_cents: int
     repeated: list[str]  # o que a pessoa já tinha lançado à mão
     skipped: list[str]  # linhas com valor que não deu para entender
+    account: bool = False  # é o extrato da conta: quem lê é o módulo de extrato
 
 
 class StatementRef(BaseModel):
@@ -129,12 +130,18 @@ Content = Annotated[
 ]
 
 
+IsCard = Annotated[
+    bool, Field(title="É fatura", description="A pessoa disse que é fatura, mesmo sem parecer")
+]
+
+
 class ReadStatementArgs(_Args):
     name: FileName
     content: Content
     # Ajudam a ler datas sem ano; quando a pessoa já corrigiu na tela, valem mais que o arquivo.
     card: CardName | None = None
     due_date: Annotated[Date | None, Field(title="Vencimento")] = None
+    is_card: IsCard = False
 
 
 class ImportStatementArgs(_Args):
@@ -143,6 +150,7 @@ class ImportStatementArgs(_Args):
     card: CardName
     due_date: Annotated[Date, Field(title="Vencimento")]
     remind: Annotated[bool, Field(title="Criar tarefa para pagar")] = False
+    is_card: IsCard = False
 
 
 class CardsArgs(_Args):

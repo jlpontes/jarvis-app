@@ -4,14 +4,15 @@ A estimativa anda sozinha pelo CDI; o saldo que a pessoa informa sempre vale mai
 """
 
 import logging
+from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import plain
 from jarvis.modules.finance.money import format_brl, to_cents
 from jarvis.modules.investments import cdi, migrations
@@ -25,6 +26,7 @@ from jarvis.modules.investments.fund import (
 )
 from jarvis.modules.investments.models import (
     CdiArgs,
+    CorrectMoveArgs,
     EditInvestmentArgs,
     Investment,
     InvestmentIdArgs,
@@ -32,6 +34,7 @@ from jarvis.modules.investments.models import (
     InvestmentMoveArgs,
     InvestmentPlanArgs,
     InvestmentUpdateArgs,
+    MonthlyArgs,
     Move,
     MoveKind,
     NewInvestmentArgs,
@@ -117,18 +120,31 @@ def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list
 
 
 def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]:
-    """(do bolso, da empresa, rendeu) no período. Um investimento cadastrado dentro dele fica de
-    fora: o saldo que ele já tinha não foi posto agora."""
+    """(do bolso, da empresa, rendeu) no período. Um investimento cadastrado dentro dele conta
+    a partir do dia do cadastro: o saldo que ele já tinha não foi posto agora."""
     own = company = earned = 0
     for row in InvestmentRepository(ctx.db).all():
-        before, moves = _result(ctx, row, first - timedelta(days=1))
-        if not any(move.date < first for move in moves):
+        moves = _result(ctx, row, last)[1]
+        if not moves:
             continue
+        # O dia do primeiro saldo é o do cadastro; um aporte pode ser lançado com data de antes.
+        balances = [move.date for move in moves if move.kind is MoveKind.balance]
+        opened = min(balances or [move.date for move in moves])
+        if opened > last:
+            continue
+        before = _result(ctx, row, max(opened, first - timedelta(days=1)))[0]
         after = _result(ctx, row, last)[0]
         own += after.own - before.own
         company += after.company - before.company
         earned += after.earned - before.earned
     return own, company, earned
+
+
+_MOVE_NAMES = {
+    MoveKind.own: "Aporte",
+    MoveKind.company: "Aporte da empresa",
+    MoveKind.withdraw: "Retirada",
+}
 
 
 class InvestmentsModule(Module):
@@ -257,8 +273,66 @@ class InvestmentsModule(Module):
         names = ", ".join(row.name for row in InvestmentRepository(ctx.db).all())
         return f"Investimentos: {names}" if names else None
 
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        repo = InvestmentRepository(ctx.db)
+        if isinstance(args, NewInvestmentArgs):
+            known = {row.id for row in repo.all()}
+
+            def remove(_: Portfolio) -> Command | None:
+                new = [row.id for row in repo.all() if row.id not in known]
+                if len(new) != 1:
+                    return None
+                return Command(module=self.name, action="remover", args={"id": new[0]})
+
+            return remove
+        if not isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs):
+            return None
+        row = self._find(ctx, args.investment)
+        before = {move.id for move in repo.moves().get(row.id, [])}
+
+        def remove_move(_: Portfolio) -> Command | None:
+            after = {move.id for move in repo.moves().get(row.id, [])}
+            # Um saldo novo no mesmo dia tomou o lugar do outro: não há como voltar.
+            if len(after - before) != 1 or before - after:
+                return None
+            sent: Arguments = {"id": (after - before).pop()}
+            return Command(module=self.name, action="remover_movimento", args=sent)
+
+        return remove_move
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        repo = InvestmentRepository(ctx.db)
+        wanted, moves = int(str(undo.args["id"])), repo.moves()
+        if undo.action == "remover":
+            row = next((row for row in repo.all() if row.id == wanted), None)
+            if row is None:
+                return None
+            return {**asdict(row), "moves": [m.model_dump(mode="json") for m in moves[row.id]]}
+        move = next((m for group in moves.values() for m in group if m.id == wanted), None)
+        return move.model_dump(mode="json") if move else None
+
+    def _last_move(self, ctx: Context, args: CorrectMoveArgs) -> tuple[InvestmentRow, Move]:
+        row = self._find(ctx, args.investment)
+        moves = InvestmentRepository(ctx.db).moves().get(row.id, [])
+        real = [m for m in moves if m.id and m.kind is not MoveKind.balance]
+        if args.move:  # o que estava no cartão, mesmo que outro tenha entrado depois
+            real = [m for m in real if m.id == args.move]
+        if not real:
+            raise JarvisError(f"{row.name} não tem aporte nem retirada para corrigir.")
+        return row, max(real, key=lambda m: m.id or 0)
+
+    def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
+        if isinstance(args, CorrectMoveArgs):
+            row, move = self._last_move(ctx, args)
+            return {**sent, "investment": str(row.id), "move": move.id}
+        return sent
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
-        if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs):
+        if isinstance(args, CorrectMoveArgs):
+            row, move = self._last_move(ctx, args)
+            what, value = _MOVE_NAMES[move.kind], format_brl(move.amount_cents)
+            return f"{row.name}: {what} de {value} em {move.date:%d/%m}"
+        if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs | MonthlyArgs):
             row = self._find(ctx, args.investment)
             rates = Cdi(InvestmentRepository(ctx.db).rates())
             return _line(self._investment(ctx, row, rates))
@@ -329,12 +403,27 @@ class InvestmentsModule(Module):
                         f" {format_brl(cents)}. Se o saldo real é outro, atualize ele antes."
                     )
             InvestmentRepository(ctx.db).add_move(row.id, day, args.kind, cents)
-        what = {
-            MoveKind.own: "Aporte",
-            MoveKind.company: "Aporte da empresa",
-            MoveKind.withdraw: "Retirada",
-        }[args.kind]
-        return self._done(ctx, f"{what} de {format_brl(cents)} em {row.name}, {day:%d/%m}.")
+        return self._done(
+            ctx, f"{_MOVE_NAMES[args.kind]} de {format_brl(cents)} em {row.name}, {day:%d/%m}."
+        )
+
+    @action(
+        "corrigir_movimento",
+        "Troca o valor do último aporte ou retirada, quando a pessoa corrige o que disse: “na"
+        " verdade foi 300”",
+        args=CorrectMoveArgs,
+        result=Portfolio,
+    )
+    def corrigir_movimento(self, ctx: Context, args: CorrectMoveArgs) -> Response[Portfolio]:
+        with ctx.db.transaction():  # sai o errado e entra o certo, com as mesmas conferências
+            row, move = self._last_move(ctx, args)
+            InvestmentRepository(ctx.db).remove_move(move.id or 0)
+            return self.movimentar(
+                ctx,
+                InvestmentMoveArgs(
+                    investment=str(row.id), amount=args.amount, kind=move.kind, date=move.date
+                ),
+            )
 
     @action(
         "atualizar",
@@ -404,6 +493,23 @@ class InvestmentsModule(Module):
         extra = f" mais {format_brl(company)} da empresa" if company else ""
         return self._done(
             ctx, f"{row.name}: {format_brl(own)}{extra}, todo dia {args.day}, a partir de amanhã."
+        )
+
+    @action(
+        "aporte_mensal",
+        "Define quanto entra TODO mês num investimento, da pessoa e da empresa: “ponho 300 por mês"
+        " na previdência e a empresa mais 300, dia 5”",
+        args=MonthlyArgs,
+        result=Portfolio,
+    )
+    def aporte_mensal(self, ctx: Context, args: MonthlyArgs) -> Response[Portfolio]:
+        row = self._find(ctx, args.investment)
+        company = args.company
+        if company is None:  # quem só falou do próprio aporte não zerou o da empresa
+            plans = InvestmentRepository(ctx.db).plans().get(row.id)
+            company = Decimal(plans[-1].company_cents if plans else 0) / 100
+        return self.aporte_automatico(
+            ctx, InvestmentPlanArgs(id=row.id, own=args.own, company=company, day=args.day)
         )
 
     @action(

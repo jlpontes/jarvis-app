@@ -125,6 +125,35 @@ class MonthSummary(BaseModel):
     categories: list[CategoryTotal]  # só gastos, do maior para o menor
 
 
+class MonthTotal(BaseModel):
+    month: str
+    total_cents: int
+
+
+class PlaceTotal(BaseModel):
+    name: str
+    count: int
+    total_cents: int
+
+
+class Found(BaseModel):
+    """O que foi gasto (ou recebido) com algo, em um ou vários meses."""
+
+    text: str | None
+    category: str | None  # o texto é o nome de uma categoria: só ela conta
+    kind: Kind
+    start: str  # AAAA-MM
+    end: str
+    total_cents: int
+    count: int
+    refunds_cents: int  # estornos do cartão, que não saem do total
+    average_cents: int | None  # por mês completo; None = menos de dois
+    months: list[MonthTotal]  # todos os do período, inclusive os vazios
+    places: list[PlaceTotal]  # os que mais somam
+    biggest: Transaction | None
+    items: list[Transaction]  # os mais novos primeiro, até 100
+
+
 class _Args(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -139,6 +168,24 @@ class AddTransactionArgs(_Args):
 
 class MonthArgs(_Args):
     month: Month = None
+
+
+class FindArgs(_Args):
+    text: Annotated[
+        str | None,
+        Field(
+            title="O quê",
+            description="Lugar, palavra ou categoria: iFood, farmácia, lazer. Vazio = tudo",
+            max_length=100,
+        ),
+    ] = None
+    start: Annotated[
+        Month, Field(title="De", description="Primeiro mês, AAAA-MM. Vazio = 12 meses atrás")
+    ] = None
+    end: Annotated[
+        Month, Field(title="Até", description="Último mês, AAAA-MM. Vazio = o atual")
+    ] = None
+    kind: KindIn = Kind.expense
 
 
 class NoArgs(_Args):

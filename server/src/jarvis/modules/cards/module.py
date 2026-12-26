@@ -10,6 +10,8 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
 from jarvis.core.text import plain
+from jarvis.modules.accounts.reader import is_account
+from jarvis.modules.accounts.repository import AccountsRepository
 from jarvis.modules.cards import migrations
 from jarvis.modules.cards.analysis import (
     describe,
@@ -57,12 +59,15 @@ def _month(month: str) -> str:
     return f"{month[5:]}/{month[:4]}"
 
 
-def _open_file(args: ReadStatementArgs | ImportStatementArgs, today: date) -> CardFile:
+def _content(args: ReadStatementArgs | ImportStatementArgs) -> bytes:
     try:
-        data = base64.b64decode(args.content, validate=True)
+        return base64.b64decode(args.content, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise JarvisError("O arquivo chegou incompleto. Tente de novo.") from exc
-    return read_statement(args.name, data, today, args.due_date)
+
+
+def _open_file(args: ReadStatementArgs | ImportStatementArgs, today: date) -> CardFile:
+    return read_statement(args.name, _content(args), today, args.due_date)
 
 
 def _overview_text(data: CardsOverview, month: str | None) -> str:
@@ -215,6 +220,12 @@ class CardsModule(Module):
         for_ai=False,
     )
     def ler(self, ctx: Context, args: ReadStatementArgs) -> Response[CardPreview]:
+        if not args.is_card and is_account(_content(args)):
+            empty = CardPreview(
+                card="", due_date=None, items=[], spent_cents=0, repeated=[], skipped=[]
+            )
+            text = "É o extrato da conta, e não uma fatura."
+            return Response.success(text, empty.model_copy(update={"account": True}))
         read = _open_file(args, ctx.today)
         repo = CardsRepository(ctx.db)
         learned = repo.learned()
@@ -253,6 +264,7 @@ class CardsModule(Module):
         """O lançamento que a pessoa já fez para esta compra, inclusive ao pagar uma conta fixa
         com outro valor ou noutro dia do mês."""
         repo = CardsRepository(ctx.db)
+        taken = taken | AccountsRepository(ctx.db).attached()  # saiu da conta, e não do cartão
         if match := repo.matching(item, taken):
             return match
         if item.kind is not ItemKind.purchase or item.installment:
@@ -309,6 +321,8 @@ class CardsModule(Module):
         for_ai=False,
     )
     def importar(self, ctx: Context, args: ImportStatementArgs) -> Response[CardsOverview]:
+        if not args.is_card and is_account(_content(args)):
+            raise JarvisError("Isto é o extrato da conta, e não uma fatura de cartão.")
         read = _open_file(args, ctx.today)
         repo = CardsRepository(ctx.db)
         new = 0

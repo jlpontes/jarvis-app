@@ -142,6 +142,38 @@ def days_in(text: str, today: date) -> Iterator[Day]:
         yield Day(match[0].lower(), match.span(), *_resolve(match, today))
 
 
+def weekdays_in(text: str) -> set[int]:
+    """Os dias da semana citados: "segunda e quarta" → {0, 2}; "de segunda a sexta", os cinco."""
+    found: set[int] = set()
+    last: tuple[int, int] | None = None  # onde o dia anterior acabou, e qual era
+    for match in _PATTERN.finditer(text):
+        if not (name := match["weekday"]):
+            continue
+        day = _WEEKDAYS[name.lower()]
+        if last and text[last[0] : match.start()].lower().split() in (["a"], ["à"], ["até"]):
+            found |= {(last[1] + i) % 7 for i in range((day - last[1]) % 7)}
+        found.add(day)
+        last = match.end(), day
+    return found
+
+
+_NEXT_WEEK = re.compile(r"\b(semana que vem|pr[óo]xima semana|outra semana)\b", re.IGNORECASE)
+_NEXT_MONTH = re.compile(r"\b(m[êe]s que vem|pr[óo]ximo m[êe]s)\b", re.IGNORECASE)
+
+
+def weeks_in(text: str, today: date) -> dict[str, tuple[date, date]]:
+    """Os períodos citados: "semana que vem" é de segunda a domingo."""
+    found: dict[str, tuple[date, date]] = {}
+    if match := _NEXT_WEEK.search(text):
+        monday = today + timedelta(days=7 - today.weekday())
+        found[match[0].lower()] = (monday, monday + timedelta(days=6))
+    if match := _NEXT_MONTH.search(text):
+        first = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
+        last = first.replace(day=monthrange(first.year, first.month)[1])
+        found[match[0].lower()] = (first, last)
+    return found
+
+
 def date_notes(text: str, now: datetime) -> str:
     """De "me lembra sexta às 3" sai "sexta = 2027-01-01 (a passada foi ...); às 3 = 15:00".
 
@@ -158,6 +190,8 @@ def date_notes(text: str, now: datetime) -> str:
             notes[word] = f"{word} = {before.isoformat()}"
         elif after and before:
             notes[word] = f"{word} = {after.isoformat()} (a passada foi {before.isoformat()})"
+    for word, (start, end) in weeks_in(text, today).items():
+        notes[word] = f"{word} = {start.isoformat()} a {end.isoformat()}"
     dated = any(word != "hoje" for word in notes)
     for clock in clocks_in(text, now, dated=dated):
         day = f"{clock.moment.date().isoformat()} às " if clock.moment else ""

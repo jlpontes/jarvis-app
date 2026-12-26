@@ -2,9 +2,16 @@
 
 from datetime import date as Date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from jarvis.modules.finance.models import (
     Amount,
@@ -125,6 +132,20 @@ class NewBillArgs(_Args):
 
 class EditBillArgs(NewBillArgs):
     id: Annotated[int, Field(title="Id", gt=0)]
+
+
+class ChangeBillArgs(_Args):
+    """Só os campos enviados mudam."""
+
+    bill: Annotated[str, Field(title="Conta", description="Nome ou número", min_length=1)]
+    amount: Annotated[Amount | None, Field(title="Valor novo")] = None
+    day: Annotated[Day | None, Field(title="Dia novo")] = None
+
+    @model_validator(mode="after")
+    def _something(self) -> Self:
+        if self.amount is None and self.day is None:
+            raise ValueError("Diga o valor novo ou o dia novo.")
+        return self
 
 
 class BillArgs(_Args):

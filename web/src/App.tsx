@@ -12,10 +12,12 @@ import { TodayPage } from '@/features/today/TodayPage'
 const pages = {
   ConversationPage: () => import('@/features/assistant/ConversationPage').then((m) => m.ConversationPage),
   FinancePage: () => import('@/features/finance/FinancePage').then((m) => m.FinancePage),
+  AccountsPage: () => import('@/features/accounts/AccountsPage').then((m) => m.AccountsPage),
   CardsPage: () => import('@/features/cards/CardsPage').then((m) => m.CardsPage),
   InvestmentsPage: () => import('@/features/investments/InvestmentsPage').then((m) => m.InvestmentsPage),
   AgendaPage: () => import('@/features/agenda/AgendaPage').then((m) => m.AgendaPage),
   LearningPage: () => import('@/features/learning/LearningPage').then((m) => m.LearningPage),
+  SpendingPage: () => import('@/features/finance/SpendingPage').then((m) => m.SpendingPage),
   MonthPage: () => import('@/features/month/MonthPage').then((m) => m.MonthPage),
   MemoryPage: () => import('@/features/memory/MemoryPage').then((m) => m.MemoryPage),
   ReviewPage: () => import('@/features/review/ReviewPage').then((m) => m.ReviewPage),
@@ -28,11 +30,13 @@ const pages = {
 const load = (page: () => Promise<ComponentType>) => lazy(async () => ({ default: await page() }))
 const ConversationPage = load(pages.ConversationPage)
 const FinancePage = load(pages.FinancePage)
+const AccountsPage = load(pages.AccountsPage)
 const CardsPage = load(pages.CardsPage)
 const InvestmentsPage = load(pages.InvestmentsPage)
 const AgendaPage = load(pages.AgendaPage)
 const LearningPage = load(pages.LearningPage)
 const MonthPage = load(pages.MonthPage)
+const SpendingPage = load(pages.SpendingPage)
 const MemoryPage = load(pages.MemoryPage)
 const ReviewPage = load(pages.ReviewPage)
 const RoutinePage = load(pages.RoutinePage)
@@ -80,6 +84,7 @@ export default function App() {
               <Route path="/rotina" element={<RoutinePage />} />
               <Route path="/rotina/ajustes" element={<RoutineSettingsPage />} />
               <Route path="/revisao" element={<ReviewPage />} />
+              <Route path="/gastos" element={<SpendingPage />} />
               <Route path="/mes" element={<MonthPage />} />
               <Route path="/treino" element={<TrainingPage />} />
               <Route path="/agenda" element={<AgendaPage />} />
@@ -89,6 +94,7 @@ export default function App() {
               <Route path="/tarefas" element={<TasksPage />} />
               <Route path="/financas" element={<FinancePage />} />
               <Route path="/faturas" element={<CardsPage />} />
+              <Route path="/extrato" element={<AccountsPage />} />
               <Route path="/investimentos" element={<InvestmentsPage />} />
               <Route path="*" element={<Navigate to="/hoje" replace />} />
             </Route>

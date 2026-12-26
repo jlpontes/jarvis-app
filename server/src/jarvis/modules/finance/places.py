@@ -31,6 +31,8 @@ _CATEGORIES = [
                    r"|petrobras|estaciona|parking|pedagio|sem ?parar|veloe|metro\b|cptm|\bonibus"
                    r"|passagem|passagens|latam|\bgol\b|azul linhas|localiza"),
     ("contas", r"\bvivo\b|\bclaro\b|\btim\b|\boi\b|internet|telefon|energia|enel|cpfl|sabesp"
+               r"|conta de (luz|agua|gas)\b|saneamento|eletropaulo|neoenergia|equatorial"
+               r"|energisa|cemig|copel\b|celesc|coelba|comgas|copasa|sanepar"
                r"|anuidade|seguro|tarifa"),
     ("educação", r"livrari|editora|curso|udemy|alura|coursera|faculdade|universidade|escola"
                  r"|papelaria|kindle|educacao"),
@@ -40,7 +42,7 @@ _CATEGORIES = [
     ("compras", r"amazon|mercado ?livre|mercadolivre|magalu|magazine|shopee|shein|aliexpress"
                 r"|renner|riachuelo|zara|centauro|decathlon|netshoes|perfum|boticario|natura"
                 r"|\bstore\b|loja|joia|vestuario|calcados|cosmetic"),
-    ("moradia", r"aluguel|condominio|leroy|tok ?stok|\bmoveis\b|construc"),
+    ("moradia", r"aluguel|condominio|imobiliaria|\biptu\b|leroy|tok ?stok|\bmoveis\b|construc"),
 ]  # fmt: skip
 _RULES = [(category, re.compile(pattern)) for category, pattern in _CATEGORIES]
 

@@ -3,34 +3,52 @@
 import json
 import logging
 from dataclasses import dataclass, field
+from typing import Any
 
 from pydantic import ValidationError
 
 from jarvis.assistant.guards import (
+    NOT_THIS_HABIT,
+    asks_undo,
     doubt_about,
     false_claim,
     forgotten_time,
+    meant_to_correct,
+    meant_to_move,
     mistake_in,
     plain_answer,
+    says_waiting,
     unrelated,
+    unrelated_money,
+    without_claims,
+    without_insides,
+    without_invented_goal,
     without_invented_time,
 )
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
-from jarvis.assistant.models import ActionDone, ProposalStatus, Turn
+from jarvis.assistant.models import ActionDone, ProposalStatus, Turn, UndoState
 from jarvis.assistant.prompt import situation, system_prompt
 from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import (
     ToolMap,
+    card_title,
     clean_arguments,
     describe_changes,
     tool_map,
     tool_schema,
 )
 from jarvis.core.command import Command
-from jarvis.core.dates import date_notes
+from jarvis.core.dates import date_notes, weekdays_in
 from jarvis.core.errors import JarvisError, friendly_validation_message
-from jarvis.core.module import Context
+from jarvis.core.module import Context, Undo
 from jarvis.core.registry import ModuleRegistry
+from jarvis.core.spoken import cents_said
+from jarvis.core.text import WEEKDAYS, plain
+from jarvis.modules.agenda.models import CreateArgs
+from jarvis.modules.finance.money import format_brl
+from jarvis.modules.finance.repository import TransactionRepository
+from jarvis.modules.tasks.models import TaskFilter
+from jarvis.modules.tasks.repository import TaskRepository
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +59,8 @@ _BY_NAME = {
     ("tarefas", "remover"),
     ("agenda", "editar"),
     ("agenda", "remover"),
+    ("memoria", "editar"),
+    ("memoria", "esquecer"),
 }
 MAX_ROUNDS = 6  # idas e voltas com a IA numa pergunta
 MAX_ACTIONS = 15  # ações numa pergunta
@@ -48,7 +68,19 @@ MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
 MAX_TOOL_TEXT = 6000
 
 NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+WAITING = "Falta só o seu ok no cartão."
+WAITING_REST = "O que está no cartão ainda espera o seu ok."
+CHANGED = (
+    "Isso mudou depois que eu fiz. Para não perder a mudança, não desfiz: corrija na tela dele."
+)
+GONE = "Isso não está mais lá. Não havia o que desfazer."
+SPOKEN_UNDO = "Só a voz não apaga nada. Toque em Desfazer, na resposta acima."
 SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
+_MISSING = (
+    "[Aviso do sistema: a pessoa também citou {days}. Se é para marcar nesses dias também, chame"
+    " agenda_criar de novo, com os mesmos dados e a data certa. Se não é, só responda. Não fale"
+    " deste aviso.]"
+)
 _CORRECTION = (
     "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. Chame a ferramenta "
     "agora; se faltar uma informação, pergunte à pessoa o que falta. A pessoa não vê este aviso: "
@@ -64,9 +96,11 @@ _PROPOSAL_NOTE = {
     ProposalStatus.pending: "Ainda não foi feito: o cartão está na tela esperando o ok da pessoa.",
     ProposalStatus.done: "A pessoa aprovou e foi feito.",
     ProposalStatus.rejected: "A pessoa recusou. Nada mudou.",
+    ProposalStatus.replaced: "A pessoa pediu de novo depois: vale o pedido mais novo.",
     ProposalStatus.failed: "A pessoa aprovou, mas deu erro.",
     ProposalStatus.expired: "O pedido venceu sem resposta. Nada mudou.",
 }
+_UNDONE_NOTE = "(Depois a pessoa desfez isto: não vale mais.)"
 
 
 @dataclass
@@ -81,7 +115,10 @@ class _Work:
     proposed: int = 0
     changed: bool = False  # alguma ação que muda algo deu certo
     corrected: bool = False
+    weekly: set[int] = field(default_factory=set[int])  # os dias da semana já marcados
     reminded: bool = False  # já avisei a IA de que faltou a hora
+    doubted: set[str] = field(default_factory=set[str])  # já perguntei se o item é esse
+    warned: set[str] = field(default_factory=set[str])  # já lembrei que o item existe
     seen: set[str] = field(default_factory=set[str])
 
 
@@ -113,6 +150,7 @@ class Assistant:
         previous = store.recent(MEMORY_TURNS)
 
         answered = self._answer_pending(ctx, store, previous, text, spoken)
+        answered = answered or self._undo_last(ctx, store, previous, text, spoken)
         if answered is not None:
             return answered
 
@@ -176,9 +214,17 @@ class Assistant:
                     changed=work.changed,
                     proposed=work.proposed > 0,
                     looked=bool(work.actions),
+                    said=work.user_texts[0] if work.user_texts else None,
                 )
+                missing = weekdays_in(work.user_texts[0]) - work.weekly if work.weekly else None
+                if missing and not work.corrected:  # "segunda e quarta" virou só a segunda
+                    work.corrected = True
+                    names = ", ".join(WEEKDAYS[day] for day in sorted(missing))
+                    work.trace.append({"role": "assistant", "content": answer.text})
+                    work.trace.append({"role": "user", "content": _MISSING.format(days=names)})
+                    continue
                 if claim is None:
-                    return answer.text or self._fallback(work)
+                    return self._honest(without_insides(answer.text), work) or self._fallback(work)
                 if work.corrected:
                     log.warning("A IA insistiu em dizer %s sem chamar ferramenta.", claim)
                     return NOTHING_DONE
@@ -201,9 +247,20 @@ class Assistant:
         return NOTHING_DONE if work.corrected and not work.changed else self._fallback(work)
 
     @staticmethod
+    def _honest(reply: str, work: _Work) -> str:
+        """Com um cartão esperando, "já apaguei" ainda não é verdade."""
+        if not work.proposed:
+            return reply
+        if work.changed:
+            open_ = says_waiting(reply) or "?" in reply
+            return reply if open_ else f"{reply} {WAITING_REST}".strip()
+        reply = without_claims(reply)
+        return reply if says_waiting(reply) or "?" in reply else f"{reply} {WAITING}".strip()
+
+    @staticmethod
     def _fallback(work: _Work) -> str:
         if work.proposed:
-            return "Preciso do seu ok para continuar."
+            return WAITING
         if work.changed:
             return "Pronto."
         if work.actions:  # só consultou: dizer "pronto" seria mentira
@@ -233,10 +290,17 @@ class Assistant:
             return {**result, "content": f"Erro: {message}"}
 
         args = without_invented_time(args, work.user_texts, ctx.local_now)
-        if mistake := mistake_in(args, ctx.local_now):
+        args = without_invented_goal(args, work.user_texts)
+        if mistake := mistake_in(args, ctx.local_now, *_said(work)):
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
+        if (wrong := self._other_item(ctx, module_name, info.name, args, work)) and (
+            call.name not in work.warned
+        ):
+            work.warned.add(call.name)  # uma vez só: a IA pode insistir, com razão
+            work.seen.discard(key)
+            return {**result, "content": f"Erro: {wrong}."}
         time = forgotten_time(args, work.user_texts[0], ctx.local_now)
         if time and not work.reminded:  # uma vez só: a hora pode ser de outra coisa
             work.reminded = True
@@ -253,6 +317,14 @@ class Assistant:
             args=args.model_dump(mode="json", exclude_unset=True),
         )
         doubt = None if info.needs_ok else doubt_about(args, work.user_texts, ctx.local_now)
+        if doubt == NOT_THIS_HABIT and call.name not in work.warned:
+            work.warned.add(call.name)
+            work.seen.discard(key)
+            return {
+                **result,
+                "content": f"Erro: {doubt}. Se nenhum hábito da situação combina, não registre"
+                " nada: diga isso e pergunte se ela quer criar o hábito.",
+            }
         if info.needs_ok or doubt:
             module = self._registry.get(module_name)
             try:
@@ -269,10 +341,30 @@ class Assistant:
                     "content": "Erro: a pessoa não falou desse item. Procure o certo nas tarefas em"
                     " aberto e na agenda; se não achar, não mexa em nada e só responda.",
                 }
+            if (
+                module_name == "financas"
+                and info.name in ("editar", "remover")
+                and target
+                and call.name not in work.doubted
+                and unrelated_money(target, " ".join(work.user_texts))
+            ):
+                work.doubted.add(call.name)  # "a corrida foi 35" pode ser mesmo o Uber
+                work.seen.discard(key)
+                return {
+                    **result,
+                    "content": "Erro: a pessoa não falou desse lançamento. Procure o certo com"
+                    " financas_listar; se não achar, diga que não achou e ofereça registrar. Se for"
+                    " mesmo este, com outro nome, repita a chamada.",
+                }
             if module:  # o nome pode passar a ser de outro item até a pessoa aprovar
                 cmd.args = module.pin(ctx, args, cmd.args)
             proposal_id = store.propose(
-                work.turn_id, cmd, info.description, target, describe_changes(args), ctx.now
+                work.turn_id,
+                cmd,
+                card_title(module_name, info.name, info.description),
+                target,
+                describe_changes(args),
+                ctx.now,
             )
             work.proposed += 1
             note = _PROPOSAL_NOTE[ProposalStatus.pending]
@@ -280,26 +372,67 @@ class Assistant:
                 note += f" Motivo: {doubt}."
             return {**result, "content": note, "proposal_id": proposal_id}
 
+        undo = None if info.reads else self._undo_for(ctx, module_name, info.name, args)
         response = self._registry.dispatch(cmd, ctx)
+        position = len(work.actions)
         work.actions.append(
             ActionDone(
-                module=module_name, action=info.name, ok=response.ok, message=response.message
+                module=module_name,
+                action=info.name,
+                ok=response.ok,
+                message=response.message,
+                reads=info.reads,
             )
         )
+        if response.ok and undo and (back := undo(response.data)):
+            state = self._state(ctx, back)
+            if state is not None:
+                store.keep_undo(work.turn_id, position, back, state, ctx.now)
+        if response.ok and isinstance(args, CreateArgs) and args.weekly:
+            work.weekly.add(args.date.weekday())
         work.changed = work.changed or (response.ok and not info.reads)
         text = response.message if response.ok else f"Erro: {response.message}"
-        return {**result, "content": text[:MAX_TOOL_TEXT]}
+        return {**result, "content": text[:MAX_TOOL_TEXT], "position": position}
+
+    @staticmethod
+    def _other_item(ctx: Context, module: str, action: str, args: Any, work: _Work) -> str | None:
+        """Mudar uma tarefa ou corrigir um gasto usa o que já existe, em vez de criar outro."""
+        said = work.user_texts[0]
+        if module == "tarefas":
+            tasks = TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
+            return meant_to_move(action, args, said, [(task.id, task.title) for task in tasks])
+        if module == "financas":
+            month = f"{ctx.today:%Y-%m}"
+            recent = TransactionRepository(ctx.db).between(month, month)
+            return meant_to_correct(action, args, said, [(i.id, i.description) for i in recent])
+        return None
+
+    def _state(self, ctx: Context, undo: Command) -> str | None:
+        """Em texto, para comparar depois. None = não está mais lá."""
+        module = self._registry.get(undo.module)
+        state = module.state_of(ctx, undo) if module else None
+        return None if state is None else json.dumps(state, sort_keys=True, default=str)
+
+    def _undo_for(self, ctx: Context, module_name: str, action: str, args: Any) -> Undo | None:
+        module = self._registry.get(module_name)
+        try:
+            return module.undo_for(ctx, action, args) if module else None
+        except JarvisError:  # a própria ação vai dar o mesmo erro, com a explicação
+            return None
 
     def _replay(self, store: ConversationStore, turns: list[Turn]) -> list[Message]:
         """Reconta as perguntas anteriores, com o destino que cada proposta teve depois."""
         messages: list[Message] = []
         for turn in turns:
             status = {p.id: p.status for p in turn.proposals}
+            undone = {i for i, a in enumerate(turn.actions) if a.undo is UndoState.done}
             messages.append({"role": "user", "content": turn.user_text})
             for message in store.trace(turn.id):
                 proposal_id = message.get("proposal_id")
                 if proposal_id in status:
                     message = {**message, "content": _PROPOSAL_NOTE[status[proposal_id]]}
+                if message.get("position") in undone:
+                    message = {**message, "content": f"{message['content']} {_UNDONE_NOTE}"}
                 messages.append(message)
             messages.append({"role": "assistant", "content": turn.reply})
         return _without_marks(messages)
@@ -336,6 +469,65 @@ class Assistant:
         assert turn is not None
         return turn
 
+    # --- Desfazer ---
+
+    def _undo_last(
+        self,
+        ctx: Context,
+        store: ConversationStore,
+        previous: list[Turn],
+        text: str,
+        spoken: bool,
+    ) -> Turn | None:
+        """Um "desfaz" puro logo depois de o Jarvis fazer algo vale como tocar em Desfazer."""
+        if not previous or not asks_undo(text):
+            return None
+        # Um "desfaz" anterior, falado ou sem efeito, não é o que a pessoa quer desfazer.
+        last = next((t for t in reversed(previous) if not asks_undo(t.user_text)), None)
+        if last is None:
+            return None
+        ready = [i for i, a in enumerate(last.actions) if a.undo is UndoState.ready]
+        if not ready:
+            return None
+        turn_id = store.start_turn(text, ctx.now)
+        if spoken:
+            reply = SPOKEN_UNDO
+        else:
+            results: list[str] = []
+            for position in reversed(ready):
+                try:
+                    results.append(self._undo(ctx, store, last.id, position))
+                except JarvisError as exc:
+                    results.append(exc.message)
+            reply = "\n".join(results)
+        store.finish_turn(turn_id, reply, [], [])
+        turn = store.turn(turn_id)
+        assert turn is not None
+        return turn
+
+    def _undo(self, ctx: Context, store: ConversationStore, turn_id: int, position: int) -> str:
+        claimed = store.claim_undo(turn_id, position, ctx.now)
+        if claimed is None:
+            raise JarvisError("Isso não dá mais para desfazer: já foi, ou passou de um dia.")
+        cmd, before = claimed
+        now = self._state(ctx, cmd)
+        if now != before:
+            store.drop_undo(turn_id, position)
+            raise JarvisError(CHANGED if now is not None else GONE)
+        response = self._registry.dispatch(cmd, ctx)
+        if not response.ok:
+            store.release_undo(turn_id, position)
+            raise JarvisError(response.message)
+        return f"Desfeito. {response.message}"
+
+    def undo(self, ctx: Context, turn_id: int, position: int) -> tuple[str, Turn]:
+        store = ConversationStore(ctx.db)
+        store.expire(ctx.now)
+        message = self._undo(ctx, store, turn_id, position)
+        turn = store.turn(turn_id)
+        assert turn is not None
+        return message, turn
+
     def decide(self, ctx: Context, proposal_id: int, approve: bool) -> Turn:
         store = ConversationStore(ctx.db)
         store.expire(ctx.now)
@@ -358,11 +550,24 @@ class Assistant:
         return turn
 
 
+def _said(work: _Work) -> tuple[str, list[str]]:
+    return work.user_texts[0], work.user_texts[1:]
+
+
 def _with_dates(text: str, ctx: Context) -> str:
-    notes = date_notes(text, ctx.local_now)
-    return f"{text}\n\n[Datas e horas desta mensagem, já calculadas: {notes}]" if notes else text
+    if notes := date_notes(text, ctx.local_now):
+        notes = f"\n\n[Datas e horas desta mensagem, já calculadas: {notes}]"
+    if cents := cents_said(text):
+        notes += f"\n\n[{cents[0]} é um valor só: {format_brl(int(cents[1] * 100))}]"
+    if "meu aniversario" in plain(text):  # a agenda só tem o dos outros
+        notes += (
+            "\n\n[É o aniversário da própria pessoa, e não o de quem está na agenda. Se ela nunca"
+            " disse a data, diga que não sabe e ofereça guardar.]"
+        )
+    return text + notes
 
 
 def _without_marks(messages: list[Message]) -> list[Message]:
-    """`proposal_id` é anotação nossa; a IA não precisa dela."""
-    return [{k: v for k, v in message.items() if k != "proposal_id"} for message in messages]
+    """`proposal_id` e `position` são anotações nossas; a IA não precisa delas."""
+    marks = {"proposal_id", "position"}
+    return [{k: v for k, v in message.items() if k not in marks} for message in messages]

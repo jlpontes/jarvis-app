@@ -20,6 +20,7 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
 | `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
+| `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois; 400 se aquilo mudou desde então |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
 | `POST /api/assistant/receipt` | sim | ✅ 1.0.9 | corpo com a imagem (JPEG, PNG ou WebP, até 8 MB) → `Receipt`: rascunho de lançamento; nada é gravado. `null` = não deu para ler; `sideways` = a foto está de lado, nada foi aproveitado |
 | `POST /api/voice/transcribe` | sim | ✅ 0.4.0 | corpo `audio/wav` (mono, 16 bits, 16 kHz, até 60 s) → `{text}` |
@@ -123,9 +124,15 @@ Regras:
 | `add` | `{description, amount, kind? = "expense", category?, date? = hoje}` | `Transaction`; sem `category`, vale a da última vez no mesmo lugar ou uma pelo nome |
 | `listar` | `{month?}` (`AAAA-MM`; vazio = mês atual) | `Transaction[]` |
 | `resumo` | `{month?}` | `{month, income_cents, expense_cents, balance_cents, categories: [{category, total_cents}]}` |
+| `buscar` | `{text?, start?, end?, kind? = "expense"}` (meses; vazio = os últimos 12) | `Found`: `{text, category, kind, start, end, total_cents, count, refunds_cents, average_cents, months: [{month, total_cents}], places: [{name, count, total_cents}], biggest, items}` |
 | `categorias` | `{}` | `string[]` |
 | `editar` | `{id, description?, amount?, kind?, category?, date?}` | `Transaction` |
 | `remover` | `{id}` | `Transaction` (como estava antes de apagar) |
+
+Em `buscar`, um `text` igual ao nome de uma categoria soma só ela (`category` vem preenchida). Senão, valem as palavras da
+descrição: as de até 3 letras precisam ser iguais, e as outras, o começo de uma palavra. `average_cents` usa só meses
+completos e é `null` com menos de dois. `refunds_cents` são os estornos do cartão, fora do total. `items` traz até 100, e o
+total conta todos. O período vai até dez anos.
 
 ## Módulo `avisos`
 
@@ -156,6 +163,7 @@ período, o modo padrão.
 | `semana` | `{date?}` | `Week`: os 7 dias (de segunda a domingo), os hábitos e o Norte |
 | `registrar` | `{habit, amount?, minimum? = false, date?}` | `DayPlan`; **soma** ao que já havia |
 | `corrigir` | `{habit, amount, date?}` | `DayPlan`; define o total do dia, `0` apaga |
+| `desfazer_registro` | `{habit_id, date, before, after}` | `DayPlan`; volta a `before` só se o dia ainda está em `after` (400 se mudou). Fora da IA |
 | `modo` | `{mode, date?, until?}` | `DayPlan` do primeiro dia |
 | `modo_automatico` | `{date?, until?}` | `DayPlan`; desfaz a escolha à mão |
 | `configuracao` | `{}` | `RoutineConfig`: `{north, modes, habits, rules, links: [{name, mode_id}], holiday_mode_id}` |
@@ -163,6 +171,8 @@ período, o modo padrão.
 | `modo_feriado` | `{mode_id}` (`null` desliga) | `RoutineConfig` |
 | `norte` | `{text}` | `RoutineConfig` |
 | `salvar_habito`, `salvar_modo`, `salvar_regra` | sem `id` cria; com `id` troca tudo | `RoutineConfig` |
+| `novo_habito` | `{name, amount?, unit?, per_week?}` (`amount` sem `unit` são minutos; pede ok) | `RoutineConfig`; cria o hábito e o põe no modo padrão |
+| `meta` | `{habit, amount?, per_week?}` (só os enviados mudam; pede ok) | `RoutineConfig`; troca a meta de sempre, e deixa os modos em que ela é menor |
 | `lembrar` | `{habit, time?}` (vazio = parar) | `RoutineConfig`; avisa a essa hora, até 2 h depois, se o dia pede o hábito e ele não foi feito |
 | `arquivar_habito`, `remover_modo`, `remover_regra` | `{id}` | `RoutineConfig` |
 
@@ -237,14 +247,33 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 | Ação | Args | Devolve |
 |---|---|---|
 | `resumo` | `{month?, statement?}` (`month` = mês do vencimento; padrão: a mais nova) | faturas, a escolhida, próximos meses (previsão), parcelamentos e avisos |
-| `ler` | `{name, content, card?, due_date?}` | prévia, sem gravar nada |
-| `importar` | `{name, content, card, due_date, remind?}` | como `resumo`; repetir atualiza só a diferença |
+| `ler` | `{name, content, card?, due_date?, is_card?}` | prévia, sem gravar nada; `account: true` = o arquivo parece o extrato da conta: use `extrato.ler`, ou mande `is_card: true` se for mesmo fatura |
+| `importar` | `{name, content, card, due_date, remind?, is_card?}` | como `resumo`; repetir atualiza só a diferença |
 | `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
 | `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
 
 Tipos de linha (`kind`): `purchase`, `refund` e `fee` contam como gasto; `loan` (dinheiro adiantado),
 `aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora. As parcelas de `aside` também não entram
 nos próximos meses, e o estorno acompanha o lugar.
+
+## Módulo `extrato`
+
+O extrato da conta corrente, em CSV, XLSX ou OFX. `content` como em `faturas`. Nenhuma ação é ferramenta da IA.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `listar` | `{}` | `{id, account, first_day, last_day, imported_at, income_cents, expense_cents, count}[]` |
+| `ler` | `{name, content}` | `{account, first_day, last_day, lines, skipped}`, sem gravar nada |
+| `importar` | `{name, content, account, flip?, apart?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido; `apart` = os `known` ou `guessed` que não são a mesma coisa |
+| `remover` | `{id}` | como `listar`; apaga só os lançamentos que o extrato criou |
+
+- `kind`: só `counts` entra em Finanças. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
+  contas da pessoa) ficam fora. Uma troca feita com `flip` vale para as próximas vezes, no mesmo lugar e sentido, se a linha diz com quem foi.
+- `state`: `new`; `known` = a pessoa já tinha lançado (mesmo valor, até 3 dias de diferença, ou a conta fixa já paga), e a
+  linha se liga a esse lançamento; `imported` = veio num extrato anterior dessa conta e não entra de novo, mesmo que o
+  lançamento tenha sido apagado. `guessed: true` = parece o mesmo período com outro
+  nome de arquivo ou em outro formato (dia, valor e nome).
+- Linhas de saldo são ignoradas. O que ainda vai acontecer, ou não tem data que se entenda, vai para `skipped`.
 
 ## Módulo `investimentos`
 
@@ -259,6 +288,8 @@ aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`
 | `movimentar` | `{investment, amount, kind? = own, date?}` (`own`, `company`, `withdraw`) | registra o que entrou ou saiu |
 | `atualizar` | `{investment, balance` ou `earned, date?}` | o saldo real: a estimativa recomeça dele |
 | `editar` | `{id, name, kind, rate, taxed, note}` | |
+| `corrigir_movimento` | `{investment, amount, move?}` (sem `move`, o último aporte ou retirada) | troca o valor de um movimento e mantém o dia; pede ok |
+| `aporte_mensal` | `{investment, own, company?, day}` | o mesmo que `aporte_automatico`, pelo nome; sem `company`, o da empresa fica como está; pede ok |
 | `aporte_automatico` | `{id, own, company? = 0, day}` | vale daqui para a frente; zero nos dois desliga |
 | `remover_movimento`, `remover` | `{id}` | |
 | `definir_cdi` | `{rate}` | para quando o Banco Central não responde |
@@ -367,7 +398,7 @@ e parados há 5 segundos. Backups do GymApp (`.json`) são importados sozinhos, 
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas (`.csv`, `.xlsx`) que esperam |
+| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas e os extratos (`.csv`, `.xlsx`, `.ofx`) que esperam |
 | `abrir` | `{name}` | `{name, content}`, com `content` em base64 |
 | `guardar` | `{name}` | como `listar`; move o arquivo para `Lidos` |
 
@@ -385,10 +416,12 @@ Valores entram em reais e saem em centavos, como em `financas`.
 | `panorama` | `{month?}` | `{month, expense_cents, before_cents, open_expense_cents, open_income_cents, budgets, bills, months, freedom}` |
 | `em_aberto` | `{}` | `Bill[]`: gastos que vencem em até 3 dias ou venceram há até 15 |
 | `nova_conta` | `{name, amount, day, kind? = "expense", category?, on_card? = false}` | como `panorama`; sem `category`, escolhe pelo nome; se o dia já passou, vale a partir do mês seguinte |
+| `mudar_conta` | `{bill, amount?, day?}` (nome ou número; só os enviados mudam) | como `panorama`; pede ok |
 | `editar_conta` | `{id, name, amount, day, kind?, category?, on_card?}` | como `panorama` |
 | `encerrar_conta` | `{bill}` (nome ou número) | como `panorama` |
 | `pagar_conta` | `{bill, amount?, date? = hoje, month?}` | como `panorama`; cria o lançamento |
 | `ligar_pagamento` | `{bill, transaction_id}` | como `panorama`; o lançamento que já existe paga a conta, e o nome dele fica lembrado |
+| `apagar_conta` | `{bill}` | como `panorama`; só uma conta que nunca foi paga. Fora da IA |
 | `desfazer_pagamento` | `{bill, month? = atual}` | como `panorama`; só apaga o lançamento se ele nasceu de `pagar_conta` e não está em nenhuma fatura |
 | `definir_orcamento` | `{category, limit}` (`null` tira) | como `panorama` |
 | `atualizar_liberdade` | `{reserve?, goal_months?, monthly_cost?}` (só os enviados mudam) | como `panorama` |

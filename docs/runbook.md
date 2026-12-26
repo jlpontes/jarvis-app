@@ -22,7 +22,7 @@ navegador ──▶ 127.0.0.1:8700 (br.jarvis.app) ──▶ Ollama 127.0.0.1:11
 | desligar | `make uninstall` (os dados ficam) |
 | usar pelo terminal | `~/.jarvis-app/bin/jarvis tarefas listar` |
 | anotar pelos Atalhos do Mac | crie um atalho com "Solicitar Entrada" e "Executar Script Shell": `~/.jarvis-app/bin/jarvis tarefas anotar "$1"` (passar a entrada como argumento) |
-| trazer arquivos | deixe a fatura ou o backup do GymApp em `~/Jarvis-entrada` |
+| trazer arquivos | deixe a fatura, o extrato ou o backup do GymApp em `~/Jarvis-entrada` |
 | backup agora | `~/.jarvis-app/bin/jarvis backup` |
 | voltar para um backup | `make restaurar` |
 | trocar o modelo de IA | mude `JARVIS_AI_MODEL` em `~/.jarvis-app/production.env` e rode `make install` |

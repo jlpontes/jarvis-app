@@ -19,10 +19,13 @@ NUMBER_WORDS = {
     "oito": 8,
     "nove": 9,
     "dez": 10,
+    "onze": 11,
+    "doze": 12,
     "quinze": 15,
     "vinte": 20,
     "trinta": 30,
     "quarenta": 40,
+    "cinquenta": 50,
 }
 _AMOUNT = r"\d{1,3}|" + "|".join(NUMBER_WORDS)
 _PERIOD = r"(?:\s+(?:da|de)\s+(?P<{0}>manhã|manha|tarde|noite|madrugada))?"
@@ -79,6 +82,33 @@ def _duration(match: re.Match[str], now: datetime) -> Clock:
             delta += timedelta(minutes=30) if hours else timedelta(seconds=30)
     moment = now + delta
     return Clock(match[0].lower(), match.span(), (f"{moment:%H:%M}",), moment)
+
+
+_SPAN = re.compile(
+    r"\bd[ae]s?\s+(?P<h1>\d{1,2})(?:[h:](?P<m1>\d{2})?)?\s*(?:h(?:oras?|rs?|s)?)?"
+    r"\s+(?:às|as|a|até|ate)(?:\s+(?:às|as))?\s+(?P<h2>\d{1,2})(?:[h:](?P<m2>\d{2})?)?(?![\d/%,.]\d)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class Span:
+    options: tuple[str, ...]  # as horas possíveis: "das 7 às 9" serve de manhã e à noite
+    minutes: int
+
+
+def spans_in(text: str) -> Iterator[Span]:
+    """ "Aula das 19 às 22" → 19:00, 22:00 e 180 minutos."""
+    for match in _SPAN.finditer(text):
+        first = int(match["h1"]) * 60 + int(match["m1"] or 0)
+        last = int(match["h2"]) * 60 + int(match["m2"] or 0)
+        if last <= first and last < 12 * 60:  # "das 11 às 2"
+            last += 12 * 60
+        if not first < last < 24 * 60:
+            continue
+        later = [m + 12 * 60 for m in (first, last)] if last < 12 * 60 else []
+        clocks = [f"{m // 60:02}:{m % 60:02}" for m in (first, last, *later)]
+        yield Span(tuple(clocks), last - first)
 
 
 def _hint(text: str) -> str | None:

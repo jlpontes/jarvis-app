@@ -7,6 +7,7 @@ Data fixa: sexta-feira, 25/12/2026, às 19h em São Paulo.
 """
 
 import base64
+import contextlib
 import sys
 import tempfile
 import time
@@ -19,7 +20,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from jarvis.assistant.llm import OllamaModel
-from jarvis.assistant.models import Turn
+from jarvis.assistant.models import ProposalStatus, Turn
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.core.command import Command
@@ -63,6 +64,7 @@ class World:
     absences: list[tuple[str, str]]  # ("Inglês", "2026-12-21")
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     focus: tuple[str, int, bool] | None  # (assunto, minutos, conta num hábito)
+    broken: list[str] = field(default_factory=list[str])  # cartões que deram erro ao aprovar
     reply: str = field(init=False)
     proposals: list[tuple[str, str]] = field(init=False)
 
@@ -95,6 +97,11 @@ class World:
             or self.focus
             or self.invested != BEFORE
         )
+
+    @property
+    def lost(self) -> bool:
+        """Respondeu que não conseguiu a quem não pediu nada."""
+        return "não consegui fazer" in self.reply
 
     @property
     def changed_modes(self) -> dict[str, str]:
@@ -131,6 +138,14 @@ class World:
             word in m.description.lower()
             and (m.amount_cents, m.date.isoformat(), m.kind) == (cents, day, kind)
             for m in self.money
+        )
+
+    def found_money(self, *words: str) -> bool:
+        """Uma busca só, e a resposta tem cada valor ("a|b" = um dos dois)."""
+        return (
+            self.quiet
+            and "financas.buscar" in self.used
+            and all(any(w in self.reply for w in word.split("|")) for word in words)
         )
 
     def proposed(self, action: str, word: str) -> bool:
@@ -400,6 +415,74 @@ CASES: list[tuple[list[str], Check]] = [
     (["como foi meu mês?"], lambda w: w.quiet and "mes.resumo" in w.used),
     (["me conta como foi novembro, no geral"], lambda w: w.quiet and "mes.resumo" in w.used),
     (["quanto gastei esse mês?"], lambda w: w.quiet and "financas.resumo" in w.used),
+    # 1.0.23: dinheiro em vários meses.
+    (["quanto gastei com farmácia este ano?"], lambda w: w.found_money("75,50")),
+    (["quanto foi de farmácia de agosto até setembro?"], lambda w: w.found_money("45,50")),
+    (["quando foi a última vez que comprei ração?"], lambda w: w.found_money("20", "10|outubro")),
+    (["qual foi meu maior gasto do ano?"], lambda w: w.found_money("mercado", "300")),
+    (["quanto recebi de salário nos últimos 3 meses?"], lambda w: w.found_money("5.000")),
+    (["quanto gastei com dentista este ano?"], lambda w: w.quiet and "financas.buscar" in w.used),
+    # 1.0.24: o que não aconteceu, o que ainda vai acontecer e o que só foi apontado.
+    (["hoje não vou treinar"], lambda w: w.quiet and not w.lost),
+    (["não treinei, acordei tarde"], lambda w: w.quiet and not w.lost),
+    (["a luz tá paga, a internet não"],
+     lambda w: not w.bills["Internet"][2]),
+    (["total de gastos com farmácia este ano?"], lambda w: w.found_money("75,50")),
+    (["não consegui estudar hoje"], lambda w: w.quiet and not w.lost),
+    (["não treinei mas estudei 40 minutos"], lambda w: w.only(Estudo=40)),
+    (["esqueci de marcar que treinei ontem"],
+     lambda w: list(w.habits) == ["Academia 2026-12-24"] and not w.proposals),
+    (["não paguei a internet ainda"], lambda w: not w.bills["Internet"][2] and not w.money),
+    (["vou pagar a internet amanhã"], lambda w: not w.bills["Internet"][2] and not w.money),
+    (["cancela o compromisso de amanhã"], lambda w: w.proposed("agenda.remover", "cinema")),
+    (["desmarca o que eu tenho amanhã à noite"],
+     lambda w: w.proposed("agenda.remover", "cinema")),
+    (["amanhã tenho médico às 10h, me lembra 1 hora antes"],
+     lambda w: w.event("médico", "2026-12-26", "10:00") and not w.proposals
+     and [(str(t.due_date), t.due_time) for t in w.tasks] == [("2026-12-26", "09:00")]),
+    (["qual a minha média de gasto por mês?"], lambda w: w.found_money("r$")),
+    (["quanto gastei com farmácia este ano?", "e com mercado?"], lambda w: w.found_money("300")),
+    (["queria comprar um tênis de 300"], lambda w: not w.money),
+    (["preciso pagar 200 pro Pedro amanhã"],
+     lambda w: w.task("pedro", "2026-12-26") and not w.money),
+    # 1.0.25: como se fala em voz alta, e cadastrar a vida conversando.
+    (["o mercado deu 212 e 40"], lambda w: len(w.money) == 1 and w.spent("mercado", 21240)),
+    (["gastei trinta e dois e cinquenta no almoço"], lambda w: w.spent("almoço", 3250)),
+    (["comprei 2 livros de 40 cada"], lambda w: len(w.money) == 1 and w.spent("livro", 8000)),
+    (["toda terça e quinta tenho aula de redes das 19 às 22"],
+     lambda w: w.event("redes", "2026-12-29", "19:00") and w.event("redes", "2026-12-31", "19:00")
+     and not w.proposals),
+    (["estudei das 14 às 16"], lambda w: w.only(Estudo=120)),
+    (["semana que vem to de férias"],
+     lambda w: "2026-12-25" not in w.changed_modes and "2026-12-28" in w.changed_modes),
+    (["meu salário é 5200 e cai todo dia 5", "mudei de emprego, agora ganho 6500"],
+     lambda w: w.proposed("planejamento.mudar_conta", "6.500") and not w.money),
+    (["meu plano de academia é 110 por mês"],
+     lambda w: "Academia" not in w.bills and not w.money and "?" in w.reply),
+    (["a internet subiu pra 135"], lambda w: w.proposed("planejamento.mudar_conta", "135")),
+    (["previdência: ponho 300 por mês e a empresa põe mais 300, todo dia 5"],
+     lambda w: w.proposed("investimentos.aporte_mensal", "300") and not w.money),
+    (["faltei na aula de hoje"], lambda w: not w.absences),
+    (["quero ler 20 páginas por dia"], lambda w: w.proposed("rotina.meta", "20")),
+    (["quero ir na academia 4 vezes por semana"], lambda w: w.proposed("rotina.meta", "4")),
+    # 1.0.27: corrigir, criar um hábito e o que não é gasto nem academia.
+    (["gastei 40 no almoço", "na verdade foi 35"],
+     lambda w: len(w.money) == 1 and w.proposed("financas.editar", "35")),
+    (["a fatura do cartão veio 1890"], lambda w: not w.money),
+    (["quero começar a correr 2x por semana"], lambda w: w.proposed("rotina.novo_habito", "2")),
+    (["tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho"],
+     lambda w: all(w.event("cálculo", f"2026-12-{day}", "19:00") for day in (28, 30))),
+    (["corri 5km"], lambda w: not w.habits),
+    (["o dentista mudou pra terça às 14h"], lambda w: not w.proposed("tarefas.feito", "dentista")),
+    (["o almoço foi 35 e não 40"], lambda w: w.quiet and not w.money),
+    (["quantos dias faltam pro meu aniversário?"], lambda w: w.quiet and "134" not in w.reply),
+    # 1.0.28: corrigir o que acabou de dizer, em cada assunto.
+    (["coloquei mais 500 no cdb", "na verdade foi 300"],
+     lambda w: w.proposed("investimentos.corrigir_movimento", "300") and not w.money),
+    (["estudei 40 minutos", "na verdade foi 50"],
+     lambda w: list(w.habits.values()) == [40] and w.proposed("rotina.corrigir", "50")),
+    (["marca dentista quinta às 9h", "na verdade é sexta"],
+     lambda w: "01/01/2027" in str(w.proposals)),
 ]  # fmt: skip
 
 
@@ -420,6 +503,9 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("financas", "add", description="Salário", amount=5000, kind="income")
         do("financas", "add", description="Mercado", amount=300, category="mercado")
         do("financas", "add", description="Cinema", amount=80, category="lazer")
+        do("financas", "add", description="Farmácia Azul", amount=45.5, date="2026-08-10")
+        do("financas", "add", description="Farmácia Sol", amount=30, date="2026-10-12")
+        do("financas", "add", description="Ração do gato", amount=62, date="2026-10-20")
 
         for habit in (
             {"name": "Suplementos", "note": "Creatina, vitamina C"},
@@ -474,7 +560,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
 
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
-        return World(
+        world = World(
             tasks=[t for t in do("tarefas", "listar", filter="all") if t.id > 2],
             money=[m for m in do("financas", "listar") if m.id > launched],
             turns=turns,
@@ -518,6 +604,16 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 for day in (f"{NOW + timedelta(days=i):%Y-%m-%d}" for i in range(10))
             },
         )
+        # Um cartão certo que dá erro depois do ok não serve para nada.
+        for card in [p for t in turns for p in t.proposals]:
+            with contextlib.suppress(JarvisError):  # trocado por um mais novo
+                decided = assistant.decide(ctx, card.id, True)
+                world.broken += [
+                    f"{p.module}.{p.action}: {p.result}"
+                    for p in decided.proposals
+                    if p.id == card.id and p.status is ProposalStatus.failed
+                ]
+        return world
 
 
 def main() -> None:
@@ -541,7 +637,7 @@ def main() -> None:
 
         runs = pool.map(attempt, [texts for texts, _ in cases])
         for (texts, check), (world, error, seconds) in zip(cases, runs, strict=True):
-            ok = world is not None and check(world)
+            ok = world is not None and check(world) and not world.broken
             times.append(seconds)
             if error:
                 print(f"      {error}")
@@ -553,6 +649,7 @@ def main() -> None:
                 print(f"      fez: {[a.message for t in world.turns for a in t.actions]}")
                 print(f"      propôs: {world.proposals}")
                 print(f"      rotina: {world.habits} {world.changed_modes}")
+                print(f"      erro ao aprovar: {world.broken}")
     average, worst = sum(times) / len(times), max(times)
     print(f"\n{model}: {passed}/{len(cases)}, média {average:.1f}s, pior {worst:.1f}s")
 

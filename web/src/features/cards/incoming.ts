@@ -2,7 +2,7 @@
  * memória da página. */
 let waiting: File | null = null
 
-export const ACCEPTED = '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+export const ACCEPTED = '.csv,.xlsx,.ofx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 export function handOver(file: File): void {
   waiting = file

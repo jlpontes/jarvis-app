@@ -3,7 +3,7 @@
 import json
 import threading
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -14,19 +14,30 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.api.app import create_app
-from jarvis.assistant.guards import amounts_in, false_claim, plain_answer
+from jarvis.assistant.guards import (
+    amounts_in,
+    doubt_about,
+    false_claim,
+    forgotten_time,
+    mistake_in,
+    plain_answer,
+    unrelated,
+)
 from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool, ToolCall
 from jarvis.assistant.models import ProposalStatus
 from jarvis.assistant.prompt import system_prompt
-from jarvis.assistant.service import NOTHING_DONE, Assistant
+from jarvis.assistant.service import NOTHING_DONE, WAITING, WAITING_REST, Assistant
 from jarvis.assistant.store import ConversationStore
-from jarvis.assistant.tools import tool_map, tool_schema
+from jarvis.assistant.tools import CARD_TITLES, card_title, tool_map, tool_schema
 from jarvis.core.config import Settings
 from jarvis.core.database import Database
 from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
+from jarvis.modules.planning.models import PayBillArgs
+from jarvis.modules.routine.models import CheckinArgs
+from jarvis.modules.tasks.models import AddTaskArgs
 from tests.conftest import FIXED_NOW, TEST_PASSWORD, Dispatch
 
 
@@ -260,6 +271,8 @@ def test_done_needs_the_person_to_mean_that_task(
         ("Beleza, anotado.", False, False, True),
         ("Entendido. Vou criar o lembrete para você agora.", False, False, True),
         ("Vou anotar. Qual foi o valor?", False, False, False),
+        ("Entendido. Vou colocar o modo caótico para hoje.", False, False, True),
+        ("Não vou mudar nada.", False, False, False),
     ],
 )
 def test_false_claim(reply: str, changed: bool, proposed: bool, false: bool) -> None:
@@ -272,6 +285,176 @@ def test_already_done_needs_someone_to_have_looked() -> None:
     assert false_claim(lie, changed=False, proposed=False, looked=True) is None
     ask = "Já foi concluída ou quer que eu marque?"
     assert false_claim(ask, changed=False, proposed=False) is None
+
+
+def test_an_item_may_be_pointed_at_without_its_name() -> None:
+    target = "sábado 26/12 20:00 Cinema com a Bia #1"
+    assert not unrelated(target, ["cancela o compromisso de amanhã"])
+    assert not unrelated(target, ["desmarca o evento de sábado à noite, por favor"])
+    assert not unrelated(target, ["desmarca o que eu tenho amanhã à noite"])
+    assert unrelated(target, ["cancela o compromisso do dentista"])
+    assert unrelated(target, ["cancela o jantar de amanhã"])
+    assert unrelated(target, ["oi"])
+
+
+@pytest.mark.parametrize(
+    ("reply", "false"),
+    [
+        ("Ok, o compromisso Cinema com a Bia de amanhã foi cancelado.", True),
+        ("Cancelei o cinema.", True),
+        ("Entendido. Já configurei sua meta de leitura.", True),
+        ("Ok, cinema com a Bia cancelado.", True),
+        ("Você tem o cinema; o jantar cancelado era na sexta.", False),
+        ("Pronto, cancelado.", True),
+        ("Quer que eu veja se o cinema foi cancelado?", False),
+        ("Seu almoço foi registrado ontem.", False),
+        ("O cinema não foi cancelado.", False),
+        ("Não cancelei nada, pode ficar tranquilo.", False),
+        ("Não achei o jantar, mas cancelei o cinema.", True),
+    ],
+)
+def test_saying_it_was_canceled_is_a_claim(reply: str, false: bool) -> None:
+    claim = false_claim(reply, changed=False, proposed=False, looked=True)
+    assert (claim is not None) is false
+
+
+@pytest.mark.parametrize(
+    ("said", "time", "sure"),
+    [
+        ("amanhã tenho médico às 10h, me lembra 1 hora antes", "09:00", True),
+        ("amanhã tenho médico às 10h, me lembra uma hora e meia antes", "09:00", False),
+        ("amanhã tenho médico às 10h, me avisa 30 minutos antes", "09:30", True),
+        ("amanhã tenho médico às 10h, me avisa meia hora antes", "09:30", True),
+        ("amanhã tenho médico às 10h", "09:00", False),
+        ("amanhã tenho médico às 10h, me lembra 1 hora antes", "08:00", False),
+    ],
+)
+def test_an_hour_before_is_a_sum_and_not_a_guess(said: str, time: str, sure: bool) -> None:
+    args = AddTaskArgs(title="Médico", due_date=date(2030, 1, 10), due_time=time)
+    assert (doubt_about(args, [said], FIXED_NOW) is None) is sure
+
+
+@pytest.mark.parametrize(
+    ("said", "nothing"),
+    [
+        ("não treinei, acordei tarde", True),
+        ("hoje não vou treinar", True),
+        ("não consegui estudar hoje, tô cansado", True),
+        ("pulei a academia", True),
+        ("hoje foi sem leitura", True),
+        ("não treinei, mas estudei 40 minutos", False),
+        ("treinei e não estudei", False),
+        ("treinei", False),
+        ("vou treinar amanhã", True),
+        ("quero registrar 30 minutos de leitura", False),
+        ("falta marcar a academia de hoje", False),
+        ("queria ter estudado hoje", True),
+        ("li 10 páginas, não precisa lembrar", False),
+        ("estudei 40 minutos sem parar", False),
+        ("esqueci de marcar que treinei ontem", False),
+        ("esqueci de tomar os suplementos", True),
+    ],
+)
+def test_what_was_not_done_is_not_a_checkin(said: str, nothing: bool) -> None:
+    about = {"estud": "Estudo", "leitura": "Leitura", "li ": "Leitura", "suplem": "Suplementos"}
+    habit = next(
+        (h for word, h in about.items() if word in said and not said.startswith("treinei")),
+        "Treino",
+    )
+    mistake = mistake_in(CheckinArgs(habit=habit), FIXED_NOW, said)
+    assert (mistake is not None) is nothing
+
+
+@pytest.mark.parametrize(
+    ("said", "wrong"),
+    [
+        ("não paguei a internet ainda", True),
+        ("vou pagar a internet amanhã", True),
+        ("falta pagar a internet", True),
+        ("paguei a internet?", True),
+        ("luz paga, internet não", True),
+        ("paguei a internet", False),
+        ("internet paga", False),
+        ("paguei a internet e vou pagar a luz amanhã", False),
+    ],
+)
+def test_a_bill_not_paid_yet_is_not_paid(said: str, wrong: bool) -> None:
+    mistake = mistake_in(PayBillArgs(bill="Internet"), FIXED_NOW, said)
+    assert (mistake is not None) is wrong
+
+
+def test_the_card_speaks_to_the_person(registry: ModuleRegistry) -> None:
+    known = {
+        f"{module.name}.{info.name}": card_title(module.name, info.name, info.description)
+        for module in registry.list()
+        for info in module.actions()
+        if info.for_ai and not info.reads
+    }
+    assert known["agenda.criar"] == "Marca um compromisso na agenda"
+    assert known["planejamento.mudar_conta"].endswith("receita fixa")
+    assert set(CARD_TITLES) <= set(known)
+    for title in known.values():
+        assert title and "=" not in title and len(title) <= 100, title
+
+
+def test_asking_again_leaves_one_card(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Pagar o IPVA")
+
+    def ask(text: str, **changes: Any) -> int:
+        jarvis = assistant(registry, use(("tarefas_editar", {"id": 1, **changes})), say("Ok."))
+        [card] = jarvis.ask(ctx, text).proposals
+        return card.id
+
+    first = ask("o ipva é dia 15", due_date="2030-01-15")
+    urgent = ask("o ipva é urgente", priority="high")
+    second = ask("não, o ipva é dia 20", due_date="2030-01-20")
+    cards = {p.id: p.status for t in ConversationStore(ctx.db).recent(9) for p in t.proposals}
+    assert cards[first] is ProposalStatus.replaced
+    assert cards[urgent] is cards[second] is ProposalStatus.pending
+    with pytest.raises(JarvisError):
+        assistant(registry).decide(ctx, first, True)
+
+
+@pytest.mark.parametrize(
+    ("reply", "shown"),
+    [
+        ("Pronto, prioridade de urgência definida.", WAITING),
+        ("Pronto, tarefas movidas para amanhã.", WAITING),
+        ("Mudei para sexta. Só confirma no cartão.", "Só confirma no cartão."),
+        ("Falta só o seu ok para mudar.", "Falta só o seu ok para mudar."),
+        ("O IPVA vence dia 20. Já mudei.", f"O IPVA vence dia 20. {WAITING}"),
+        ("Já mudei. Quer pôr uma hora?", "Quer pôr uma hora?"),
+        ("Quer mudar a hora também?", "Quer mudar a hora também?"),
+    ],
+)
+def test_with_only_a_card_nothing_is_done(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch, reply: str, shown: str
+) -> None:
+    dispatch("tarefas", "add", title="Pagar o IPVA")
+    edit = use(("tarefas_editar", {"id": 1, "priority": "high"}))
+    assert assistant(registry, edit, say(reply)).ask(ctx, "o ipva é urgente").reply == shown
+
+
+def test_a_waiting_card_is_not_something_done(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Comprar pão")
+    remove = ("tarefas_remover", {"id": 1})
+    only = assistant(registry, use(remove), say("Feito. Já removi da lista."))
+    assert only.ask(ctx, "tira o pão da lista").reply == WAITING
+    both = assistant(
+        registry, use(remove, ("tarefas_add", {"title": "Comprar leite"})), say("Anotei e removi.")
+    )
+    reply = both.ask(ctx, "tira o pão da lista e põe comprar leite").reply
+    assert reply == f"Anotei e removi. {WAITING_REST}"
+
+
+def test_a_forgotten_time_respects_the_hour_before() -> None:
+    args = AddTaskArgs(title="Médico", due_date=date(2030, 1, 10))
+    said = "amanhã tenho médico às 10h, me lembra 1 hora antes"
+    assert forgotten_time(args, said, FIXED_NOW) == "09:00"
 
 
 def test_a_false_claim_gets_one_chance_to_be_fixed(
@@ -291,14 +474,16 @@ def test_a_false_claim_gets_one_chance_to_be_fixed(
     assert stubborn.reply == NOTHING_DONE and stubborn.actions == []
 
 
-def _ollama(statuses: list[int]) -> tuple[TCPServer, list[Any]]:
+def _ollama(
+    statuses: list[int], texts: tuple[str, ...] = ("oi", "oi", "oi")
+) -> tuple[TCPServer, list[Any]]:
     """Um Ollama de mentira que responde com os status dados, na ordem."""
     seen: list[Any] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
             seen.append(json.loads(self.rfile.read(int(self.headers["content-length"]))))
-            body = json.dumps({"message": {"content": "oi"}}).encode()
+            body = json.dumps({"message": {"content": texts[len(seen) - 1]}}).encode()
             self.send_response(statuses[len(seen) - 1])
             self.send_header("content-length", str(len(body)))
             self.end_headers()
@@ -331,6 +516,18 @@ def test_unreadable_model_output_is_retried(statuses: list[int], works: bool, ca
     assert len(seen) == calls
     # Só as novas tentativas levam o lembrete de formato.
     assert [len(request["messages"]) for request in seen] == [0, 1, 1][:calls]
+
+
+def test_a_call_written_as_text_is_not_an_answer() -> None:
+    raw = 'revisao_anotar{text:<|"|>Hoje foi corrido.<|"|>}'
+    server, seen = _ollama([200, 200], (raw, "Descansa, amanhã é outro dia."))
+    model = OllamaModel(f"http://127.0.0.1:{server.server_address[1]}", "m", timeout=5)
+    try:
+        assert model.chat([], []).text == "Descansa, amanhã é outro dia."
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert len(seen) == 2
 
 
 def test_model_remembers_and_knows_what_happened_to_proposals(
@@ -627,3 +824,68 @@ def test_silence_gets_one_more_chance_and_never_becomes_done(
     assert len(jarvis.ask(ctx, "muda o dentista pra amanhã").proposals) == 1
     mute = assistant(registry, look, say(""), say(""))
     assert mute.ask(ctx, "muda o dentista pra amanhã").reply == NOTHING_DONE
+
+
+def test_moving_a_task_edits_the_one_that_exists(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Ligar para o dentista")
+    copy = ("tarefas_add", {"title": "Ligar para o dentista", "due_date": "2030-01-11"})
+    edit = ("tarefas_editar", {"id": 1, "due_date": "2030-01-11"})
+    jarvis = assistant(
+        registry, use(copy), use(("tarefas_feito", {"id": 1})), use(edit), say("Falta o seu ok.")
+    )
+    turn = jarvis.ask(ctx, "muda o dentista pra amanhã")
+    assert not turn.actions
+    assert [p.action for p in turn.proposals] == ["editar"]
+
+
+def test_passing_by_a_place_is_a_task(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Ir ao mercado")
+    new = use(("tarefas_add", {"title": "Passar no mercado"}))
+    assert assistant(registry, new, say("Anotei.")).ask(ctx, "passar no mercado amanhã").actions
+
+
+def test_a_day_left_out_is_remembered(ctx: Context, registry: ModuleRegistry) -> None:
+    def lesson(day: str) -> tuple[str, dict[str, Any]]:
+        return "agenda_criar", {"title": "Cálculo", "date": day, "weekly": True}
+
+    model = FakeModel(
+        use(lesson("2030-01-14")), say("Pronto."), use(lesson("2030-01-16")), say("Marquei.")
+    )
+    turn = Assistant(registry, model).ask(ctx, "tenho cálculo toda segunda e quarta")
+    assert len(turn.actions) == 2 and turn.reply == "Marquei."
+    assert "quarta" in model.requests[2][-1]["content"]
+
+
+def test_approving_the_card_creates_the_habit(ctx: Context, registry: ModuleRegistry) -> None:
+    new = ("rotina_novo_habito", {"name": "Correr", "per_week": 2})
+    jarvis = assistant(registry, use(new), say("Falta o seu ok."))
+    [card] = jarvis.ask(ctx, "quero começar a correr 2x por semana").proposals
+    jarvis.decide(ctx, card.id, True)
+    decided = ConversationStore(ctx.db).recent(1)[0].proposals[0]
+    assert decided.status is ProposalStatus.done, decided.result
+
+
+def test_one_card_for_each_new_habit(ctx: Context, registry: ModuleRegistry) -> None:
+    def new(**more: Any) -> tuple[str, dict[str, Any]]:
+        return "rotina_novo_habito", {"name": "Corrida", **more}
+
+    jarvis = assistant(registry, use(new(per_week=3)), use(new()), use(new(unit="check")), say("."))
+    cards = jarvis.ask(ctx, "quero correr").proposals
+    waiting = [card for card in cards if card.status is ProposalStatus.pending]
+    assert len(waiting) == 1
+    assert not any("semana" in change for card in cards for change in card.changes)
+
+
+def test_an_uncited_habit_is_asked_about_first(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("rotina", "salvar_habito", name="Academia")
+    wrong = use(("rotina_registrar", {"habit": "Academia"}))
+    given_up = assistant(registry, wrong, say("Quer criar o hábito Corrida?"))
+    assert not given_up.ask(ctx, "corri 5km").proposals
+    sure = assistant(registry, wrong, wrong, say("Falta o seu ok."))
+    assert len(sure.ask(ctx, "corri 5km").proposals) == 1

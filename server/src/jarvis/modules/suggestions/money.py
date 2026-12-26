@@ -8,6 +8,7 @@ from statistics import median
 from jarvis.core.command import Command
 from jarvis.core.module import Context
 from jarvis.core.text import WEEKDAYS
+from jarvis.modules.accounts.repository import AccountsRepository
 from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.money import format_brl
@@ -36,6 +37,8 @@ OLD_TRAINING = timedelta(days=10)
 # O arquivo da próxima fatura costuma sair uns 23 dias depois do último vencimento.
 NEXT_FILE = timedelta(days=23)
 GAVE_UP = timedelta(days=75)
+# O extrato pode vir quando a pessoa quiser: um por mês basta.
+NEXT_ACCOUNT, GAVE_UP_ACCOUNT = timedelta(days=35), timedelta(days=100)
 
 
 def _planning(action: str, **args: str | int | bool) -> Command:
@@ -160,6 +163,23 @@ def new_statement(ctx: Context) -> Iterator[Offer]:
             )
 
 
+def new_account_file(ctx: Context) -> Iterator[Offer]:
+    """Faz mais de um mês que o extrato de uma conta não vem."""
+    seen: set[str] = set()
+    for last in AccountsRepository(ctx.db).imports():  # do mais novo para o mais antigo
+        if last.account in seen:
+            continue
+        seen.add(last.account)
+        if NEXT_ACCOUNT <= ctx.today - last.last_day <= GAVE_UP_ACCOUNT:
+            yield Offer(
+                key=f"account:{last.account}:{last.last_day}",
+                title=f"Trazer o extrato {last.account} de novo?",
+                detail=f"O último vai até {last.last_day:%d/%m}. O que já veio não se repete.",
+                accept="Trazer",
+                link="/extrato",
+            )
+
+
 def check_investments(ctx: Context) -> Iterator[Offer]:
     """O saldo estimado se afasta do real: uma vez por mês vale conferir."""
     repo = InvestmentRepository(ctx.db)
@@ -224,6 +244,7 @@ SOURCES = [
     income_due,
     known_payment,
     new_statement,
+    new_account_file,
     monthly,
     check_investments,
     training_backup,

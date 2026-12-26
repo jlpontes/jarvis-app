@@ -4,10 +4,10 @@ from collections.abc import Iterable, Iterator
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.models import Event
 from jarvis.modules.agenda.module import event_line, events_between
@@ -20,6 +20,7 @@ from jarvis.modules.routine.models import (
     DayItem,
     DayPlan,
     DayRangeArgs,
+    GoalArgs,
     Habit,
     HabitIdArgs,
     HolidayModeArgs,
@@ -28,6 +29,8 @@ from jarvis.modules.routine.models import (
     LinkAgendaArgs,
     Mode,
     ModeIdArgs,
+    ModeItem,
+    NewHabitArgs,
     NoArgs,
     NorthArgs,
     RemindArgs,
@@ -37,6 +40,7 @@ from jarvis.modules.routine.models import (
     SaveHabitArgs,
     SaveModeArgs,
     SaveRuleArgs,
+    TakeBackArgs,
     Unit,
     Week,
 )
@@ -157,6 +161,45 @@ class RoutineModule(Module):
         for version, sql in enumerate(migrations.ALL, start=1):
             db.migrate(self.name, version, sql)
 
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        repo = RoutineRepository(ctx.db)
+        if isinstance(args, CheckinArgs):
+            habit, day = pick(repo.habits(), args.habit, "o hábito"), args.date or ctx.today
+            before = Planner(repo, day, day).amount(day, habit.id)
+
+            def take_back(_: DayPlan) -> Command | None:
+                after = Planner(repo, day, day).amount(day, habit.id)
+                if after == before:
+                    return None
+                sent: Arguments = {
+                    "habit_id": habit.id,
+                    "date": day.isoformat(),
+                    "before": before,
+                    "after": after,
+                }
+                return Command(module=self.name, action="desfazer_registro", args=sent)
+
+            return take_back
+        if isinstance(args, ChooseModeArgs):
+            days = _range(ctx, args)
+            chosen = repo.chosen(days[0], days[-1])
+            span: Arguments = {"date": days[0].isoformat(), "until": days[-1].isoformat()}
+            if not chosen:
+                return lambda _: Command(module=self.name, action="modo_automatico", args=span)
+            if len(chosen) == len(days) and len(modes := set(chosen.values())) == 1:
+                old: Arguments = {**span, "mode": f"#{modes.pop()}"}
+                return lambda _: Command(module=self.name, action="modo", args=old)
+        return None
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        repo = RoutineRepository(ctx.db)
+        first = date.fromisoformat(str(undo.args["date"]))
+        if undo.action == "desfazer_registro":
+            habit_id = int(str(undo.args["habit_id"]))
+            return {"amount": Planner(repo, first, first).amount(first, habit_id)}
+        chosen = repo.chosen(first, date.fromisoformat(str(undo.args["until"])))
+        return {day.isoformat(): mode for day, mode in sorted(chosen.items())}
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, CorrectArgs | CheckinArgs):
             repo, day = RoutineRepository(ctx.db), args.date or ctx.today
@@ -167,11 +210,27 @@ class RoutineModule(Module):
             habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
             now = f"lembro às {habit.remind_at}" if habit.remind_at else "sem aviso"
             return f"{habit.name}: {now}"
+        if isinstance(args, NewHabitArgs):
+            for habit in RoutineRepository(ctx.db).habits():
+                if plain(habit.name) == plain(args.name):
+                    raise JarvisError(f"{habit.name} já existe. Para a meta, use rotina_meta.")
+            if args.unit not in (None, Unit.check) and args.amount is None:
+                raise JarvisError("Falta a meta: quantos minutos ou páginas por dia?")
+            return f"{args.name}: ainda não está na rotina"
+        if isinstance(args, GoalArgs):
+            repo = RoutineRepository(ctx.db)
+            habit = pick(repo.habits(), args.habit, "o hábito")
+            goal = self._usual_goal(repo.modes(), habit)
+            if args.amount is not None and (habit.unit is Unit.check or goal is None):
+                self._set_goal(repo, habit, args.amount)  # explica por que não dá
+            day = f"{_amount_text(goal, habit.unit)} por dia" if goal and args.amount else None
+            week = f"{habit.weekly_target}x por semana" if habit.weekly_target else None
+            return f"{habit.name}: {', '.join(filter(None, [day, week])) or 'sem meta'}"
         return None
 
     def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
         """Um hábito criado depois do pedido não pode tomar o lugar do que está no cartão."""
-        if isinstance(args, CheckinArgs | CorrectArgs | RemindArgs):
+        if isinstance(args, CheckinArgs | CorrectArgs | RemindArgs | GoalArgs):
             habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
             return {**sent, "habit": f"#{habit.id}"}
         return sent
@@ -258,6 +317,21 @@ class RoutineModule(Module):
             habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
             amount = min(args.amount, 1) if habit.unit is Unit.check else args.amount
             return self._put(ctx, habit, day, amount)
+
+    @action(
+        "desfazer_registro",
+        "Volta um hábito ao que estava antes de um registro, se nada mudou depois",
+        args=TakeBackArgs,
+        result=DayPlan,
+        for_ai=False,
+    )
+    def desfazer_registro(self, ctx: Context, args: TakeBackArgs) -> Response[DayPlan]:
+        with ctx.db.transaction():
+            repo = RoutineRepository(ctx.db)
+            habit = pick(repo.habits(), f"#{args.habit_id}", "o hábito")
+            if Planner(repo, args.date, args.date).amount(args.date, habit.id) != args.after:
+                raise JarvisError(f"{habit.name} mudou depois disso. Corrija em Rotina.")
+            return self._put(ctx, habit, args.date, args.before)
 
     # --- Modo do dia ---
 
@@ -403,6 +477,89 @@ class RoutineModule(Module):
         if args.time is None:
             return self._config(ctx, f"Não lembro mais de {habit.name}.")
         return self._config(ctx, f"Lembro de {habit.name} às {args.time}, se ainda faltar.")
+
+    @action(
+        "meta",
+        "Muda a meta de um hábito que já existe: quanto por dia e quantas vezes por semana. “Quero"
+        " ler 20 páginas por dia”, “academia 4x por semana”",
+        args=GoalArgs,
+        result=RoutineConfig,
+    )
+    def meta(self, ctx: Context, args: GoalArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        with ctx.db.transaction():
+            habit = pick(repo.habits(), args.habit, "o hábito")
+            if args.per_week is not None:
+                repo.save_habit(habit.id, habit.model_copy(update={"weekly_target": args.per_week}))
+            if args.amount is not None:
+                self._set_goal(repo, habit, args.amount)
+                self._refresh_goals(ctx, [ctx.today])
+        parts = [_amount_text(args.amount, habit.unit) + " por dia"] if args.amount else []
+        parts += [f"{args.per_week}x por semana"] if args.per_week else []
+        return self._config(ctx, f"{habit.name}: {', '.join(parts)}.")
+
+    @action(
+        "novo_habito",
+        "Cria um hábito que ainda NÃO está na rotina, já no modo de todo dia: “quero começar a"
+        " correr 2x por semana”, “quero meditar 10 minutos por dia”",
+        args=NewHabitArgs,
+        result=RoutineConfig,
+    )
+    def novo_habito(self, ctx: Context, args: NewHabitArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        name, unit = args.name[0].upper() + args.name[1:], args.unit or Unit.check
+        with ctx.db.transaction():
+            self.salvar_habito(
+                ctx, SaveHabitArgs(name=name, unit=unit, weekly_target=args.per_week)
+            )
+            habit = next(h for h in repo.habits() if plain(h.name) == plain(name))
+            mode = next(m for m in repo.modes() if m.is_default)
+            if all(item.habit_id != habit.id for item in mode.items):
+                new = ItemIn(habit_id=habit.id, target=args.amount)
+                items = [*map(self._as_sent, mode.items), new]
+                items = self._checked(items, {h.id: h for h in repo.habits()})
+                repo.save_mode(mode.id, mode.name, items)
+                self._refresh_goals(ctx, [ctx.today])
+        parts = [_amount_text(args.amount, unit) + " por dia"] if args.amount else []
+        parts += [f"{args.per_week}x por semana"] if args.per_week else []
+        goal = f" ({', '.join(parts)})" if parts else ""
+        return self._config(ctx, f"Hábito novo no modo {mode.name}: {name}{goal}.")
+
+    @staticmethod
+    def _as_sent(item: ModeItem) -> ItemIn:
+        sent = ItemIn.model_construct(**item.model_dump())
+        if item.habit_id is not None:
+            sent.title = None
+        return sent
+
+    @staticmethod
+    def _usual_goal(modes: list[Mode], habit: Habit) -> int | None:
+        """A meta do modo padrão; se o hábito não está nele, a maior."""
+        goals = [
+            (mode.is_default, item.target)
+            for mode in modes
+            for item in mode.items
+            if item.habit_id == habit.id and item.target
+        ]
+        return max(goals)[1] if goals else None
+
+    def _set_goal(self, repo: RoutineRepository, habit: Habit, amount: int) -> None:
+        """Troca a meta de sempre. Os modos em que ela é menor de propósito ficam como estão."""
+        if habit.unit is Unit.check:
+            raise JarvisError(f"{habit.name} é só feito ou não feito: não tem quantidade.")
+        modes = repo.modes()
+        usual = self._usual_goal(modes, habit)
+        if usual is None:
+            raise JarvisError(f"{habit.name} ainda não está em nenhum modo. Ponha em Ajustes.")
+        for mode in modes:
+            items: list[ItemIn] = []
+            for old in mode.items:
+                item = self._as_sent(old)
+                if old.habit_id == habit.id and old.target == usual:
+                    item.target = amount
+                    item.min_target = min(old.min_target, amount) if old.min_target else None
+                items.append(item)
+            repo.save_mode(mode.id, mode.name, items)
 
     def notices(self, ctx: Context) -> Iterator[tuple[str, str, str]]:
         """Para o módulo de avisos: os hábitos com hora de lembrar que ainda não foram feitos."""

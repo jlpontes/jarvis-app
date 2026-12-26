@@ -3,8 +3,9 @@
 Tudo sai de contas simples, sem IA. Os avisos mostram números e deixam a decisão com a pessoa.
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime import date
 from statistics import median
 
 from jarvis.modules.cards.models import (
@@ -33,6 +34,7 @@ SMALL = 30_00  # compra pequena, em média
 SMALL_COUNT = 5
 BIG = 100_00
 ABOVE_USUAL = 1.3
+SAME_TWICE = 15_00  # abaixo disso, dois iguais no mesmo dia são dois cafés
 FLEXIBLE = ("lazer", "compras")
 
 type Items = Sequence[StoredItem]
@@ -222,6 +224,75 @@ def _big(items: Items) -> Insight | None:
     )
 
 
+def _once(items: Items) -> dict[str, StoredItem]:
+    """Os lugares que cobraram uma vez só, sem parcela."""
+    bought = [i for i in items if i.kind is ItemKind.purchase]
+    times = Counter(i.merchant for i in bought)
+    return {i.merchant: i for i in bought if times[i.merchant] == 1 and i.installment is None}
+
+
+def _went_up(items: Items, before: Sequence[Items]) -> Insight | None:
+    """Uma assinatura, ou o que cobrava sempre igual, mais cara que na fatura anterior."""
+    if not before:
+        return None
+    now, last = _once(items), _once(before[0])
+    older = _once(before[1]) if len(before) > 1 else {}
+    risen: list[tuple[StoredItem, int]] = []
+    for merchant, item in now.items():
+        old = last.get(merchant)
+        if old is None:
+            continue
+        steady = merchant in older and older[merchant].amount_cents == old.amount_cents
+        more = item.amount_cents - old.amount_cents
+        # Menos de 5% pode ser só o dólar; mais que o dobro é outra compra.
+        real = more >= max(1_00, old.amount_cents * 0.05) and more <= old.amount_cents
+        if real and (steady or is_subscription(item.title)):
+            risen.append((item, old.amount_cents))
+    if not risen:
+        return None
+    risen.sort(key=lambda pair: pair[1] - pair[0].amount_cents)
+    total = sum(item.amount_cents - old for item, old in risen)
+    what = f"{risen[0][0].name} ficou" if len(risen) == 1 else f"{len(risen)} cobranças ficaram"
+    changes = ", ".join(
+        f"{item.name} de {format_brl(old)} para {format_brl(item.amount_cents)}"
+        for item, old in risen[:3]
+    )
+    return Insight(
+        group=InsightGroup.attention,
+        title=f"{what} {format_brl(total)} mais {'cara' if len(risen) == 1 else 'caras'} por mês",
+        detail=f"{changes}. Em um ano, {format_brl(total * 12)} a mais.",
+        amount_cents=total,
+    )
+
+
+def _twice(items: Items) -> Insight | None:
+    """O mesmo lugar, o mesmo valor e o mesmo dia: pode ser engano da maquininha."""
+    back = Counter((i.merchant, abs(i.amount_cents)) for i in items if i.kind is ItemKind.refund)
+    groups: dict[tuple[str, int, date], list[StoredItem]] = defaultdict(list)
+    for i in items:
+        if i.kind is ItemKind.purchase and i.installment is None and i.amount_cents >= SAME_TWICE:
+            groups[i.merchant, i.amount_cents, i.date].append(i)
+    same = [
+        group
+        for (merchant, cents, _), group in groups.items()
+        if len(group) - back[merchant, cents] >= 2
+    ]
+    if not same:
+        return None
+    same.sort(key=lambda group: -group[0].amount_cents)
+    total = sum(group[0].amount_cents * (len(group) - 1) for group in same)
+    listed = ", ".join(
+        f"{len(g)} de {format_brl(g[0].amount_cents)} em {g[0].name}, {g[0].date:%d/%m}"
+        for g in same[:3]
+    )
+    return Insight(
+        group=InsightGroup.attention,
+        title=f"Cobrança repetida? {format_brl(total)}",
+        detail=f"{listed}. Se você comprou uma vez só, dá para contestar no app do banco.",
+        amount_cents=total,
+    )
+
+
 def _limits(items: Items, budgets: Mapping[str, int]) -> list[Insight]:
     return [
         Insight(
@@ -327,7 +398,14 @@ def insights(
     """`before`: as faturas anteriores do mesmo cartão, da mais nova para a mais antiga."""
     limits = _limits(items, budgets)
     over = {c for c, total in by_category(items).items() if total > budgets.get(c, total)}
-    single = [_late(items), _debt(items), _new_plans(statement, items), _big(items)]
+    single = [
+        _late(items),
+        _debt(items),
+        _twice(items),
+        _went_up(items, before),
+        _new_plans(statement, items),
+        _big(items),
+    ]
     return [
         *(i for i in single if i is not None),
         *limits,

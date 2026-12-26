@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from jarvis.assistant.llm import Message
-from jarvis.assistant.models import ActionDone, Proposal, ProposalStatus, Turn
+from jarvis.assistant.models import ActionDone, Proposal, ProposalStatus, Turn, UndoState
 from jarvis.core.command import Command
 from jarvis.core.database import Database
 
@@ -39,7 +39,22 @@ CREATE TABLE assistant_proposals (
 CREATE INDEX assistant_proposals_turn ON assistant_proposals (turn_id);
 """
 
-ALL = [V1]
+# Como desfazer cada ação que a IA fez sozinha. `position` = o lugar dela em `actions`.
+V2 = """
+CREATE TABLE assistant_undos (
+    turn_id    INTEGER NOT NULL REFERENCES assistant_turns (id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL CHECK (position >= 0),
+    module     TEXT NOT NULL,
+    action     TEXT NOT NULL,
+    args       TEXT NOT NULL,
+    state      TEXT NOT NULL,  -- como ficou logo depois da ação (JSON)
+    created_at TEXT NOT NULL,
+    done_at    TEXT,
+    PRIMARY KEY (turn_id, position)
+);
+"""
+
+ALL = [V1, V2]
 PROPOSAL_LIFETIME = timedelta(hours=24)
 
 
@@ -105,11 +120,18 @@ class ConversationStore:
         proposals = self._db.query(
             "SELECT * FROM assistant_proposals WHERE turn_id = ? ORDER BY id", (row["id"],)
         )
+        actions = [ActionDone.model_validate(a) for a in json.loads(row["actions"])]
+        for undo in self._db.query(
+            "SELECT position, done_at FROM assistant_undos WHERE turn_id = ?", (row["id"],)
+        ):
+            if undo["position"] < len(actions):
+                state = UndoState.done if undo["done_at"] else UndoState.ready
+                actions[undo["position"]].undo = state
         return Turn(
             id=row["id"],
             user_text=row["user_text"],
             reply=row["reply"],
-            actions=json.loads(row["actions"]),
+            actions=actions,
             proposals=[_proposal(p) for p in proposals],
             created_at=datetime.fromisoformat(row["created_at"]),
         )
@@ -129,6 +151,58 @@ class ConversationStore:
         row = self._db.query_one("SELECT trace FROM assistant_turns WHERE id = ?", (turn_id,))
         return json.loads(row["trace"]) if row is not None else []
 
+    # --- Desfazer ---
+
+    def keep_undo(
+        self, turn_id: int, position: int, cmd: Command, state: str, now: datetime
+    ) -> None:
+        """Se a conversa foi apagada no meio, não há onde guardar, e o que foi feito fica."""
+        with self._db.transaction():
+            self._db.execute(
+                "INSERT INTO assistant_undos"
+                " (turn_id, position, module, action, args, state, created_at)"
+                " SELECT id, ?, ?, ?, ?, ?, ? FROM assistant_turns WHERE id = ?",
+                (
+                    position,
+                    cmd.module,
+                    cmd.action,
+                    json.dumps(cmd.args, ensure_ascii=False),
+                    state,
+                    _stamp(now),
+                    turn_id,
+                ),
+            )
+
+    def claim_undo(self, turn_id: int, position: int, now: datetime) -> tuple[Command, str] | None:
+        """O comando que desfaz e como estava, uma vez só: o segundo toque não acha nada."""
+        with self._db.transaction():
+            row = self._db.query_one(
+                "UPDATE assistant_undos SET done_at = ?"
+                " WHERE turn_id = ? AND position = ? AND done_at IS NULL"
+                " RETURNING module, action, args, state",
+                (_stamp(now), turn_id, position),
+            )
+        if row is None:
+            return None
+        cmd = Command(module=row["module"], action=row["action"], args=json.loads(row["args"]))
+        return cmd, row["state"]
+
+    def drop_undo(self, turn_id: int, position: int) -> None:
+        """Não dá mais para desfazer: o botão some."""
+        with self._db.transaction():
+            self._db.execute(
+                "DELETE FROM assistant_undos WHERE turn_id = ? AND position = ?",
+                (turn_id, position),
+            )
+
+    def release_undo(self, turn_id: int, position: int) -> None:
+        """Não deu para desfazer: continua como estava."""
+        with self._db.transaction():
+            self._db.execute(
+                "UPDATE assistant_undos SET done_at = NULL WHERE turn_id = ? AND position = ?",
+                (turn_id, position),
+            )
+
     # --- Propostas ---
 
     def propose(
@@ -141,6 +215,7 @@ class ConversationStore:
         now: datetime,
     ) -> int:
         with self._db.transaction():
+            self._replace_same(turn_id, cmd, target)
             cursor = self._db.execute(
                 "INSERT INTO assistant_proposals"
                 " (turn_id, module, action, args, title, target, changes, created_at)"
@@ -158,11 +233,34 @@ class ConversationStore:
             )
         return int(cursor.lastrowid or 0)
 
+    def _replace_same(self, turn_id: int, cmd: Command, target: str | None) -> None:
+        """Dois cartões para a mesma coisa, aprovados os dois, fariam tudo em dobro. É a mesma se
+        os dados são iguais, ou se muda os mesmos campos do mesmo item. Um hábito novo só nasce uma
+        vez, até na mesma resposta."""
+        birth = cmd.action == "novo_habito"
+        for row in self._db.query(
+            "SELECT id, args, target FROM assistant_proposals"
+            " WHERE status = 'pending' AND turn_id <= ? AND module = ? AND action = ?",
+            (turn_id if birth else turn_id - 1, cmd.module, cmd.action),
+        ):
+            args = json.loads(row["args"])
+            fields = (
+                target is not None and target == row["target"] and args.keys() == cmd.args.keys()
+            )
+            if fields or args == cmd.args or (birth and target == row["target"]):
+                self._db.execute(
+                    "UPDATE assistant_proposals SET status = 'replaced' WHERE id = ?", (row["id"],)
+                )
+
     def expire(self, now: datetime) -> None:
         with self._db.transaction():
             self._db.execute(
                 "UPDATE assistant_proposals SET status = 'expired'"
                 " WHERE status = 'pending' AND created_at < ?",
+                (_stamp(now - PROPOSAL_LIFETIME),),
+            )
+            self._db.execute(
+                "DELETE FROM assistant_undos WHERE done_at IS NULL AND created_at < ?",
                 (_stamp(now - PROPOSAL_LIFETIME),),
             )
 

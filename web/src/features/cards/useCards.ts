@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { call, type ActionArgs } from '@/api/client'
 import { useToast } from '@/components/Toast'
 
@@ -14,7 +14,7 @@ export function useCards(statement: number | null = null) {
 }
 
 export async function toBase64(file: File): Promise<string> {
-  if (file.size > MAX_BYTES) throw new Error('Arquivo grande demais para ser uma fatura.')
+  if (file.size > MAX_BYTES) throw new Error('Arquivo grande demais para ser uma fatura ou um extrato.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   let text = ''
   // Em pedaços: passar tudo de uma vez estoura o número de argumentos.
@@ -23,10 +23,10 @@ export async function toBase64(file: File): Promise<string> {
 }
 
 /** Lê o arquivo sem gravar nada. */
-export function usePreview(file: File) {
+export function usePreview(file: File | null, isCard = false) {
   return useQuery({
-    queryKey: ['fatura', file.name, file.size, file.lastModified],
-    queryFn: async () => (await call('/api/faturas/ler', { name: file.name, content: await toBase64(file) })).data,
+    queryKey: ['fatura', file?.name, file?.size, file?.lastModified, isCard],
+    queryFn: file ? async () => (await call('/api/faturas/ler', { name: file.name, content: await toBase64(file), is_card: isCard })).data : skipToken,
     gcTime: 0, // o conteúdo da fatura não fica guardado na tela
     refetchOnWindowFocus: false,
   })

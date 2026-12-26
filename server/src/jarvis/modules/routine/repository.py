@@ -78,11 +78,11 @@ class RoutineRepository:
         return [_habit(row) for row in rows]
 
     def archived_habit(self, name: str, unit: Unit) -> int | None:
-        row = self._db.query_one(
-            "SELECT id FROM routine_habits WHERE archived = 1 AND name = ? AND unit = ?",
-            (name, unit.value),
+        rows = self._db.query(
+            "SELECT id, name FROM routine_habits WHERE archived = 1 AND unit = ? ORDER BY id DESC",
+            (unit.value,),
         )
-        return row["id"] if row is not None else None
+        return next((row["id"] for row in rows if plain(row["name"]) == plain(name)), None)
 
     def has_checkins(self, habit_id: int) -> bool:
         sql = "SELECT 1 FROM routine_checkins WHERE habit_id = ? LIMIT 1"

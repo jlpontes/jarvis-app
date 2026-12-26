@@ -13,6 +13,12 @@ class ProposalStatus(StrEnum):
     rejected = "rejected"
     failed = "failed"  # aprovada, mas a ação deu erro
     expired = "expired"
+    replaced = "replaced"  # a pessoa pediu o mesmo de novo: vale o cartão mais novo
+
+
+class UndoState(StrEnum):
+    ready = "ready"  # dá para desfazer com um toque
+    done = "done"  # a pessoa desfez
 
 
 class ActionDone(BaseModel):
@@ -22,6 +28,8 @@ class ActionDone(BaseModel):
     action: str
     ok: bool
     message: str
+    reads: bool = False  # só consultou
+    undo: UndoState | None = None
 
 
 class Proposal(BaseModel):
@@ -69,3 +77,10 @@ class DecideArgs(BaseModel):
 
     proposal_id: int
     approve: bool
+
+
+class UndoArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    turn_id: int
+    position: Annotated[int, Field(ge=0, description="A posição em `actions`")]
