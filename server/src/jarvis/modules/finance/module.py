@@ -39,6 +39,15 @@ def _summary_text(item: Transaction, verb: str) -> str:
     )
 
 
+def category_for(repo: TransactionRepository, kind: Kind, description: str) -> str:
+    """A última que a pessoa usou no mesmo lugar ou, num gasto, a provável pelo nome."""
+    key = place_key(description)
+    for name, category in repo.last_categories(kind):
+        if category != DEFAULT_CATEGORY and place_key(name) == key:
+            return category
+    return guess_category(description) if kind is Kind.expense else DEFAULT_CATEGORY
+
+
 class FinanceModule(Module):
     name = "financas"
 
@@ -62,14 +71,6 @@ class FinanceModule(Module):
             return _line(self._get(ctx, args.id))
         return None
 
-    @staticmethod
-    def _category_for(repo: TransactionRepository, kind: Kind, description: str) -> str:
-        key = place_key(description)
-        for name, category in repo.last_categories(kind):
-            if category != DEFAULT_CATEGORY and place_key(name) == key:
-                return category
-        return guess_category(description) if kind is Kind.expense else DEFAULT_CATEGORY
-
     @action(
         "add",
         "Registra um gasto (expense) ou uma receita (income), com valor em reais",
@@ -84,7 +85,7 @@ class FinanceModule(Module):
             args.kind,
             to_cents(args.amount),
             args.description,
-            args.category or self._category_for(repo, args.kind, args.description),
+            args.category or category_for(repo, args.kind, args.description),
             args.date or ctx.today,
             ctx.now,
         )

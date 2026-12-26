@@ -43,6 +43,7 @@ class CardPreview(BaseModel):
     spent_cents: int
     repeated: list[str]  # o que a pessoa já tinha lançado à mão
     skipped: list[str]  # linhas com valor que não deu para entender
+    account: bool = False  # é o extrato da conta: quem lê é o módulo de extrato
 
 
 class StatementRef(BaseModel):

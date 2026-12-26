@@ -26,7 +26,7 @@ type Dispatch = Callable[[Command, Context], Response[Any]]
 
 READ = "Lidos"
 UNKNOWN = "Não reconhecidos"
-STATEMENTS = {".csv", ".xlsx"}
+STATEMENTS = {".csv", ".xlsx", ".ofx"}
 MAX_BACKUP = 50_000_000  # bytes
 SETTLED = 5  # segundos sem mudar: o arquivo já terminou de ser copiado
 
@@ -73,7 +73,7 @@ class InboxModule(Module):
 
     @action(
         "listar",
-        "Faturas que esperam conferência na pasta de entrada",
+        "Faturas e extratos que esperam conferência na pasta de entrada",
         args=NoArgs,
         result=list[InboxFile],
         needs_ok=False,
@@ -144,7 +144,7 @@ class InboxModule(Module):
             yield Offer(
                 key=f"inbox:{path.name}:{path.stat().st_size}",
                 title=f"Chegou “{path.name}”",
-                detail="Está na pasta Jarvis-entrada. Conferir a fatura antes de gravar?",
+                detail="Está na pasta Jarvis-entrada. Conferir antes de gravar?",
                 accept="Conferir",
                 link=f"/faturas?entrada={quote(path.name)}",
             )

@@ -2,7 +2,7 @@
 
 import sqlite3
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from jarvis.core.database import Database, has_words
 from jarvis.modules.finance.models import CategoryTotal, Kind, Transaction
@@ -75,6 +75,22 @@ class TransactionRepository:
             f" WHERE {has_words("description || ' ' || category", words)}"
             " ORDER BY date DESC, id DESC LIMIT ?",
             (*words, limit),
+        )
+        return [_from_row(row) for row in rows]
+
+    def near(self, kind: Kind, cents: int, day: date, margin: timedelta) -> list[Transaction]:
+        """Os do mesmo valor perto desse dia, do mais perto para o mais longe."""
+        rows = self._db.query(
+            f"SELECT {_COLUMNS} FROM transactions"
+            " WHERE kind = ? AND amount_cents = ? AND date BETWEEN ? AND ?"
+            " ORDER BY abs(julianday(date) - julianday(?)), id",
+            (
+                kind,
+                cents,
+                (day - margin).isoformat(),
+                (day + margin).isoformat(),
+                day.isoformat(),
+            ),
         )
         return [_from_row(row) for row in rows]
 

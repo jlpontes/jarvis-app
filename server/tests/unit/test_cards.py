@@ -169,7 +169,6 @@ def bomb() -> bytes:
         (b"\x00\x01\x02", "Não consegui ler"),
         (b"a,b,c\n1,2,3", "Não achei a tabela"),
         (b"data,titulo,valor\n", "sem nenhuma compra"),
-        ("Data;Histórico;Valor;Saldo\n".encode(), "extrato de conta"),
         (b"data,titulo,valor\n" + b"2026-11-01,x,1\n" * 5001, "grande demais"),
     ],
 )

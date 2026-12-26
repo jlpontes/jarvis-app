@@ -6,6 +6,7 @@ from pathlib import Path
 from pydantic import SecretStr
 
 from jarvis.core.registry import ModuleRegistry
+from jarvis.modules.accounts.module import AccountsModule
 from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.cards.module import CardsModule
 from jarvis.modules.dayplan.module import DayPlanModule
@@ -42,6 +43,7 @@ def build_registry(
     registry.add(FinanceModule())
     registry.add(PlanningModule())
     registry.add(CardsModule())
+    registry.add(AccountsModule())
     registry.add(InvestmentsModule())
     registry.add(LearningModule())
     registry.add(MemoryModule())
