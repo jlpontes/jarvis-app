@@ -251,3 +251,37 @@ test('rituais: traz o treino, fecha o dia e revê a semana', async ({ page }) =>
   await expect(page.getByLabel('O que eu aprendi nesta semana')).toHaveValue('Dumps contam uma história')
   await expect(page.getByRole('combobox', { name: /^Modo de/ }).first()).toHaveValue('3') // o rascunho e o modo ficaram
 })
+
+test('planejamento: conta fixa, limite e meta de liberdade', async ({ page }) => {
+  await login(page)
+  await open(page, 'Finanças')
+  await page.getByRole('button', { name: 'Nova conta fixa' }).click()
+  await page.getByLabel('Nome').fill('Internet')
+  await page.getByLabel('Dia do mês').fill(String(Number(saoPauloDate().slice(8)))) // vence hoje
+  await page.getByLabel('Valor (R$)').fill('119,90')
+  await page.getByLabel('Categoria').fill('contas')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('list', { name: 'Contas do mês' })).toContainText('R$ 119,90 · hoje')
+  await expect(page.getByText('Previsto, ainda a pagar: R$ 119,90')).toBeVisible()
+
+  // Em Hoje, um toque paga; o gasto entra no mês.
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await page.getByRole('button', { name: 'Paguei Internet' }).click()
+  await expect(page.getByText('Internet paga: R$ 119,90.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Paguei Internet' })).toBeHidden()
+
+  await open(page, 'Finanças')
+  await expect(page.getByRole('list', { name: 'Contas do mês' })).toContainText('Paga')
+  await page.getByRole('button', { name: 'Limite de contas' }).click()
+  await page.getByLabel('Limite por mês (R$)').fill('200')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('button', { name: 'Limite de contas' })).toContainText('restam R$ 80,10')
+
+  const freedom = page.getByRole('region', { name: 'Liberdade' })
+  await freedom.getByRole('button', { name: 'Começar' }).click()
+  await page.getByLabel('Quanto tenho guardado (R$)').fill('9.000')
+  await page.getByLabel('Meta, em meses de vida').fill('12')
+  await page.getByLabel('Custo de um mês (R$)').fill('2.000')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(freedom).toContainText('4,5 meses')
+})

@@ -1,14 +1,22 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
-import type { MonthSummary, Transaction } from '@/api/client'
+import type { Bill, MonthSummary, Overview, Transaction } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 import { cn } from '@/lib/utils'
+import { Bills } from './Bills'
+import { BillSheet } from './BillSheet'
+import { BudgetSheet } from './BudgetSheet'
 import { CategoryBars } from './CategoryBars'
+import { FreedomCard } from './FreedomCard'
+import { MonthsChart } from './MonthsChart'
 import { TransactionSheet, type SheetTarget } from './TransactionSheet'
 import { useMonthSummary, useTransactions } from './useFinance'
+import { useOverview } from './usePlanning'
+
+const HEADING = 'text-xs font-semibold tracking-wider text-muted-foreground uppercase'
 
 export function FinancePage() {
   const today = todayISO()
@@ -16,7 +24,10 @@ export function FinancePage() {
   const [target, setTarget] = useState<SheetTarget>(null)
   const summary = useMonthSummary(month)
   const items = useTransactions(month)
-  const error = summary.error ?? items.error
+  const overview = useOverview(month)
+  const [bill, setBill] = useState<Bill | 'new' | null>(null)
+  const [category, setCategory] = useState<string | null>(null)
+  const error = summary.error ?? items.error ?? overview.error
 
   return (
     <section className="flex flex-col gap-6">
@@ -46,24 +57,39 @@ export function FinancePage() {
           onRetry={() => {
             void summary.refetch()
             void items.refetch()
+            void overview.refetch()
           }}
         />
       )}
-      {!error && (summary.isPending || items.isPending) && <LoadingRows />}
+      {!error && (summary.isPending || items.isPending || overview.isPending) && <LoadingRows />}
 
-      {summary.data && items.data && (
+      {summary.data && items.data && overview.data && (
         <>
-          <Totals summary={summary.data} />
+          <Totals summary={summary.data} overview={overview.data} current={month === today.slice(0, 7)} />
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 className={HEADING}>Contas fixas</h2>
+              <button type="button" onClick={() => setBill('new')} className="-my-2 rounded-md py-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
+                Nova conta fixa
+              </button>
+            </div>
+            {overview.data.bills.length > 0 ? (
+              <Bills bills={overview.data.bills} today={today} label="Contas do mês" onOpen={setBill} />
+            ) : (
+              <p className="text-sm text-muted-foreground">Cadastre o que se repete todo mês e pague com um toque.</p>
+            )}
+          </div>
           {items.data.length === 0 ? (
             <EmptyState title="Nada lançado neste mês.">
               Toque em Lançar, ou diga ao Jarvis: “gastei 32,50 no almoço”.
             </EmptyState>
           ) : (
             <>
-              {summary.data.categories.length > 0 && (
+              {(summary.data.categories.length > 0 || overview.data.budgets.length > 0) && (
                 <div className="flex flex-col gap-3">
-                  <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Gastos por categoria</h2>
-                  <CategoryBars categories={summary.data.categories} />
+                  <h2 className={HEADING}>Gastos por categoria</h2>
+                  <CategoryBars categories={summary.data.categories} budgets={overview.data.budgets} onOpen={setCategory} />
+                  <p className="text-xs text-muted-foreground">Toque numa categoria para definir um limite por mês.</p>
                 </div>
               )}
               <div>
@@ -78,15 +104,28 @@ export function FinancePage() {
               </div>
             </>
           )}
+          <div>
+            <h2 className={cn(HEADING, 'mb-2')}>Seis meses</h2>
+            <MonthsChart months={overview.data.months} />
+          </div>
+          <FreedomCard freedom={overview.data.freedom} />
         </>
       )}
 
+      <BillSheet target={bill} onClose={() => setBill(null)} />
+      <BudgetSheet
+        category={category}
+        budget={overview.data?.budgets.find((b) => b.category === category)}
+        onClose={() => setCategory(null)}
+      />
       <TransactionSheet target={target} onClose={() => setTarget(null)} />
     </section>
   )
 }
 
-function Totals({ summary }: { summary: MonthSummary }) {
+type TotalsProps = { summary: MonthSummary; overview: Overview; current: boolean }
+
+function Totals({ summary, overview, current }: TotalsProps) {
   const small = [
     { label: 'Receitas', cents: summary.income_cents },
     { label: 'Gastos', cents: summary.expense_cents },
@@ -105,6 +144,15 @@ function Totals({ summary }: { summary: MonthSummary }) {
           <dd className="text-base font-medium tabular-nums">{formatCents(cents)}</dd>
         </div>
       ))}
+      <div className="col-span-2 flex flex-col gap-1 border-t pt-3 text-xs text-muted-foreground tabular-nums">
+        {overview.before_cents > 0 && (
+          <p>
+            Mês anterior{current && ', até este dia'}: {formatCents(overview.before_cents)} em gastos
+          </p>
+        )}
+        <p>Previsto, ainda a pagar: {formatCents(overview.open_expense_cents)}</p>
+        {overview.open_income_cents > 0 && <p>Previsto, ainda a receber: {formatCents(overview.open_income_cents)}</p>}
+      </div>
     </dl>
   )
 }

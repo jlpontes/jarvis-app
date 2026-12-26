@@ -26,7 +26,7 @@ export function useCategories() {
 }
 
 /** Sem otimismo aqui: totais e categorias são contas do servidor, e ele responde na hora. */
-function useFinanceMutation<V>(mutationFn: (vars: V) => Promise<{ message: string }>) {
+export function useFinanceMutation<V>(mutationFn: (vars: V) => Promise<{ message: string }>) {
   const queryClient = useQueryClient()
   const toast = useToast()
   return useMutation({
