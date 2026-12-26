@@ -45,7 +45,7 @@ from jarvis.modules.routine.repository import Checkin, RoutineRepository
 MAX_RANGE = timedelta(days=92)
 
 
-def _pick[T: (Habit, Mode)](options: Iterable[T], text: str, kind: str) -> T:
+def pick[T: (Habit, Mode)](options: Iterable[T], text: str, kind: str) -> T:
     """Acha pelo nome, sem ligar para acento, ou por "#id"."""
     options = list(options)
     wanted = plain(text).strip()
@@ -157,7 +157,7 @@ class RoutineModule(Module):
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, CorrectArgs | CheckinArgs):
             repo, day = RoutineRepository(ctx.db), args.date or ctx.today
-            habit = _pick(repo.habits(), args.habit, "o hábito")
+            habit = pick(repo.habits(), args.habit, "o hábito")
             amount = Planner(repo, day, day).amount(day, habit.id)
             return f"{habit.name} em {day:%d/%m}: {_amount_text(amount, habit.unit)}"
         return None
@@ -214,7 +214,7 @@ class RoutineModule(Module):
             raise JarvisError("Esse dia ainda não chegou.")
         with ctx.db.transaction():
             repo = RoutineRepository(ctx.db)
-            habit = _pick(repo.habits(), args.habit, "o hábito")
+            habit = pick(repo.habits(), args.habit, "o hábito")
             planner = Planner(repo, day, day)
             done = planner.amount(day, habit.id)
             if habit.unit is Unit.check:
@@ -241,7 +241,7 @@ class RoutineModule(Module):
         if day > ctx.today:
             raise JarvisError("Esse dia ainda não chegou.")
         with ctx.db.transaction():
-            habit = _pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
+            habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
             amount = min(args.amount, 1) if habit.unit is Unit.check else args.amount
             return self._put(ctx, habit, day, amount)
 
@@ -274,7 +274,7 @@ class RoutineModule(Module):
         days = _range(ctx, args)
         with ctx.db.transaction():
             repo = RoutineRepository(ctx.db)
-            mode = _pick(repo.modes(), args.mode, "o modo")
+            mode = pick(repo.modes(), args.mode, "o modo")
             for day in days:
                 repo.choose(day, mode.id)
             self._refresh_goals(ctx, days)
