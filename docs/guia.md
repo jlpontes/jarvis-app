@@ -1,0 +1,48 @@
+# Guia: o que dizer ao Jarvis
+
+Escreva ou fale na conversa, com as suas palavras. O que ele cria sozinho tem um botão **Desfazer**. O que muda ou apaga algo vira um
+**cartão**, e só acontece com o seu ok.
+
+## Na primeira manhã (uns 10 minutos)
+
+Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, conte tudo conversando:
+
+| Para | Diga |
+|---|---|
+| Renda | "meu salário é 5200 e cai todo dia 5" |
+| Contas | "pago 1200 de aluguel dia 10 e 95 de celular dia 15" |
+| Aulas | "tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho" |
+| Hábitos | "quero ir na academia 3 vezes por semana", "quero começar a correr 2x por semana" |
+| Lembretes | "me lembra dos suplementos todo dia às 8h" |
+| Investimentos | "tenho um CDB de 8000 a 105% do CDI" |
+| Previdência | "ponho 300 por mês e a empresa põe mais 300, todo dia 5" |
+| Você | "lembra que eu calço 42", "o aniversário da minha mãe é 12 de março" |
+
+Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deixe os arquivos na pasta `Jarvis-entrada`.
+
+## No dia a dia
+
+| Quando | Diga |
+|---|---|
+| Gastou | "gastei 32,50 no almoço" |
+| Pagou uma conta | "paguei a internet" |
+| Fez um hábito | "treinei", "li 10 páginas", "tomei os suplementos" |
+| Vai estudar | "vou estudar por 50 minutos" |
+| O dia mudou | "hoje tá um caos", "semana que vem tô de férias" |
+| Tem um compromisso | "amanhã tenho médico às 10h, me lembra 1 hora antes" |
+| Faltou na aula | "faltei no inglês essa segunda" |
+| Errou ao contar | "na verdade foi 35", ou "desfaz" |
+
+## Perguntas
+
+- "o que tenho pra hoje?" e "organiza meu dia"
+- "quanto gastei com farmácia este ano?" e "como foi meu mês?"
+- "posso comprar um fone de 350?" e "quanto vai sobrar esse mês?"
+- "quanto tenho investido?"
+- "o que eu anotei sobre git?"
+
+## O que ele não faz
+
+- **Não entra no seu banco nem lê e-mail.** Extratos e faturas chegam pelo arquivo que você baixa.
+- **O total da fatura não é um gasto.** As compras dela já contam, uma a uma.
+- **Não adivinha.** Sem o dia, o valor ou a hora, ele pergunta. Quando a frase deixa dúvida, vem um cartão.
