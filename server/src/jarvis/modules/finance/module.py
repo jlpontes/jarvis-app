@@ -1,5 +1,6 @@
 """Módulo "financas": gastos e receitas em centavos, com resumo por mês e categoria."""
 
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from jarvis.core.command import Command, Response
@@ -51,6 +52,9 @@ def category_for(repo: TransactionRepository, kind: Kind, description: str) -> s
 class FinanceModule(Module):
     name = "financas"
 
+    def __init__(self, linked: Sequence[Callable[[Context], set[int]]] = ()) -> None:
+        self._linked = linked  # os lançamentos que vieram de um arquivo do banco
+
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):
             db.migrate(self.name, version, sql)
@@ -70,6 +74,14 @@ class FinanceModule(Module):
         if action != "add":
             return None
         return lambda made: Command(module=self.name, action="remover", args={"id": made.id})
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        item = TransactionRepository(ctx.db).find(int(str(undo.args["id"])))
+        if item is None:
+            return None
+        # Um extrato ou uma fatura confirmou este gasto: ele é de verdade.
+        confirmed = any(item.id in linked(ctx) for linked in self._linked)
+        return {**item.model_dump(mode="json"), "confirmed": confirmed}
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, TransactionIdArgs | EditTransactionArgs):

@@ -188,6 +188,15 @@ class RoutineModule(Module):
                 return lambda _: Command(module=self.name, action="modo", args=old)
         return None
 
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        repo = RoutineRepository(ctx.db)
+        first = date.fromisoformat(str(undo.args["date"]))
+        if undo.action == "desfazer_registro":
+            habit_id = int(str(undo.args["habit_id"]))
+            return {"amount": Planner(repo, first, first).amount(first, habit_id)}
+        chosen = repo.chosen(first, date.fromisoformat(str(undo.args["until"])))
+        return {day.isoformat(): mode for day, mode in sorted(chosen.items())}
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, CorrectArgs | CheckinArgs):
             repo, day = RoutineRepository(ctx.db), args.date or ctx.today

@@ -20,7 +20,7 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
 | `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
-| `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois |
+| `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois; 400 se aquilo mudou desde então |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
 | `POST /api/assistant/receipt` | sim | ✅ 1.0.9 | corpo com a imagem (JPEG, PNG ou WebP, até 8 MB) → `Receipt`: rascunho de lançamento; nada é gravado. `null` = não deu para ler; `sideways` = a foto está de lado, nada foi aproveitado |
 | `POST /api/voice/transcribe` | sim | ✅ 0.4.0 | corpo `audio/wav` (mono, 16 bits, 16 kHz, até 60 s) → `{text}` |
@@ -256,14 +256,15 @@ O extrato da conta corrente, em CSV, XLSX ou OFX. `content` como em `faturas`. N
 |---|---|---|
 | `listar` | `{}` | `{id, account, first_day, last_day, imported_at, income_cents, expense_cents, count}[]` |
 | `ler` | `{name, content}` | `{account, first_day, last_day, lines, skipped}`, sem gravar nada |
-| `importar` | `{name, content, account, flip?, apart?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido; `apart` = os `known` que não são o mesmo lançamento |
+| `importar` | `{name, content, account, flip?, apart?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido; `apart` = os `known` ou `guessed` que não são a mesma coisa |
 | `remover` | `{id}` | como `listar`; apaga só os lançamentos que o extrato criou |
 
 - `kind`: só `counts` entra em Finanças. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
   contas da pessoa) ficam fora. Uma troca feita com `flip` vale para as próximas vezes, no mesmo lugar e sentido, se a linha diz com quem foi.
 - `state`: `new`; `known` = a pessoa já tinha lançado (mesmo valor, até 3 dias de diferença, ou a conta fixa já paga), e a
   linha se liga a esse lançamento; `imported` = veio num extrato anterior dessa conta e não entra de novo, mesmo que o
-  lançamento tenha sido apagado. Vale também para o mesmo período com outro nome de arquivo ou em outro formato.
+  lançamento tenha sido apagado. `guessed: true` = parece o mesmo período com outro
+  nome de arquivo ou em outro formato (dia, valor e nome).
 - Linhas de saldo são ignoradas. O que ainda vai acontecer, ou não tem data que se entenda, vai para `skipped`.
 
 ## Módulo `investimentos`
@@ -409,6 +410,7 @@ Valores entram em reais e saem em centavos, como em `financas`.
 | `encerrar_conta` | `{bill}` (nome ou número) | como `panorama` |
 | `pagar_conta` | `{bill, amount?, date? = hoje, month?}` | como `panorama`; cria o lançamento |
 | `ligar_pagamento` | `{bill, transaction_id}` | como `panorama`; o lançamento que já existe paga a conta, e o nome dele fica lembrado |
+| `apagar_conta` | `{bill}` | como `panorama`; só uma conta que nunca foi paga. Fora da IA |
 | `desfazer_pagamento` | `{bill, month? = atual}` | como `panorama`; só apaga o lançamento se ele nasceu de `pagar_conta` e não está em nenhuma fatura |
 | `definir_orcamento` | `{category, limit}` (`null` tira) | como `panorama` |
 | `atualizar_liberdade` | `{reserve?, goal_months?, monthly_cost?}` (só os enviados mudam) | como `panorama` |

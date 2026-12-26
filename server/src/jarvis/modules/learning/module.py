@@ -66,6 +66,10 @@ class LearningModule(Module):
             return None
         return lambda made: Command(module=self.name, action="remover", args={"id": made.id})
 
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        note = LearningRepository(ctx.db).find(int(str(undo.args["id"])))
+        return note.model_dump(mode="json") if note else None
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         return self._get(ctx, args.id).title if isinstance(args, IdArgs) else None
 

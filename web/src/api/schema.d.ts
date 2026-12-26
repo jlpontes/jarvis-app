@@ -711,6 +711,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/planejamento/apagar_conta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga uma conta fixa cadastrada por engano, que nunca foi paga */
+        post: operations["planejamento_apagar_conta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/planejamento/pagar_conta": {
         parameters: {
             query?: never;
@@ -2313,6 +2330,11 @@ export interface components {
             state: components["schemas"]["LineState"];
             /** Known As */
             known_as?: string | null;
+            /**
+             * Guessed
+             * @default false
+             */
+            guessed: boolean;
         };
         /**
          * AccountPreview
@@ -7355,6 +7377,48 @@ export interface operations {
         };
     };
     planejamento_encerrar_conta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    planejamento_apagar_conta: {
         parameters: {
             query?: never;
             header?: never;

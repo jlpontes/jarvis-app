@@ -7,8 +7,10 @@ from pydantic import SecretStr
 
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.accounts.module import AccountsModule
+from jarvis.modules.accounts.repository import AccountsRepository
 from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.cards.module import CardsModule
+from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.dayplan.module import DayPlanModule
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.focus.module import FocusModule
@@ -40,7 +42,14 @@ def build_registry(
     registry.add(TasksModule())
     routine = RoutineModule()
     registry.add(AgendaModule(calendars, changed=routine.agenda_changed))
-    registry.add(FinanceModule())
+    registry.add(
+        FinanceModule(
+            linked=[
+                lambda ctx: CardsRepository(ctx.db).attached(),
+                lambda ctx: AccountsRepository(ctx.db).attached(),
+            ]
+        )
+    )
     registry.add(PlanningModule())
     registry.add(CardsModule())
     registry.add(AccountsModule())

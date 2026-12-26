@@ -7,7 +7,6 @@ aplicado só mudou de lugar.
 import base64
 import binascii
 import re
-from collections import Counter
 from datetime import date, timedelta
 
 from jarvis.core.command import Response
@@ -28,7 +27,7 @@ from jarvis.modules.accounts.models import (
     ReadAccountArgs,
 )
 from jarvis.modules.accounts.reader import AccountFile, AccountRow, keys_of, read_account
-from jarvis.modules.accounts.repository import AccountsRepository, NewLine
+from jarvis.modules.accounts.repository import AccountsRepository, NewLine, OldLine
 from jarvis.modules.accounts.sorting import describe, is_salary, is_yield, kind_of, says_who
 from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.finance.models import Kind, Transaction
@@ -42,7 +41,10 @@ from jarvis.modules.planning.repository import PlanningRepository
 MARGIN = timedelta(days=3)  # entre o dia em que a pessoa anotou e o do banco
 LONG_ID = 20  # um identificador deste tamanho é único de verdade
 # "Pão, dinheiro" e "Tênis, crédito" não saíram da conta.
-_ELSEWHERE = re.compile(r"(,|\bno|\bem)\s*(no |em )?(dinheiro|credito|cartao( de credito)?)$")
+_ELSEWHERE = re.compile(
+    r"(?<!\bdo)(?<!\bde)[ ,]\s*((no|em) )?"
+    r"(dinheiro|credito|cartao( de credito)?( (?!d[eo]\b)\w+)?)$"
+)
 
 
 def _open(args: ReadAccountArgs, today: date) -> AccountFile:
@@ -109,44 +111,60 @@ class _Matcher:
         return None
 
 
-def _came(ctx: Context, read: AccountFile, account: str) -> set[int]:
-    """As linhas que já vieram, mesmo com outro nome de arquivo ou em outro formato."""
+def _long(bank_id: str | None) -> bool:
+    return bank_id is not None and len(bank_id) >= LONG_ID
+
+
+def _came(ctx: Context, read: AccountFile, account: str) -> tuple[set[int], set[int]]:
+    """(as linhas que já vieram, as que parecem já ter vindo com outro nome ou formato)."""
     repo = AccountsRepository(ctx.db)
     keys, bank_ids = repo.seen(account)
     came: set[int] = set()
     matched: set[str] = set()
     for index, (row, key) in enumerate(zip(read.rows, keys_of(read.rows), strict=True)):
-        long_id = row.bank_id is not None and len(row.bank_id) >= LONG_ID
-        if key in keys or (long_id and (row.bank_id, row.cents) in bank_ids):
+        if key in keys or (_long(row.bank_id) and (row.bank_id, row.cents) in bank_ids):
             came.add(index)
             matched.add(key)
     days = [row.date for row in read.rows]
-    old = Counter(
-        (day, cents)
-        for name, key, day, cents in repo.amounts(min(days), max(days))
-        if not (name == account and key in matched)
-    )
+    old = [
+        line
+        for line in repo.between(min(days), max(days))
+        if not (line.account == account and line.key in matched)
+    ]
     spans = [(i.first_day, i.last_day) for i in repo.imports()]
-    covered = [
+    covered = {
         index
         for index, row in enumerate(read.rows)
         if index not in came and any(first <= row.date <= last for first, last in spans)
-    ]
+    }
+
+    def same(row: AccountRow, line: OldLine) -> bool:
+        if (row.date, row.cents) != (line.date, line.cents):
+            return False
+        if _long(row.bank_id) and _long(line.bank_id):
+            return row.bank_id == line.bank_id
+        # Duas contas têm valores iguais no mesmo dia. O nome também precisa ser parecido.
+        name = describe(row.title, row.cents)
+        return line.account == account or resembles(line.description, name)
+
     twins: set[int] = set()
-    for index in covered:
-        same = (read.rows[index].date, read.rows[index].cents)
-        if old[same] > 0:
-            old[same] -= 1
+    for index in sorted(covered):
+        if line := next((line for line in old if same(read.rows[index], line)), None):
+            old.remove(line)
             twins.add(index)
+    # O rendimento de centavos é igual em qualquer conta: sozinho não diz nada.
+    telling = {index for index in covered if not is_yield(read.rows[index].title)}
     # Uma coincidência acontece. Quase todas, nos dias que já tinham vindo, é o mesmo extrato.
-    return came | twins if len(twins) >= 2 and len(twins) * 2 > len(covered) else came
+    alike = len(twins & telling)
+    return came, twins if alike >= 2 and alike * 2 > len(telling) else set()
 
 
 def _lines(
     ctx: Context, read: AccountFile, account: str, flip: set[int], apart: set[int]
 ) -> tuple[list[AccountLine], dict[int, Transaction]]:
     """As linhas com o que a pessoa trocou, e o lançamento que cada uma já tinha."""
-    came, learned = _came(ctx, read, account), AccountsRepository(ctx.db).learned()
+    sure, twins = _came(ctx, read, account)
+    came, learned = sure | (twins - apart), AccountsRepository(ctx.db).learned()
     names = [describe(row.title, row.cents) for row in read.rows]
     kinds: list[LineKind] = []
     for index, (row, name) in enumerate(zip(read.rows, names, strict=True)):
@@ -180,6 +198,7 @@ def _lines(
                 category=same.category if same else _category(money, row, names[index]),
                 state=LineState.imported if index in came else state,
                 known_as=same.description if same else None,
+                guessed=index in twins,
             )
         )
     return lines, known

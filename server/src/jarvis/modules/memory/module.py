@@ -75,6 +75,10 @@ class MemoryModule(Module):
             return None  # já estava lá: não foi esta frase que guardou
         return lambda made: Command(module=self.name, action="esquecer", args={"id": made.id})
 
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        fact = MemoryRepository(ctx.db).find(int(str(undo.args["id"])))
+        return fact.model_dump(mode="json") if fact else None
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         return self._get(ctx, args.id).text if isinstance(args, IdArgs | EditArgs) else None
 

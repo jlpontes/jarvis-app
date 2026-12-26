@@ -135,6 +135,11 @@ class Module:
         como estava. None = esta ação não se desfaz com um toque."""
         return None
 
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        """Como está agora o que `undo` vai desfazer. Se mudou desde a ação, nada é desfeito: a
+        pessoa pode ter corrigido, concluído ou ligado aquilo a outra coisa. None = sumiu."""
+        return {}
+
     def actions(self) -> list[ActionInfo]:
         """As ações declaradas com @action, na ordem em que aparecem na classe."""
         found: list[ActionInfo] = []

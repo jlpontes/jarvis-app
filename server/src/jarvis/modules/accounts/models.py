@@ -33,6 +33,7 @@ class AccountLine(BaseModel):
     category: str
     state: LineState
     known_as: str | None = None  # o lançamento que já existia
+    guessed: bool = False  # parece ter vindo com outro nome ou formato: a pessoa pode discordar
 
 
 class AccountPreview(BaseModel):

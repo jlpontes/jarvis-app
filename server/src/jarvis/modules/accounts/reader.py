@@ -29,6 +29,7 @@ _SIGN = re.compile(
 _MINUS, _PLUS = {"d", "debito", "saida", "deb"}, {"c", "credito", "entrada", "cred"}
 _AFTER = re.compile(r"\s*([CD])$", re.IGNORECASE)  # "1.500,00 D"
 _BALANCE = re.compile(r"^(saldo|sdo)\b|^s a l d o|\bsaldo (anterior|do dia|final|total)\b")
+_DAILY = re.compile(r"^s a l d o|\bsaldo do dia\b")
 _MOVES = re.compile(
     r"\bpix\W+(enviado|recebido|transf|qrs|qr code|des|rem)|\btransferencia (enviada|recebida)"
     r"|\b(ted|boleto|deposito|salario|proventos|int pag|sispag|saque|compra no debito)\b"
@@ -122,9 +123,9 @@ def is_account(data: bytes) -> bool:
                 return True
         elif columns is not None:
             title = plain(_title(row, columns))
-            if _BALANCE.search(title):
-                return True  # fatura não tem saldo
-            if title:
+            if _DAILY.search(title):
+                return True  # fatura não tem saldo do dia
+            if title and not _BALANCE.search(title):
                 titles.append(title)
     moves = sum(bool(_MOVES.search(title)) for title in titles)
     # Uma linha só não decide: "Pagamento de boleto" também aparece em fatura.

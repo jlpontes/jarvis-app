@@ -4,6 +4,7 @@ A estimativa anda sozinha pelo CDI; o saldo que a pessoa informa sempre vale mai
 """
 
 import logging
+from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -118,13 +119,17 @@ def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list
 
 def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]:
     """(do bolso, da empresa, rendeu) no período. Um investimento cadastrado dentro dele conta
-    a partir do dia seguinte: o saldo que ele já tinha não foi posto agora."""
+    a partir do dia do cadastro: o saldo que ele já tinha não foi posto agora."""
     own = company = earned = 0
     for row in InvestmentRepository(ctx.db).all():
         moves = _result(ctx, row, last)[1]
         if not moves:
             continue
-        opened = min(move.date for move in moves)
+        # O dia do primeiro saldo é o do cadastro; um aporte pode ser lançado com data de antes.
+        balances = [move.date for move in moves if move.kind is MoveKind.balance]
+        opened = min(balances or [move.date for move in moves])
+        if opened > last:
+            continue
         before = _result(ctx, row, max(opened, first - timedelta(days=1)))[0]
         after = _result(ctx, row, last)[0]
         own += after.own - before.own
@@ -285,6 +290,17 @@ class InvestmentsModule(Module):
             return Command(module=self.name, action="remover_movimento", args=sent)
 
         return remove_move
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        repo = InvestmentRepository(ctx.db)
+        wanted, moves = int(str(undo.args["id"])), repo.moves()
+        if undo.action == "remover":
+            row = next((row for row in repo.all() if row.id == wanted), None)
+            if row is None:
+                return None
+            return {**asdict(row), "moves": [m.model_dump(mode="json") for m in moves[row.id]]}
+        move = next((m for group in moves.values() for m in group if m.id == wanted), None)
+        return move.model_dump(mode="json") if move else None
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs):

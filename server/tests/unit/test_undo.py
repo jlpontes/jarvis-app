@@ -1,5 +1,6 @@
 """Desfazer o que o Jarvis fez sozinho: um toque, um dia de prazo, nada além do que ele fez."""
 
+from base64 import b64encode
 from datetime import timedelta
 from typing import Any
 
@@ -44,6 +45,14 @@ def back(registry: ModuleRegistry, ctx: Context, turn: Turn, position: int = 0) 
     return message
 
 
+def refused(registry: ModuleRegistry, ctx: Context, turn: Turn, why: str) -> None:
+    """Não desfaz, explica, e o botão some."""
+    with pytest.raises(JarvisError, match=why):
+        assistant(registry).undo(ctx, turn.id, 0)
+    (seen,) = [t for t in assistant(registry).history(ctx) if t.id == turn.id]
+    assert seen.actions[0].undo is None
+
+
 def test_each_creation_can_be_taken_back(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
     turn = done(
         registry,
@@ -66,12 +75,12 @@ def test_each_creation_can_be_taken_back(ctx: Context, registry: ModuleRegistry,
 def test_only_once_and_only_for_a_day(ctx: Context, registry: ModuleRegistry) -> None:
     turn = done(registry, ctx, "comprar pão", ("tarefas_add", {"title": "Comprar pão"}))
     back(registry, ctx, turn)
-    with pytest.raises(JarvisError, match="já foi desfeito"):
+    with pytest.raises(JarvisError, match="não dá mais"):
         assistant(registry).undo(ctx, turn.id, 0)
 
     turn = done(registry, ctx, "comprar leite", ("tarefas_add", {"title": "Comprar leite"}))
     later = Context.create(ctx.db, ctx.tz, FIXED_NOW + timedelta(hours=25))
-    with pytest.raises(JarvisError, match="passou do prazo"):
+    with pytest.raises(JarvisError, match="não dá mais"):
         assistant(registry).undo(later, turn.id, 0)
     assert assistant(registry).history(later)[-1].actions[0].undo is None
 
@@ -92,12 +101,13 @@ def test_a_habit_goes_back_to_what_it_was(ctx: Context, registry: ModuleRegistry
         return next(i.amount for i in ok("rotina", "dia").items if i.title == "Leitura")
 
     assert pages() == 15
-    ok("rotina", "registrar", habit="Leitura", amount=1)
-    with pytest.raises(JarvisError, match="mudou depois"):
-        assistant(registry).undo(ctx, turn.id, 0)
-    ok("rotina", "corrigir", habit="Leitura", amount=15)
-    back(registry, ctx, turn)  # o erro não gastou o botão
+    back(registry, ctx, turn)
     assert pages() == 5
+    call = ("rotina_registrar", {"habit": "Leitura", "amount": 10})
+    turn = done(registry, ctx, "li 10 páginas", call)
+    ok("rotina", "registrar", habit="Leitura", amount=1)
+    refused(registry, ctx, turn, "mudou depois")
+    assert pages() == 16
 
 
 def test_the_mode_goes_back(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
@@ -136,14 +146,20 @@ def test_investments(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
         "tenho 1000 num CDB de 100% do CDI",
         ("investimentos_novo", {"name": "CDB Azul", "kind": "cdi", "rate": 100, "balance": 1000}),
         ("investimentos_movimentar", {"investment": "CDB Azul", "amount": 1000}),
-        ("investimentos_atualizar", {"investment": "CDB Azul", "balance": 1000}),
     )
-    assert [a.ok for a in turn.actions] == [True] * 3, turn.actions
-    # O saldo novo tomou o lugar do de antes, no mesmo dia: não há como voltar.
-    assert [a.undo for a in turn.actions] == [UndoState.ready, UndoState.ready, None]
+    assert [a.undo for a in turn.actions] == [UndoState.ready] * 2, turn.actions
     back(registry, ctx, turn, 1)
     back(registry, ctx, turn, 0)
     assert ok("investimentos", "resumo").investments == []
+
+
+def test_a_replaced_balance_has_no_way_back(
+    ctx: Context, registry: ModuleRegistry, ok: Any
+) -> None:
+    ok("investimentos", "novo", name="CDB Azul", kind="cdi", rate=100, balance=900)
+    call = ("investimentos_atualizar", {"investment": "CDB Azul", "balance": 1000})
+    turn = done(registry, ctx, "o CDB está com 1000", call)
+    assert (turn.actions[0].ok, turn.actions[0].undo) == (True, None)
 
 
 def test_what_was_already_there_is_not_erased(
@@ -191,3 +207,80 @@ def test_an_absence_is_taken_back(ctx: Context, registry: ModuleRegistry, ok: An
     assert [a.ok for a in turn.actions] == [True], turn.actions
     back(registry, ctx, turn)
     assert [a.missed for a in ok("agenda", "faltas") if a.missed] == []
+
+
+# O que a revisão achou
+
+
+def test_what_a_statement_confirmed_stays(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
+    call = ("financas_add", {"kind": "expense", "amount": 32, "description": "Almoço"})
+    turn = done(registry, ctx, "gastei 32 no almoço", call)
+    text = f"Data;Histórico;Valor;Saldo\n{ctx.today:%d/%m/%Y};PIX QRS ALMOCO;-32,00;1\n"
+    content = b64encode(text.encode()).decode()
+    ok("extrato", "importar", name="x.csv", content=content, account="B")
+    refused(registry, ctx, turn, "mudou depois")
+    assert len(ok("financas", "listar")) == 1
+
+
+def test_what_the_person_changed_stays(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
+    turn = done(registry, ctx, "comprar pão", ("tarefas_add", {"title": "Comprar pão"}))
+    ok("tarefas", "editar", id=1, title="Levar o carro na revisão")
+    refused(registry, ctx, turn, "mudou depois")
+
+    call = ("tarefas_add", {"title": "Regar as plantas", "repeat": "todo dia"})
+    turn = done(registry, ctx, "regar as plantas todo dia", call)
+    ok("tarefas", "feito", id=2)
+    refused(registry, ctx, turn, "mudou depois")
+
+    call = ("financas_add", {"kind": "expense", "amount": 32, "description": "Almoço"})
+    turn = done(registry, ctx, "gastei 32 no almoço", call)
+    ok("financas", "remover", id=1)
+    refused(registry, ctx, turn, "não está mais lá")
+
+
+def test_a_later_mode_stays(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
+    turn = done(registry, ctx, "dia caótico", ("rotina_modo", {"mode": "Caótico"}))
+    ok("rotina", "modo", mode="Viagem")
+    refused(registry, ctx, turn, "mudou depois")
+    assert ok("rotina", "dia").mode_name == "Viagem"
+
+
+def test_another_payment_stays(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
+    ok("planejamento", "nova_conta", name="Internet", amount=100, day=FIXED_NOW.day)
+    call = ("planejamento_pagar_conta", {"bill": "Internet"})
+    turn = done(registry, ctx, "paguei a internet", call)
+    ok("planejamento", "desfazer_pagamento", bill="Internet")
+    ok("planejamento", "pagar_conta", bill="Internet", amount=112.5)
+    refused(registry, ctx, turn, "mudou depois")
+    assert [t.amount_cents for t in ok("financas", "listar")] == [11250]
+
+
+def test_a_paid_bill_is_not_erased(dispatch: Dispatch) -> None:
+    dispatch("planejamento", "nova_conta", name="Internet", amount=100, day=FIXED_NOW.day)
+    dispatch("planejamento", "pagar_conta", bill="Internet")
+    assert "já teve pagamento" in dispatch("planejamento", "apagar_conta", bill="Internet").message
+
+
+def test_typing_after_saying_it(ctx: Context, registry: ModuleRegistry, ok: Any) -> None:
+    done(registry, ctx, "comprar pão", ("tarefas_add", {"title": "Comprar pão"}))
+    assistant(registry).ask(ctx, "desfaz", spoken=True)
+    assert assistant(registry).ask(ctx, "desfaz").reply.startswith("Desfeito.")
+    assert ok("tarefas", "listar") == []
+
+
+def test_clearing_the_conversation_meanwhile(
+    ctx: Context, registry: ModuleRegistry, ok: Any
+) -> None:
+    calls = [("tarefas_add", {"title": title}) for title in ("Comprar pão", "Comprar leite")]
+    jarvis = assistant(registry, use(*calls), say("Pronto."))
+    model: Any = jarvis._model  # pyright: ignore[reportPrivateUsage]
+    chat = model.chat
+
+    def cleared(messages: Any, tools: Any) -> Any:
+        jarvis.clear(ctx)
+        return chat(messages, tools)
+
+    model.chat = cleared
+    with pytest.raises(JarvisError, match="apagada"):
+        jarvis.ask(ctx, "comprar pão e comprar leite")
+    assert len(ok("tarefas", "listar")) == 2

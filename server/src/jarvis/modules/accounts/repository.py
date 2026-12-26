@@ -23,6 +23,16 @@ class NewLine:
     owned: bool
 
 
+@dataclass(frozen=True)
+class OldLine:
+    account: str
+    key: str
+    bank_id: str | None
+    date: date
+    description: str
+    cents: int
+
+
 def _import(row: sqlite3.Row) -> AccountImport:
     return AccountImport(
         id=row["id"],
@@ -98,15 +108,22 @@ class AccountsRepository:
             {(r["bank_id"], r["amount_cents"]) for r in rows if r["bank_id"]},
         )
 
-    def amounts(self, first: date, last: date) -> list[tuple[str, str, date, int]]:
-        """(conta, chave, dia, valor) de tudo o que já veio nesses dias, de qualquer conta."""
+    def between(self, first: date, last: date) -> list[OldLine]:
+        """Tudo o que já veio nesses dias, de qualquer conta."""
         rows = self._db.query(
-            "SELECT account, line_key, date, amount_cents FROM account_lines"
-            " WHERE date BETWEEN ? AND ?",
+            "SELECT account, line_key, bank_id, date, description, amount_cents"
+            " FROM account_lines WHERE date BETWEEN ? AND ? ORDER BY id",
             (first.isoformat(), last.isoformat()),
         )
         return [
-            (r["account"], r["line_key"], date.fromisoformat(r["date"]), r["amount_cents"])
+            OldLine(
+                r["account"],
+                r["line_key"],
+                r["bank_id"],
+                date.fromisoformat(r["date"]),
+                r["description"],
+                r["amount_cents"],
+            )
             for r in rows
         ]
 

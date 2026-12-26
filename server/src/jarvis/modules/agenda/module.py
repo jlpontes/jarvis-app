@@ -3,7 +3,7 @@
 import logging
 from calendar import monthrange
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -258,6 +258,17 @@ class AgendaModule(Module):
             return Command(module=self.name, action="faltar", args=sent)
 
         return present
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        repo = AgendaRepository(ctx.db)
+        if undo.action == "faltar":
+            title, day = plain(str(undo.args["title"])), str(undo.args["date"])
+            missed = any(
+                plain(a.title) == title and day in map(str, a.missed) for a in attendance(ctx)
+            )
+            return {"missed": True} if missed else None
+        row = repo.find(int(str(undo.args["id"])))
+        return asdict(row) if row else None
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, SkipArgs):

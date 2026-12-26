@@ -50,6 +50,10 @@ MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
 MAX_TOOL_TEXT = 6000
 
 NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+CHANGED = (
+    "Isso mudou depois que eu fiz. Para não perder a mudança, não desfiz: corrija na tela dele."
+)
+GONE = "Isso não está mais lá. Não havia o que desfazer."
 SPOKEN_UNDO = "Só a voz não apaga nada. Toque em Desfazer, na resposta acima."
 SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
 _CORRECTION = (
@@ -298,10 +302,18 @@ class Assistant:
             )
         )
         if response.ok and undo and (back := undo(response.data)):
-            store.keep_undo(work.turn_id, position, back, ctx.now)
+            state = self._state(ctx, back)
+            if state is not None:
+                store.keep_undo(work.turn_id, position, back, state, ctx.now)
         work.changed = work.changed or (response.ok and not info.reads)
         text = response.message if response.ok else f"Erro: {response.message}"
         return {**result, "content": text[:MAX_TOOL_TEXT], "position": position}
+
+    def _state(self, ctx: Context, undo: Command) -> str | None:
+        """Em texto, para comparar depois. None = não está mais lá."""
+        module = self._registry.get(undo.module)
+        state = module.state_of(ctx, undo) if module else None
+        return None if state is None else json.dumps(state, sort_keys=True, default=str)
 
     def _undo_for(self, ctx: Context, module_name: str, action: str, args: Any) -> Undo | None:
         module = self._registry.get(module_name)
@@ -372,7 +384,10 @@ class Assistant:
         """Um "desfaz" puro logo depois de o Jarvis fazer algo vale como tocar em Desfazer."""
         if not previous or not asks_undo(text):
             return None
-        last = previous[-1]
+        # Um "desfaz" anterior, falado ou sem efeito, não é o que a pessoa quer desfazer.
+        last = next((t for t in reversed(previous) if not asks_undo(t.user_text)), None)
+        if last is None:
+            return None
         ready = [i for i, a in enumerate(last.actions) if a.undo is UndoState.ready]
         if not ready:
             return None
@@ -393,9 +408,14 @@ class Assistant:
         return turn
 
     def _undo(self, ctx: Context, store: ConversationStore, turn_id: int, position: int) -> str:
-        cmd = store.claim_undo(turn_id, position, ctx.now)
-        if cmd is None:
-            raise JarvisError("Isso já foi desfeito, ou passou do prazo de um dia.")
+        claimed = store.claim_undo(turn_id, position, ctx.now)
+        if claimed is None:
+            raise JarvisError("Isso não dá mais para desfazer: já foi, ou passou de um dia.")
+        cmd, before = claimed
+        now = self._state(ctx, cmd)
+        if now != before:
+            store.drop_undo(turn_id, position)
+            raise JarvisError(CHANGED if now is not None else GONE)
         response = self._registry.dispatch(cmd, ctx)
         if not response.ok:
             store.release_undo(turn_id, position)

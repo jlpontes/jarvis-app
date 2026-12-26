@@ -184,6 +184,11 @@ def test_names_people_recognize(title: str, cents: int, text: str) -> None:
         ("DEB AUTOM FATURA VIVO", "counts"),
         ("PAGAMENTO FATURA ENEL", "counts"),
         ("PAG FATURA CLARO", "counts"),
+        ("Pagamento de fatura Banco do Brasil", "card"),
+        ("Pagamento de fatura - Banco Santander (Brasil) S.A.", "card"),
+        ("Pagamento fatura Porto Seguro", "card"),
+        ("Pagamento fatura Renner", "card"),
+        ("SEGURO CARTAO DE CREDITO", "counts"),
         ("ANUIDADE CARTAO DE CREDITO", "counts"),
         ("Estorno pagamento de fatura", "counts"),
     ],
@@ -336,7 +341,7 @@ def test_another_format_of_the_same_days_does_not_double(ok: Any) -> None:
         for i, (d, v, *_) in enumerate([*rows, ("08/12/2026", "-9.00")])
     ]
     ofx = f"<OFX><BANKMSGSRSV1>{''.join(items)}</BANKMSGSRSV1></OFX>"
-    lines = ok("extrato", "ler", **sent(ofx, "x.ofx")).data.lines
+    lines = ok("extrato", "ler", **sent(ofx, "Nubank.ofx")).data.lines
     assert [li.state for li in lines] == ["imported"] * 7 + ["new"]
 
 
@@ -428,3 +433,33 @@ def test_the_person_can_say_it_is_a_card(ok: Any) -> None:
     assert len(ok("faturas", "ler", is_card=True, **sent(text)).data.items) == 3
     ok("faturas", "importar", card="B", due_date="2027-01-06", is_card=True, **sent(text))
     assert balance(ok)[1] == 4700
+
+
+def test_another_account_with_the_same_values_is_not_skipped(ok: Any) -> None:
+    head = "Data;Histórico;Valor;Saldo\n"
+    days = [f"{day:02}/12/2026;Rendimento;0,05;1\n" for day in range(1, 11)]
+    first = head + "05/12/2026;POSTO AZUL;-50,00;1\n10/12/2026;ACADEMIA;-100,00;1\n"
+    ok("extrato", "importar", account="Nubank", **sent(first + "".join(days)))
+    second = head + "05/12/2026;Pix para Maria;-50,00;1\n10/12/2026;ESCOLA;-100,00;1\n"
+    lines = ok("extrato", "ler", **sent(second + "".join(days), "Itau.csv")).data.lines
+    assert {li.state for li in lines} == {"new"}
+
+
+def test_the_person_can_say_a_twin_is_new(ok: Any) -> None:
+    ok("extrato", "importar", account="Nubank", **sent(NUBANK))
+    lines = ok("extrato", "ler", **sent(NUBANK, "Azul.csv")).data.lines
+    assert all(li.guessed and li.state == "imported" for li in lines)
+    before = balance(ok)
+    ok("extrato", "importar", account="Azul", apart=[2], **sent(NUBANK, "Azul.csv"))
+    assert balance(ok) == (before[0], before[1] + 1250)
+
+
+def test_a_card_file_may_have_the_previous_balance() -> None:
+    card = "Data;Descrição;Valor\n01/12/2026;Saldo anterior;90,00\n02/12/2026;Cinema;30,00\n"
+    assert not is_account(card.encode())
+
+
+@pytest.mark.parametrize("note", ["Tênis cartão Nubank", "Tênis no crédito", "Pão, dinheiro"])
+def test_what_was_paid_elsewhere_does_not_match(ok: Any, note: str) -> None:
+    ok("financas", "add", description=note, amount=80, date="2026-12-02")
+    assert ok("extrato", "ler", **sent(NUBANK)).data.lines[1].state == "new"

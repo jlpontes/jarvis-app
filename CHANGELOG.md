@@ -9,7 +9,10 @@ Desfazer com um toque.
 - **Desfazer na Conversa:** o Jarvis cria e registra sozinho; se entendeu errado, um toque em "Desfazer" volta atrás. Vale
   para gasto, tarefa, compromisso, falta, hábito, modo do dia, conta fixa, pagamento, aprendizado, memória e investimento.
 - **Ou escreva "desfaz"** logo depois da resposta. Pela voz, ele pede o toque.
-- **Só o que ele fez:** o que já existia fica, um hábito volta ao que estava antes, e o botão some depois de um dia.
+- **Só o que ele fez, e só se nada mudou:** se você corrigiu, concluiu ou pagou depois, ou se o extrato confirmou o gasto,
+  ele não desfaz e explica. O botão some depois de um dia.
+- **Extrato:** duas contas com valores iguais no mesmo dia não se confundem, e você pode dizer que uma linha é nova. Fatura
+  de qualquer banco ou loja fica de fora; a da Vivo ou da Enel entra.
 - A conversa não mostra mais uma consulta como se fosse uma mudança.
 
 ## 1.0.20 (2026-12-26)

@@ -36,9 +36,11 @@ function Form({ file, data, onSaved }: Props & { data: AccountPreview }) {
 
   const fresh = data.lines.filter((line) => line.state === 'new')
   const known = data.lines.filter((line) => line.state === 'known')
+  const guessed = data.lines.filter((line) => line.guessed)
   const before = data.lines.length - fresh.length - known.length
   const enters = (line: AccountLine) => (line.kind === 'counts') !== flip.has(line.index)
-  const entering = [...fresh.filter(enters), ...known.filter((line) => apart.has(line.index))]
+  const entering = [...fresh.filter(enters), ...[...known, ...guessed].filter((line) => line.kind === 'counts' && apart.has(line.index))]
+  const same = { apart, onToggle: (index: number) => setApart(toggled(apart, index)) }
   const lists = { fresh, enters, onToggle: (index: number) => setFlip(toggled(flip, index)) }
 
   const submit = (event: FormEvent) => {
@@ -77,39 +79,19 @@ function Form({ file, data, onSaved }: Props & { data: AccountPreview }) {
           {data.skipped.length > 5 && ` e mais ${data.skipped.length - 5}`}.
         </p>
       )}
-      <Button type="submit" className="h-11" disabled={save.isPending || !account.trim() || before === data.lines.length}>
+      <Button type="submit" className="h-11" disabled={save.isPending || !account.trim() || (before === data.lines.length && apart.size === 0)}>
         {save.isPending ? 'Gravando…' : 'Gravar o extrato'}
       </Button>
       <Choices {...lists} title="Entra em Finanças" counts />
       <Choices {...lists} title="Fica de fora" counts={false}>
         Pagamento de fatura e aplicação não são gasto novo. Se você não traz a fatura desse cartão, marque o pagamento.
       </Choices>
-      {known.length > 0 && (
-        <details className="rounded-[var(--radius)] border bg-card">
-          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Você já tinha lançado · {known.length}</summary>
-          <p className="px-4 pb-3 text-xs text-muted-foreground">Desmarque se não for o mesmo: aí a linha do banco entra também.</p>
-          <ul aria-label="Você já tinha lançado" className="divide-y border-t">
-            {known.map((line) => (
-              <li key={line.index}>
-                <Label className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm leading-snug font-normal">
-                  <Checkbox
-                    checked={!apart.has(line.index)}
-                    onCheckedChange={() => setApart(toggled(apart, line.index))}
-                    className="size-5 shrink-0"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block break-words">{line.known_as}</span>
-                    <span className="block text-xs break-words text-muted-foreground">
-                      {dayMonth(line.date)} · no banco: {line.description}
-                    </span>
-                  </span>
-                  <span className="shrink-0 tabular-nums">{formatCents(line.amount_cents)}</span>
-                </Label>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <Same {...same} title="Você já tinha lançado" lines={known}>
+        Desmarque se não for o mesmo: aí a linha do banco entra também.
+      </Same>
+      <Same {...same} title="Parecem já ter vindo" lines={guessed}>
+        Têm o dia e o valor de um extrato que já está aqui. Desmarque o que for novo.
+      </Same>
     </form>
   )
 }
@@ -157,6 +139,44 @@ function Choices({ title, fresh, counts, enters, onToggle, children }: ChoicesPr
                 <span className="block break-words">{line.description}</span>
                 <span className="block text-xs text-muted-foreground">
                   {dayMonth(line.date)} · {counts ? line.category : WHY[line.kind]}
+                </span>
+              </span>
+              <span className="shrink-0 tabular-nums">{formatCents(line.amount_cents)}</span>
+            </Label>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+type SameProps = {
+  title: string
+  lines: AccountLine[]
+  apart: ReadonlySet<number>
+  onToggle: (index: number) => void
+  children: string
+}
+
+/** Linhas que o Jarvis acha que já estão aqui. A pessoa pode dizer que não. */
+function Same({ title, lines, apart, onToggle, children }: SameProps) {
+  if (lines.length === 0) return null
+  return (
+    <details className="rounded-[var(--radius)] border bg-card">
+      <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">
+        {title} · {lines.length}
+      </summary>
+      <p className="px-4 pb-3 text-xs text-muted-foreground">{children}</p>
+      <ul aria-label={title} className="divide-y border-t">
+        {lines.map((line) => (
+          <li key={line.index}>
+            <Label className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm leading-snug font-normal">
+              <Checkbox checked={!apart.has(line.index)} onCheckedChange={() => onToggle(line.index)} className="size-5 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block break-words">{line.known_as ?? line.description}</span>
+                <span className="block text-xs break-words text-muted-foreground">
+                  {dayMonth(line.date)}
+                  {line.known_as && ` · no banco: ${line.description}`}
                 </span>
               </span>
               <span className="shrink-0 tabular-nums">{formatCents(line.amount_cents)}</span>

@@ -47,6 +47,7 @@ CREATE TABLE assistant_undos (
     module     TEXT NOT NULL,
     action     TEXT NOT NULL,
     args       TEXT NOT NULL,
+    state      TEXT NOT NULL,  -- como ficou logo depois da ação (JSON)
     created_at TEXT NOT NULL,
     done_at    TEXT,
     PRIMARY KEY (turn_id, position)
@@ -152,33 +153,47 @@ class ConversationStore:
 
     # --- Desfazer ---
 
-    def keep_undo(self, turn_id: int, position: int, cmd: Command, now: datetime) -> None:
+    def keep_undo(
+        self, turn_id: int, position: int, cmd: Command, state: str, now: datetime
+    ) -> None:
+        """Se a conversa foi apagada no meio, não há onde guardar, e o que foi feito fica."""
         with self._db.transaction():
             self._db.execute(
-                "INSERT INTO assistant_undos (turn_id, position, module, action, args, created_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO assistant_undos"
+                " (turn_id, position, module, action, args, state, created_at)"
+                " SELECT id, ?, ?, ?, ?, ?, ? FROM assistant_turns WHERE id = ?",
                 (
-                    turn_id,
                     position,
                     cmd.module,
                     cmd.action,
                     json.dumps(cmd.args, ensure_ascii=False),
+                    state,
                     _stamp(now),
+                    turn_id,
                 ),
             )
 
-    def claim_undo(self, turn_id: int, position: int, now: datetime) -> Command | None:
-        """O comando que desfaz, uma vez só: o segundo toque não encontra nada."""
+    def claim_undo(self, turn_id: int, position: int, now: datetime) -> tuple[Command, str] | None:
+        """O comando que desfaz e como estava, uma vez só: o segundo toque não acha nada."""
         with self._db.transaction():
             row = self._db.query_one(
                 "UPDATE assistant_undos SET done_at = ?"
                 " WHERE turn_id = ? AND position = ? AND done_at IS NULL"
-                " RETURNING module, action, args",
+                " RETURNING module, action, args, state",
                 (_stamp(now), turn_id, position),
             )
         if row is None:
             return None
-        return Command(module=row["module"], action=row["action"], args=json.loads(row["args"]))
+        cmd = Command(module=row["module"], action=row["action"], args=json.loads(row["args"]))
+        return cmd, row["state"]
+
+    def drop_undo(self, turn_id: int, position: int) -> None:
+        """Não dá mais para desfazer: o botão some."""
+        with self._db.transaction():
+            self._db.execute(
+                "DELETE FROM assistant_undos WHERE turn_id = ? AND position = ?",
+                (turn_id, position),
+            )
 
     def release_undo(self, turn_id: int, position: int) -> None:
         """Não deu para desfazer: continua como estava."""

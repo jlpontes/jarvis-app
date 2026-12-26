@@ -99,6 +99,13 @@ class PlanningRepository:
     def archive_bill(self, bill_id: int) -> None:
         self._db.execute("UPDATE planning_bills SET archived = 1 WHERE id = ?", (bill_id,))
 
+    def has_payments(self, bill_id: int) -> bool:
+        sql = "SELECT 1 FROM planning_payments WHERE bill_id = ? LIMIT 1"
+        return self._db.query_one(sql, (bill_id,)) is not None
+
+    def remove_bill(self, bill_id: int) -> None:
+        self._db.execute("DELETE FROM planning_bills WHERE id = ?", (bill_id,))
+
     def paid(self, month: str) -> dict[int, tuple[int, int]]:
         """Contas pagas nesse mês: id → (id do lançamento, centavos)."""
         rows = self._db.query(

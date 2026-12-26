@@ -4,19 +4,20 @@ import re
 
 from jarvis.core.text import plain
 from jarvis.modules.accounts.models import LineKind
+from jarvis.modules.finance.places import guess_category
 
-_YIELD = re.compile(r"\b(rend(imentos?)?|juros) (pago|sobre|da? conta|de aplic|poup|liquido)")
+_YIELD = re.compile(
+    r"^rend(imentos?)?$|\b(rend(imentos?)?|juros) (pago|sobre|da? conta|de aplic|poup|liquido)"
+)
 _CARD = re.compile(
     r"\b(pag(amento|to)?|pgto|gastos?|debito|deb|liquidacao)\b.{0,24}"
     r"(\bcartao (de )?cred(ito)?\b|\bitaucard\b|\bfat(ura)? (de |do )?cartao\b)"
     r"|\bfatura (de |do )?cartao\b"
 )
 _BILL = re.compile(r"\bfat(ura)?\b(?P<whose>.*)$")
-# "Pagamento de fatura" sem dizer de quem, ou de um banco. "Fatura Vivo" é uma conta de verdade.
-_BANKISH = re.compile(
-    r"\b(de|da|do|paga|efetuad[oa]|pagamentos?|banco|cartao|nu|nubank|itau|inter|bradesco|santander"
-    r"|caixa|bb|c6|xp|neon|will|picpay|mercado pago|visa|master(card)?|elo|amex|sa|s a|ip|\d+)\b"
-)
+# "Fatura Vivo" é uma conta de verdade. A Porto Seguro também tem cartão.
+_HOME = {"contas", "educação", "moradia", "saúde"}
+_INSURER = re.compile(r"\bporto seguro\b")
 _FEE = re.compile(r"\b(anuidade|tarifa|iof|juros|seguro|multa)\b")
 _GENERIC = re.compile(
     r"\b(pix|transf(erencia)?|ted|doc|tef|envi(ad[oa]|o)|recebid[oa]|recebimento|pag(amento|to)?|pgto"
@@ -68,12 +69,13 @@ def kind_of(title: str) -> LineKind:
 
 
 def _pays_card(text: str) -> bool:
-    if _FEE.search(text):
+    if _FEE.search(_INSURER.sub("", text)):
         return False
     if _CARD.search(text):
         return True
     bill = _BILL.search(text)
-    return bill is not None and not re.sub(r"[\W_]", "", _BANKISH.sub("", bill["whose"]))
+    # Quase toda fatura é de cartão, de banco ou de loja. As outras são contas da casa.
+    return bill is not None and guess_category(_INSURER.sub("", bill["whose"])) not in _HOME
 
 
 def says_who(description: str) -> bool:

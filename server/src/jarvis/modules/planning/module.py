@@ -1,6 +1,7 @@
 """Módulo "planejamento": orçamentos, contas fixas e a meta de liberdade."""
 
 import re
+from dataclasses import asdict
 from datetime import date
 from typing import Any
 
@@ -143,7 +144,7 @@ class PlanningModule(Module):
                 if len(new) != 1:
                     return None
                 sent: Arguments = {"bill": str(new[0])}
-                return Command(module=self.name, action="encerrar_conta", args=sent)
+                return Command(module=self.name, action="apagar_conta", args=sent)
 
             return close
         if isinstance(args, PayBillArgs):
@@ -154,6 +155,16 @@ class PlanningModule(Module):
                 args={"bill": str(row.id), "month": made.month},
             )
         return None
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        repo, bill = PlanningRepository(ctx.db), str(undo.args["bill"])
+        row = next((row for row in repo.bills() if str(row.id) == bill), None)
+        if row is None:
+            return None
+        if undo.action == "apagar_conta":
+            return {**asdict(row), "paid": repo.has_payments(row.id)}
+        paid = repo.payment(row.id, str(undo.args["month"]))
+        return {"transaction": paid[0]} if paid else None
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         repo = PlanningRepository(ctx.db)
@@ -323,6 +334,23 @@ class PlanningModule(Module):
         row = _find(ctx, args.bill)
         PlanningRepository(ctx.db).archive_bill(row.id)
         return self._done(ctx, f"Conta encerrada: {row.name}.")
+
+    @action(
+        "apagar_conta",
+        "Apaga uma conta fixa cadastrada por engano, que nunca foi paga",
+        args=BillArgs,
+        result=Overview,
+        text_arg="bill",
+        for_ai=False,
+    )
+    def apagar_conta(self, ctx: Context, args: BillArgs) -> Response[Overview]:
+        repo = PlanningRepository(ctx.db)
+        with ctx.db.transaction():
+            row = _find(ctx, args.bill)
+            if repo.has_payments(row.id):
+                raise JarvisError(f"{row.name} já teve pagamento. Encerre a conta em Finanças.")
+            repo.remove_bill(row.id)
+        return self._done(ctx, f"Conta apagada: {row.name}.")
 
     @action(
         "pagar_conta",
