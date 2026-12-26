@@ -24,6 +24,14 @@ class Budget(BaseModel):
     spent_cents: int  # no mês da consulta
 
 
+class Lookalike(BaseModel):
+    """Um lançamento com o valor exato da conta, mas com outro nome."""
+
+    id: int
+    description: str
+    amount_cents: int
+
+
 class Bill(BaseModel):
     """Uma conta fixa num mês."""
 
@@ -38,6 +46,7 @@ class Bill(BaseModel):
     paid_cents: int | None  # None = em aberto
     on_card: bool  # cobrada sozinha no cartão
     transaction_id: int | None  # o lançamento que paga esta conta
+    lookalike: Lookalike | None  # em aberto, mas talvez já lançada: vale perguntar
 
 
 class MonthFlow(BaseModel):

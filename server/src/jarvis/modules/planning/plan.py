@@ -10,7 +10,7 @@ from jarvis.core.text import plain
 from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.places import is_installment, place_key, resembles
 from jarvis.modules.finance.repository import TransactionRepository
-from jarvis.modules.planning.models import Bill, Budget, Freedom, MonthFlow, Overview
+from jarvis.modules.planning.models import Bill, Budget, Freedom, Lookalike, MonthFlow, Overview
 from jarvis.modules.planning.repository import BillRow, PlanningRepository
 
 AVERAGE_OF = 3  # meses completos na média do custo de vida
@@ -21,6 +21,7 @@ LATE = timedelta(days=15)
 NEAR = 0.1  # uma conta varia pouco de um mês para o outro
 # Salário do dia 1º que cai no dia 30, aluguel do dia 30 pago no dia 2: vale o vencimento ao lado.
 ACROSS = timedelta(days=5)
+NEAR_DUE = timedelta(days=10)  # um valor igual, com outro nome, a esta distância é suspeito
 
 
 def month_of(day: date) -> str:
@@ -56,13 +57,14 @@ def pays(row: BillRow, name: str, cents: int, aliases: Mapping[str, int]) -> int
     return 2 if near and not is_installment(name) and resembles(row.name, name) else None
 
 
-def _payers(ctx: Context, month: str) -> dict[int, list[Transaction]]:
-    """Os lançamentos soltos que pagariam cada conta neste mês. "Internet celular" é da conta com
-    esse nome, e não da conta "Internet"."""
+def _payers(ctx: Context, month: str) -> tuple[dict[int, list[Transaction]], list[Transaction]]:
+    """Os lançamentos soltos que pagariam cada conta neste mês, e os que não são de nenhuma.
+    "Internet celular" é da conta com esse nome, e não da conta "Internet"."""
     repo, money = PlanningRepository(ctx.db), TransactionRepository(ctx.db)
     linked, aliases, refusals = repo.linked(), repo.aliases(), repo.refusals()
     rows = repo.bills()
     found: dict[int, list[Transaction]] = {row.id: [] for row in rows}
+    strays: list[Transaction] = []
     for item in (t for i in (-1, 0, 1) for t in money.list_month(shift(month, i))):
         if item.id in linked:
             continue
@@ -73,18 +75,21 @@ def _payers(ctx: Context, month: str) -> dict[int, list[Transaction]]:
             for rank in [pays(row, item.description, item.amount_cents, aliases)]
             if rank is not None
         }
+        if not fits:
+            strays.append(item)
         for row in rows:
             best = row.id in fits and fits[row.id] == min(fits.values())
             if best and month_paid(row.day, item.date) == month:
                 found[row.id].append(item)
-    return found
+    return found, strays
 
 
 def bills_in(ctx: Context, month: str, also: int | None = None) -> list[Bill]:
     """As contas do mês. Um lançamento solto que é claramente dela também conta como pagamento.
     `also`: uma conta para incluir mesmo que tenha sido cadastrada depois."""
     repo = PlanningRepository(ctx.db)
-    paid, payers = repo.paid(month), _payers(ctx, month)
+    paid, refusals = repo.paid(month), repo.refusals()
+    payers, strays = _payers(ctx, month)
     used: set[int] = set()
     result: list[Bill] = []
     for row in repo.bills():
@@ -97,6 +102,19 @@ def bills_in(ctx: Context, month: str, also: int | None = None) -> list[Bill]:
                 best = min(mine, key=lambda t: abs(t.amount_cents - row.amount_cents))
                 used.add(best.id)  # um lançamento paga uma conta só
                 found = best.id, best.amount_cents
+        due = day_in(month, row.day)
+        same = [
+            t
+            for t in strays
+            if found is None
+            and t.kind is row.kind
+            and t.amount_cents == row.amount_cents
+            and abs(t.date - due) <= NEAR_DUE
+            and month_paid(row.day, t.date) == month
+            and not is_installment(t.description)
+            and (row.id, t.id) not in refusals
+        ]
+        alike = same[0] if len(same) == 1 else None  # com dois candidatos seria chute
         result.append(
             Bill(
                 id=row.id,
@@ -106,10 +124,15 @@ def bills_in(ctx: Context, month: str, also: int | None = None) -> list[Bill]:
                 category=row.category,
                 day=row.day,
                 month=month,
-                due_date=day_in(month, row.day),
+                due_date=due,
                 paid_cents=found[1] if found else None,
                 on_card=row.on_card,
                 transaction_id=found[0] if found else None,
+                lookalike=Lookalike(
+                    id=alike.id, description=alike.description, amount_cents=alike.amount_cents
+                )
+                if alike
+                else None,
             )
         )
     return sorted(result, key=lambda bill: (bill.due_date, bill.id))
