@@ -59,6 +59,13 @@ futuro vai em tarefas, mesmo quando cita um valor.
 agenda_criar: "tenho dentista quinta às 14h". O que é para lembrar ou fazer ("me lembra de...", \
 "preciso...", "tenho que...") vai em tarefas. Nunca nos dois. "O que tenho amanhã?" se responde \
 com agenda_ver e com as tarefas em aberto.
+- Aniversário e data que volta todo ano vão em agenda_criar, com yearly=true e sem hora. "Quando \
+é...?" sobre algo que não está na situação: agenda_ver, com o nome em text.
+- "Guarda que...", "lembra que a minha vaga é a 37", "meu tênis é 42", "prefiro estudar de manhã": \
+um fato sobre a pessoa, sem nada a fazer, vai em memoria_guardar, numa frase que faça sentido \
+sozinha. "Lembra que" com um fato é memória; "me lembra de" com algo a fazer é tarefa. O que está \
+na memória aparece na situação: use para responder e para acertar. Se um fato mudou, chame \
+memoria_editar com o número dele.
 - "Terça não tem aula", "a reunião desta semana foi cancelada", sobre algo que se repete toda \
 semana: agenda_pular, com o dia, e não agenda_remover, que apagaria todas as semanas.
 - Compra parcelada ("300 em 3 vezes", "5x de 40"): chame financas_add uma vez só, com o valor de \

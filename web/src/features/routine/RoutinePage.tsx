@@ -59,6 +59,7 @@ export function RoutinePage() {
         <MoreLink to={`/revisao?semana=${date}`} title="Revisão da semana" hint="O que foi mantido, o que aprendi e o próximo tema" />
         <MoreLink to="/agenda" title="Agenda" hint="Compromissos, aulas e provas" />
         <MoreLink to="/aprendizado" title="Aprendizado" hint="O que você descobriu, com busca" />
+        <MoreLink to="/memoria" title="Memória" hint="O que o Jarvis sabe sobre você" />
         <MoreLink to="/treino" title="Treino" hint="Os treinos do GymApp" />
         <MoreLink to="/comecar" title="Primeiros passos" hint="O que falta contar ao Jarvis" />
       </nav>

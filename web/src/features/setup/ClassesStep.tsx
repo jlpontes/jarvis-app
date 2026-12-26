@@ -32,7 +32,7 @@ export function ClassesStep({ onSaved }: { onSaved: () => void }) {
     event.preventDefault()
     const date = nextWeekday(first, weekday)
     create.mutate(
-      { title, date, start_time: start || null, end_time: (start && end) || null, weekly: true, until: until || null },
+      { title, date, start_time: start || null, end_time: (start && end) || null, weekly: true, yearly: false, until: until || null },
       {
         onSuccess: () => {
           const mode = config.data?.modes.find((m) => plain(m.name) === 'aula')

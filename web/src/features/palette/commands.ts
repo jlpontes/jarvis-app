@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Brain,
   CalendarDays,
   CalendarPlus,
   CheckSquare,
@@ -41,6 +42,7 @@ export const PAGES: Command[] = [
   { label: 'Investimentos', to: '/investimentos', icon: TrendingUp, words: 'cdi cdb previdencia rendimento aporte reserva' },
   { label: 'Agenda', to: '/agenda', icon: CalendarDays, words: 'calendario compromissos aulas' },
   { label: 'Aprendizado', to: '/aprendizado', icon: BookOpen, words: 'diario notas estudo passo' },
+  { label: 'Memória', to: '/memoria', icon: Brain, words: 'lembrar guardar sobre mim fatos' },
   { label: 'Revisão da semana', to: '/revisao', icon: ListChecks, words: 'domingo tema' },
   { label: 'Treino', to: '/treino', icon: Dumbbell, words: 'academia gymapp ficha' },
   { label: 'Primeiros passos', to: '/comecar', icon: ListChecks, words: 'comecar configurar cadastrar salario contas aulas' },
@@ -69,6 +71,7 @@ export const HIT_KIND: Record<HitKind, { label: string; icon: LucideIcon }> = {
   event: { label: 'Agenda', icon: CalendarDays },
   money: { label: 'Finanças', icon: Wallet },
   note: { label: 'Aprendizado', icon: BookOpen },
+  fact: { label: 'Memória', icon: Brain },
   day: { label: 'Diário', icon: NotebookPen },
   week: { label: 'Revisão da semana', icon: ListChecks },
 }
@@ -90,6 +93,8 @@ export function hitLink(hit: Hit): string {
       return `/financas?${query({ mes: hit.date?.slice(0, 7), abrir: hit.id })}`
     case 'note':
       return `/aprendizado?${query({ texto: hit.title, abrir: hit.id })}`
+    case 'fact':
+      return `/memoria?${query({ texto: hit.title })}`
     case 'day':
     case 'week':
       return `/revisao?${query({ semana: hit.date })}`

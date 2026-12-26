@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.14 (2026-12-26)
+
+O Jarvis lembra de você.
+
+- **Memória:** diga "lembra que a minha vaga é a 37" ou "eu calço 42", e ele usa isso nas conversas. Tudo o que ele
+  sabe está numa tela, em Rotina > Memória, para corrigir ou apagar. Senhas e cartões ele recusa.
+- **Aniversários:** "o aniversário da minha mãe é 12 de março" volta todo ano na agenda. Até 10 dias antes, ele
+  oferece um lembrete para o presente ou a mensagem.
+- **"Quando é...?"** acha um compromisso pelo nome, em qualquer data.
+
 ## 1.0.13 (2026-12-26)
 
 Contas certas nos casos difíceis.

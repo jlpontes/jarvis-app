@@ -3,7 +3,6 @@ import type { AgendaEvent } from '@/api/client'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { FormSheet } from '@/components/FormSheet'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
@@ -12,6 +11,7 @@ import { formatFullDate, todayISO } from '@/lib/dates'
 import { plain } from '@/lib/text'
 import { useAgendaAction } from './useAgenda'
 
+type Repeat = 'never' | 'weekly' | 'yearly'
 type Props = { target: AgendaEvent | 'new' | null; onClose: () => void }
 
 export function EventSheet({ target, onClose }: Props) {
@@ -34,7 +34,8 @@ function EventForm({ event, onClose }: { event: AgendaEvent | null; onClose: () 
   const [start, setStart] = useState(event?.start_time ?? '')
   const [end, setEnd] = useState(event?.end_time ?? '')
   const [place, setPlace] = useState(event?.place ?? '')
-  const [weekly, setWeekly] = useState(event?.weekly ?? false)
+  const [repeat, setRepeat] = useState<Repeat>(event?.weekly ? 'weekly' : event?.yearly ? 'yearly' : 'never')
+  const weekly = repeat === 'weekly'
   const [until, setUntil] = useState(event?.until ?? '')
   const [mode, setMode] = useState<string | null>(null) // null = a pessoa não mexeu
   const config = useRoutineConfig()
@@ -57,6 +58,7 @@ function EventForm({ event, onClose }: { event: AgendaEvent | null; onClose: () 
       end_time: (start && end) || null,
       place: place || null,
       weekly,
+      yearly: repeat === 'yearly',
       until: (weekly && until) || null,
     }
     const done = () => {
@@ -93,10 +95,14 @@ function EventForm({ event, onClose }: { event: AgendaEvent | null; onClose: () 
         <Label htmlFor="event-place">Lugar (opcional)</Label>
         <Input id="event-place" value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} className="h-11" />
       </div>
-      <Label className="flex min-h-11 items-center gap-3 font-normal">
-        <Checkbox checked={weekly} onCheckedChange={(value) => setWeekly(value === true)} className="size-5" />
-        Repete toda semana
-      </Label>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="event-repeat">Repete</Label>
+        <Select id="event-repeat" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+          <option value="never">Não</option>
+          <option value="weekly">Toda semana</option>
+          <option value="yearly">Todo ano, como um aniversário</option>
+        </Select>
+      </div>
       {weekly && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="event-until">Até (vazio = sem fim)</Label>
@@ -147,7 +153,9 @@ function EventForm({ event, onClose }: { event: AgendaEvent | null; onClose: () 
             title={`Apagar “${event.title}”?`}
             onConfirm={() => event.id && remove.mutate({ id: event.id }, { onSuccess: onClose })}
           >
-            {event.weekly ? 'Ele some de todas as semanas, inclusive das passadas.' : `Ele sai do dia ${formatFullDate(event.date)}.`}
+            {event.weekly && 'Ele some de todas as semanas, inclusive das passadas.'}
+            {event.yearly && 'Ele some de todos os anos.'}
+            {!event.weekly && !event.yearly && `Ele sai do dia ${formatFullDate(event.date)}.`}
           </ConfirmButton>
         )}
         <Button type="submit" className="h-11 sm:ml-auto sm:h-10 sm:px-6" disabled={busy || !title.trim()}>

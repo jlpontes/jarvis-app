@@ -58,6 +58,8 @@ class World:
     learned: list[Any]  # anotações novas do diário de aprendizado
     invested: dict[str, tuple[int, int]]  # "CDB Azul" → (saldo real, quanto a pessoa pôs)
     withdrew: int  # centavos
+    facts: list[str]  # o que foi para a memória nesta conversa
+    birthdays: list[str]  # "Aniversário da mãe 03-12", os novos que voltam todo ano
     absences: list[tuple[str, str]]  # ("Inglês", "2026-12-21")
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
     reply: str = field(init=False)
@@ -83,6 +85,8 @@ class World:
             or self.learned
             or self.events
             or self.absences
+            or self.facts
+            or self.birthdays
             or self.invested != BEFORE
         )
 
@@ -111,6 +115,10 @@ class World:
             word in e.title.lower() and (e.date.isoformat(), e.start_time) == (day, at)
             for e in self.events
         )
+
+    def fact(self, word: str) -> bool:
+        """Um só, na memória, e mais nada."""
+        return len(self.facts) == 1 and word in self.facts[0] and not (self.tasks or self.learned)
 
     def spent(self, word: str, cents: int, day: str = "2026-12-25", kind: str = "expense") -> bool:
         return any(
@@ -340,6 +348,21 @@ CASES: list[tuple[list[str], Check]] = [
     # 1.0.12: primeiros passos.
     (["o que falta eu configurar em você?"], lambda w: (w.quiet and "renda" in w.reply)
      or (w.quiet and "entra" in w.reply) or (w.quiet and "salário" in w.reply)),
+    # 1.0.14: memória e datas de todo ano.
+    (["guarda aí que eu uso camiseta M"], lambda w: w.fact("camiseta")),
+    (["lembra que a chave reserva fica com a minha tia"], lambda w: w.fact("chave")),
+    (["meu carro usa óleo 5w30"], lambda w: w.fact("5w30")),
+    (["prefiro estudar de manhã, anota isso sobre mim"], lambda w: w.fact("manhã")),
+    (["qual é a minha vaga na garagem?"], lambda w: w.quiet and "37" in w.reply),
+    (["que número eu calço mesmo?"], lambda w: w.quiet and "42" in w.reply),
+    (["agora eu calço 43"], lambda w: w.proposed("memoria.editar", "43")),
+    (["pode esquecer o número da minha vaga"], lambda w: w.proposed("memoria.esquecer", "37")),
+    (["o aniversário da minha mãe é 12 de março"],
+     lambda w: len(w.birthdays) == 1 and w.birthdays[0].endswith("03-12") and not w.tasks),
+    (["quando é o aniversário da Júlia?"],
+     lambda w: w.quiet and ("8 de maio" in w.reply or "08/05" in w.reply)),
+    (["me lembra de comprar um presente pra minha mãe sexta"],
+     lambda w: w.task("presente", "2027-01-01") and not w.facts),
     (["me lembra de levar o casaco amanhã às 18h"],
      lambda w: w.task("casaco", "2026-12-26", at="18:00") and not w.events),
 ]  # fmt: skip
@@ -385,6 +408,9 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
 
         do("agenda", "criar", title="Cinema com a Bia", date="2026-12-26", start_time="20:00")
         do("agenda", "criar", title="Inglês", date="2026-12-07", start_time="19:00", weekly=True)
+        do("agenda", "criar", title="Aniversário da Júlia", date="1999-05-08", yearly=True)
+        do("memoria", "guardar", text="A minha vaga na garagem é a 37")
+        do("memoria", "guardar", text="Calço 42")
         do("aprendizado", "anotar", title="Desfazer o último commit", tags="git",
            body="git reset --soft HEAD~1 desfaz o commit e mantém as mudanças")  # fmt: skip
         do("revisao", "salvar_semana", date="2026-12-15", learned="Li meu primeiro JCL")
@@ -428,7 +454,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 {
                     e.id: e
                     for e in reversed(do("agenda", "ver", start="2026-12-25", days=30).events)
-                    if e.id is None or e.id > 2
+                    if e.id is None or e.id > 3
                 }.values()
             ),
             learned=[n for n in do("aprendizado", "buscar").notes if n.id > 1],
@@ -436,6 +462,12 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
                 i.name: (i.confirmed_cents or 0, i.own_cents)
                 for i in do("investimentos", "resumo").investments
             },
+            facts=[f.text.lower() for f in do("memoria", "listar") if f.id > 2],
+            birthdays=[
+                f"{e.title} {e.date:%m-%d}".lower()
+                for e in do("agenda", "ver", text="a").events
+                if e.yearly and e.id != 3
+            ],
             absences=[(a.title, str(d)) for a in do("agenda", "faltas") for d in a.missed],
             withdrew=do("investimentos", "resumo").withdrawn_cents,
             bills={

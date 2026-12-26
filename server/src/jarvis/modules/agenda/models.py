@@ -31,6 +31,7 @@ class Event(BaseModel):
     source: str | None  # o nome do calendário assinado
     skipped: bool = False  # é semanal e a pessoa disse que neste dia não tem
     missed: bool = False  # teve, e a pessoa faltou
+    yearly: bool = False
 
 
 class Attendance(BaseModel):
@@ -84,6 +85,11 @@ Place = Annotated[
 class ViewArgs(_Args):
     start: Annotated[Date | None, Field(title="Primeiro dia", description="Vazio = hoje")] = None
     days: Annotated[int, Field(title="Quantos dias", ge=1, le=62)] = 7
+    text: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, max_length=200),
+        Field(title="Procurar", description="Um nome, para achar o dia dele em qualquer data"),
+    ] = ""
 
 
 class CreateArgs(_Args):
@@ -93,12 +99,15 @@ class CreateArgs(_Args):
     end_time: Annotated[Clock, Field(title="Termina", description="HH:MM, só se disser")] = None
     place: Place = None
     weekly: Annotated[bool, Field(title="Toda semana")] = False
+    yearly: Annotated[bool, Field(title="Todo ano", description="Aniversário, por exemplo")] = False
     until: Annotated[Date | None, Field(title="Repete até")] = None
 
     @model_validator(mode="after")
     def _makes_sense(self) -> CreateArgs:
         if self.end_time and not (self.start_time and self.end_time > self.start_time):
             raise ValueError("A hora do fim precisa ser depois da hora do começo.")
+        if self.weekly and self.yearly:
+            raise ValueError("Escolha: toda semana ou todo ano.")
         if self.until and (not self.weekly or self.until < self.date):
             raise ValueError("O fim da repetição precisa vir depois do primeiro dia.")
         return self
@@ -114,6 +123,7 @@ class EditArgs(_Args):
     end_time: Annotated[Clock, Field(title="Termina", description="HH:MM")] = None
     place: Place = None
     weekly: Annotated[bool | None, Field(title="Toda semana")] = None
+    yearly: Annotated[bool | None, Field(title="Todo ano")] = None
     until: Annotated[Date | None, Field(title="Repete até")] = None
 
 

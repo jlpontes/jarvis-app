@@ -87,7 +87,7 @@ def test_class_changes_the_mode_until_it_is_skipped(dispatch: Dispatch) -> None:
 def test_skip_only_what_happens(dispatch: Dispatch) -> None:
     ok(dispatch, "agenda", "criar", title="Dentista", date="2026-11-18")
     ok(dispatch, "agenda", "criar", title="Inglês", date="2026-11-18", weekly=True)
-    assert "não se repete" in dispatch("agenda", "pular", id=1, date="2026-11-18").message
+    assert "não é de toda semana" in dispatch("agenda", "pular", id=1, date="2026-11-18").message
     assert "não acontece" in dispatch("agenda", "pular", id=2, date="2026-11-19").message
 
 
@@ -421,3 +421,30 @@ def test_undo_keeps_what_was_already_studied(dispatch: Dispatch) -> None:
     ok(dispatch, "tarefas", "feito", id=1)
     ok(dispatch, "sugestoes", "desfazer", key=offer)
     assert [t.id for t in ok(dispatch, "tarefas", "listar", filter="all").data] == [1]
+
+
+def gifts(dispatch: Dispatch) -> list[Any]:
+    found = ok(dispatch, "sugestoes", "listar").data
+    return [s for s in found if s.key.startswith("gift:")]
+
+
+def test_a_birthday_offers_a_reminder_in_time(dispatch: Dispatch) -> None:
+    exam(dispatch, "Aniversário da Ana", "1990-11-25", yearly=True)
+    exam(dispatch, "Meu aniversário", "1990-11-20", yearly=True)
+    exam(dispatch, "Aniversário do Beto", "1990-12-20", yearly=True)
+    [offer] = gifts(dispatch)
+    assert offer.title == "“Aniversário da Ana” é quarta, 25/11"
+    ok(dispatch, "sugestoes", "aceitar", key=offer.key)
+    [task] = ok(dispatch, "tarefas", "listar").data
+    assert (task.title, task.due_date) == (
+        "Presente ou mensagem: Aniversário da Ana",
+        date(2026, 11, 22),
+    )
+    assert gifts(dispatch) == []
+    ok(dispatch, "sugestoes", "desfazer", key=offer.key)
+    assert ok(dispatch, "tarefas", "listar").data == []
+
+
+def test_a_birthday_in_two_days_reminds_tomorrow(dispatch: Dispatch) -> None:
+    exam(dispatch, "Aniversário da Ana", "1990-11-19", yearly=True)
+    assert "quarta, 18/11" in gifts(dispatch)[0].detail

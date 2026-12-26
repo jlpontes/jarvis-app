@@ -7,6 +7,7 @@ from jarvis.modules.agenda.module import search_events
 from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.learning.repository import LearningRepository
+from jarvis.modules.memory.repository import MemoryRepository
 from jarvis.modules.review.repository import ReviewRepository
 from jarvis.modules.search.models import FindArgs, Hit, HitKind
 from jarvis.modules.tasks.repository import TaskRepository
@@ -39,7 +40,7 @@ class SearchModule(Module):
 
     @action(
         "tudo",
-        "Procura em tarefas, agenda, finanças, aprendizado e diário",
+        "Procura em tarefas, agenda, finanças, memória, aprendizado e diário",
         args=FindArgs,
         result=list[Hit],
         text_arg="text",
@@ -53,6 +54,7 @@ class SearchModule(Module):
             *self._tasks(ctx, words),
             *self._events(ctx, words),
             *self._money(ctx, words),
+            *self._facts(ctx, words),
             *self._notes(ctx, words),
             *self._diary(ctx, words),
         ]
@@ -99,6 +101,13 @@ class SearchModule(Module):
                 amount_cents=_signed(item),
             )
             for item in TransactionRepository(ctx.db).search(words, PER_KIND)
+        ]
+
+    @staticmethod
+    def _facts(ctx: Context, words: list[str]) -> list[Hit]:
+        return [
+            Hit(kind=HitKind.fact, id=fact.id, title=fact.text)
+            for fact in MemoryRepository(ctx.db).containing(words, PER_KIND)
         ]
 
     @staticmethod

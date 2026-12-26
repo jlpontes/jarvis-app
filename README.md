@@ -12,6 +12,7 @@ escreve ou fala sai dele. A única consulta automática à internet é a taxa do
 | **À noite** | fecha o dia com um botão: os hábitos que faltavam e uma linha sobre ele |
 | **Quando ele percebe algo** | feriado, aula nova, tarefas para trás: oferece resolver com um toque |
 | **Quando você paga algo** | lê a foto ou o print do comprovante e preenche o lançamento para você conferir |
+| **Quando você conta algo** | guarda ("a minha vaga é a 37", o aniversário da mãe) e usa depois; você vê e apaga tudo |
 | **Antes de comprar** | diz se cabe, à vista ou parcelado, e quanto deve sobrar no mês |
 | **Quando a fatura fecha** | lê o CSV ou o Excel do banco: para onde foi, o que dá para cortar e as parcelas dos próximos meses |
 | **Quando o dinheiro rende** | estima os investimentos pelo CDI do dia e acerta a conta quando você informa o saldo real |
@@ -53,7 +54,7 @@ Comece pelo cartão **Deixe o Jarvis do seu jeito**, em Hoje: rotina, renda, con
 Na primeira vez, o macOS pergunta se o Jarvis pode enviar notificações: escolha **Permitir**.
 
 Exemplos de conversa: "me lembra às 15h de ligar pro banco", "tenho dentista terça às 14h30", "gastei 32,50
-no almoço", "paguei a internet", "estudei 40 minutos", "hoje o dia tá caótico", "aprendi que...", "apaga a
+no almoço", "paguei a internet", "estudei 40 minutos", "hoje o dia tá caótico", "lembra que eu calço 42", "apaga a
 tarefa do passaporte" (esta espera o seu ok), "abre o Spotify".
 
 Para completar: `make agenda` mostra o Google Agenda ou o iCloud, só para ler, e `make restaurar` volta para

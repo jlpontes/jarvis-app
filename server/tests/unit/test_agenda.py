@@ -256,3 +256,42 @@ def test_last_semester_stays_out(dispatch: Dispatch) -> None:
     assert said.data.title == "Cálculo II"
     english = next(a for a in ok(dispatch, "faltas").data if a.title == "Inglês")
     assert english.missed == [] and english.classes == 6
+
+
+def test_a_birthday_comes_back_every_year(dispatch: Dispatch) -> None:
+    said = ok(dispatch, "criar", title="Aniversário da Ana", date="2026-03-12", yearly=True)
+    assert said.message == "Na agenda: sexta 12/03 dia todo Aniversário da Ana, todo ano #1"
+    assert said.data.date == date(2027, 3, 12)
+    for start in ("2027-03-10", "2031-03-10"):
+        [event] = ok(dispatch, "ver", start=start).data.events
+        assert (event.title, event.yearly, event.weekly) == ("Aniversário da Ana", True, False)
+    assert ok(dispatch, "ver", start="2025-03-10").data.events == []
+    # Um período que passa pela virada do ano.
+    ok(dispatch, "criar", title="Aniversário do Beto", date="1990-01-02", yearly=True)
+    [event] = ok(dispatch, "ver", start="2026-12-28").data.events
+    assert event.date == date(2027, 1, 2)
+    assert "não é de toda semana" in dispatch("agenda", "pular", id=1, date="2027-03-12").message
+
+
+def test_a_leap_day_birthday_is_never_lost(dispatch: Dispatch) -> None:
+    ok(dispatch, "criar", title="Aniversário da Bia", date="2024-02-29", yearly=True)
+    assert ok(dispatch, "ver", start="2027-02-25").data.events[0].date == date(2027, 2, 28)
+    assert ok(dispatch, "ver", start="2028-02-25").data.events[0].date == date(2028, 2, 29)
+
+
+def test_weekly_or_yearly(dispatch: Dispatch) -> None:
+    both = dispatch("agenda", "criar", title="X", date="2026-11-17", weekly=True, yearly=True)
+    assert not both.ok
+    ok(dispatch, "criar", title="Jantar", date="2026-11-17", weekly=True, until="2026-12-15")
+    changed = ok(dispatch, "editar", id=1, yearly=True).data
+    assert (changed.weekly, changed.yearly, changed.until) == (False, True, None)
+    assert ok(dispatch, "editar", id=1, weekly=True).data.yearly is False
+
+
+def test_find_when_something_is(dispatch: Dispatch) -> None:
+    ok(dispatch, "criar", title="Aniversário da Ana", date="2026-03-12", yearly=True)
+    ok(dispatch, "criar", title="Prova de Cálculo", date="2026-12-10", start_time="19:00")
+    said = ok(dispatch, "ver", text="aniversario ana")
+    assert said.message == "sexta 12/03/2027 dia todo Aniversário da Ana, todo ano #1"
+    assert ok(dispatch, "ver", text="cálculo").data.events[0].date == date(2026, 12, 10)
+    assert ok(dispatch, "ver", text="dentista").message == "Nada na agenda com “dentista”."
