@@ -1544,6 +1544,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rotina/novo_habito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria um hábito que ainda NÃO está na rotina, já no modo de todo dia: “quero começar a correr 2x por semana”, “quero meditar 10 minutos por dia” */
+        post: operations["rotina_novo_habito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rotina/arquivar_habito": {
         parameters: {
             query?: never;
@@ -4111,6 +4128,23 @@ export interface components {
              * @default false
              */
             on_card: boolean;
+        };
+        /** NewHabitArgs */
+        NewHabitArgs: {
+            /** Nome */
+            name: string;
+            /**
+             * Meta por dia
+             * @description Em minutos ou páginas, se disser
+             */
+            amount?: number | null;
+            /**
+             * Medida
+             * @description minutes=minutos, pages=páginas, check=só fez ou não
+             */
+            unit?: components["schemas"]["Unit"] | null;
+            /** Vezes por semana */
+            per_week?: number | null;
         };
         /** NewInvestmentArgs */
         NewInvestmentArgs: {
@@ -9637,6 +9671,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GoalArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rotina_novo_habito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewHabitArgs"];
             };
         };
         responses: {
