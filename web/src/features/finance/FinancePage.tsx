@@ -9,6 +9,7 @@ import { useCards } from '@/features/cards/useCards'
 import { useInvestments } from '@/features/investments/useInvestments'
 import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
+import { listed } from '@/lib/text'
 import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { Bills } from './Bills'
@@ -33,6 +34,10 @@ export function FinancePage() {
   const summary = useMonthSummary(month)
   const items = useTransactions(month)
   const overview = useOverview(month)
+  // Uma conta cadastrada depois do vencimento só vale no mês seguinte: sem dizer, parece que sumiu.
+  const following = useOverview(addMonths(month, 1))
+  const present = new Set(overview.data?.bills.map((b) => b.id))
+  const starting = overview.data ? (following.data?.bills ?? []).filter((b) => !present.has(b.id)) : []
   const [bill, setBill] = useState<Bill | 'new' | null>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [asked, setAsked] = useState<number | null>(null)
@@ -93,7 +98,15 @@ export function FinancePage() {
             {overview.data.bills.length > 0 ? (
               <Bills bills={overview.data.bills} today={today} label="Contas do mês" onOpen={setBill} />
             ) : (
-              <p className="text-sm text-muted-foreground">Cadastre o que se repete todo mês e pague com um toque.</p>
+              !starting.length && <p className="text-sm text-muted-foreground">Cadastre o que se repete todo mês e pague com um toque.</p>
+            )}
+            {starting.length > 0 && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                A partir de {formatMonth(addMonths(month, 1))}: {listed(starting.map((b) => b.name))}.{' '}
+                <button type="button" onClick={() => setMonth(addMonths(month, 1))} className="-my-2 py-2 font-medium text-primary underline-offset-4 hover:underline">
+                  Ver
+                </button>
+              </p>
             )}
           </div>
           {items.data.length === 0 ? (

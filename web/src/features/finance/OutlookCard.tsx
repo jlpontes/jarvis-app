@@ -13,11 +13,12 @@ const PARTS = Array.from({ length: 24 }, (_, i) => i + 1)
 type Question = { price: string; installments: number }
 
 /** Sob "financas": um lançamento novo muda a previsão. */
-function useOutlook(question: Question | null) {
+function useOutlook(question: Question | null, enabled = true) {
   return useQuery({
     queryKey: ['financas', 'previsao', todayISO(), question],
     queryFn: async () => (await call('/api/previsao/sobra', question ?? { installments: 1 })).data,
     placeholderData: keepPreviousData,
+    enabled,
   })
 }
 
@@ -26,7 +27,9 @@ export function OutlookCard() {
   const [question, setQuestion] = useState<Question | null>(null)
   const [price, setPrice] = useState('')
   const [installments, setInstallments] = useState(1)
-  const { data, error, refetch } = useOutlook(question)
+  // Duas consultas: um preço que o Jarvis não entende não pode apagar a previsão.
+  const { data, error, refetch } = useOutlook(null)
+  const answer = useOutlook(question, question !== null)
   const now = data?.months[0]
 
   const ask = (event: FormEvent) => {
@@ -45,6 +48,11 @@ export function OutlookCard() {
               Dá para gastar até {formatCents(data.daily_cents)} por dia até o fim do mês
             </p>
           )}
+          {data.notes.map((note) => (
+            <p key={note} className="mt-1 text-xs text-muted-foreground">
+              {note}
+            </p>
+          ))}
         </div>
       )}
       {data && !data.income_known ? (
@@ -78,7 +86,8 @@ export function OutlookCard() {
         </form>
       )}
       {error && <ErrorState message={error.message} onRetry={() => void refetch()} />}
-      {!error && data?.verdict && data.income_known && <Answer data={data} />}
+      {answer.error && <ErrorState message={answer.error.message} onRetry={() => void answer.refetch()} />}
+      {question && !answer.error && answer.data?.income_known && <Answer data={answer.data} />}
     </section>
   )
 }

@@ -42,7 +42,6 @@ export function BillsStep({ onSaved }: { onSaved: () => void }) {
         <Input id="step-bill" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} className="h-11" />
       </div>
       <BillFields
-        key={bills.length}
         name={name}
         kind="expense"
         amountLabel="Valor (R$)"
@@ -61,9 +60,14 @@ function BillFields({ name, kind, amountLabel, onSaved }: FieldsProps) {
   const [amount, setAmount] = useState('')
   const [day, setDay] = useState('')
   const add = usePlanning('/api/planejamento/nova_conta')
+  const saved = () => {
+    setAmount('')
+    setDay('')
+    onSaved()
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    add.mutate({ name, kind, amount, day: Number(day), on_card: false }, { onSuccess: onSaved })
+    add.mutate({ name, kind, amount, day: Number(day), on_card: false }, { onSuccess: saved })
   }
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-3">

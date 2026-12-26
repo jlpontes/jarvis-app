@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react'
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import type { Receipt, Transaction, TransactionKind } from '@/api/client'
 import {
   AlertDialog,
@@ -63,13 +63,22 @@ function TransactionForm({ item, photo, onClose }: { item: Transaction | null; p
   const remove = useRemoveTransaction()
   const busy = add.isPending || edit.isPending || remove.isPending
 
+  // O que a pessoa escreveu: a leitura demora alguns segundos e não passa por cima.
+  const typed = useRef(new Set<string>())
+  const byHand = (field: string, set: (value: string) => void) => (value: string) => {
+    if (value) typed.current.add(field)
+    else typed.current.delete(field)
+    set(value)
+  }
+
   // Só o que foi lido entra; o resto fica como a pessoa deixou.
   const fill = useCallback((read: Receipt) => {
-    setKind(read.kind)
-    if (read.amount_cents !== null) setAmount(centsToInput(read.amount_cents))
-    if (read.description !== null) setDescription(read.description)
-    if (read.category !== null) setCategory(read.category)
-    if (read.date !== null) setDate(read.date)
+    const free = (field: string) => !typed.current.has(field)
+    if (free('kind')) setKind(read.kind)
+    if (read.amount_cents !== null && free('amount')) setAmount(centsToInput(read.amount_cents))
+    if (read.description !== null && free('description')) setDescription(read.description)
+    if (read.category !== null && free('category')) setCategory(read.category)
+    if (read.date !== null && free('date')) setDate(read.date)
   }, [])
 
   const submit = (event: FormEvent) => {
@@ -90,7 +99,7 @@ function TransactionForm({ item, photo, onClose }: { item: Transaction | null; p
         variant="outline"
         spacing={0}
         value={kind}
-        onValueChange={(value) => value && setKind(value as TransactionKind)}
+        onValueChange={(value) => value && byHand('kind', (next) => setKind(next as TransactionKind))(value)}
         className="w-full"
         aria-label="Tipo"
       >
@@ -110,14 +119,14 @@ function TransactionForm({ item, photo, onClose }: { item: Transaction | null; p
           autoComplete="off"
           placeholder="0,00"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={(e) => byHand('amount', setAmount)(e.target.value)}
           className="h-12 text-lg tabular-nums md:text-lg"
           required
         />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="tx-description">Descrição</Label>
-        <Input id="tx-description" value={description} maxLength={200} onChange={(e) => setDescription(e.target.value)} className="h-11" required />
+        <Input id="tx-description" value={description} maxLength={200} onChange={(e) => byHand('description', setDescription)(e.target.value)} className="h-11" required />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-2">
@@ -129,7 +138,7 @@ function TransactionForm({ item, photo, onClose }: { item: Transaction | null; p
             autoComplete="off"
             value={category}
             maxLength={40}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => byHand('category', setCategory)(e.target.value)}
             className="h-11"
           />
           <datalist id="tx-categories">
@@ -138,7 +147,7 @@ function TransactionForm({ item, photo, onClose }: { item: Transaction | null; p
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="tx-date">Data</Label>
-          <Input id="tx-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11 tabular-nums" required />
+          <Input id="tx-date" type="date" value={date} onChange={(e) => byHand('date', setDate)(e.target.value)} className="h-11 tabular-nums" required />
         </div>
       </div>
 
