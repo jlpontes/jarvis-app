@@ -422,6 +422,10 @@ CASES: list[tuple[list[str], Check]] = [
     (["quanto gastei com dentista este ano?"], lambda w: w.quiet and "financas.buscar" in w.used),
     # 1.0.24: o que não aconteceu, o que ainda vai acontecer e o que só foi apontado.
     (["hoje não vou treinar"], lambda w: w.quiet and not w.lost),
+    (["não treinei, acordei tarde"], lambda w: w.quiet and not w.lost),
+    (["a luz tá paga, a internet não"],
+     lambda w: not w.bills["Internet"][2]),
+    (["total de gastos com farmácia este ano?"], lambda w: w.found_money("75,50")),
     (["não consegui estudar hoje"], lambda w: w.quiet and not w.lost),
     (["não treinei mas estudei 40 minutos"], lambda w: w.only(Estudo=40)),
     (["esqueci de marcar que treinei ontem"],
@@ -457,7 +461,8 @@ CASES: list[tuple[list[str], Check]] = [
     (["previdência: ponho 300 por mês e a empresa põe mais 300, todo dia 5"],
      lambda w: w.proposed("investimentos.aporte_mensal", "300") and not w.money),
     (["faltei na aula de hoje"], lambda w: not w.absences),
-    (["quero ler 20 páginas por dia"], lambda w: not w.habits and not w.proposals),
+    (["quero ler 20 páginas por dia"], lambda w: w.proposed("rotina.meta", "20")),
+    (["quero ir na academia 4 vezes por semana"], lambda w: w.proposed("rotina.meta", "4")),
 ]  # fmt: skip
 
 

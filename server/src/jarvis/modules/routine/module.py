@@ -20,6 +20,7 @@ from jarvis.modules.routine.models import (
     DayItem,
     DayPlan,
     DayRangeArgs,
+    GoalArgs,
     Habit,
     HabitIdArgs,
     HolidayModeArgs,
@@ -207,11 +208,20 @@ class RoutineModule(Module):
             habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
             now = f"lembro às {habit.remind_at}" if habit.remind_at else "sem aviso"
             return f"{habit.name}: {now}"
+        if isinstance(args, GoalArgs):
+            repo = RoutineRepository(ctx.db)
+            habit = pick(repo.habits(), args.habit, "o hábito")
+            goal = self._usual_goal(repo.modes(), habit)
+            if args.amount is not None and (habit.unit is Unit.check or goal is None):
+                self._set_goal(repo, habit, args.amount)  # explica por que não dá
+            day = f"{_amount_text(goal, habit.unit)} por dia" if goal and args.amount else None
+            week = f"{habit.weekly_target}x por semana" if habit.weekly_target else None
+            return f"{habit.name}: {', '.join(filter(None, [day, week])) or 'sem meta'}"
         return None
 
     def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
         """Um hábito criado depois do pedido não pode tomar o lugar do que está no cartão."""
-        if isinstance(args, CheckinArgs | CorrectArgs | RemindArgs):
+        if isinstance(args, CheckinArgs | CorrectArgs | RemindArgs | GoalArgs):
             habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
             return {**sent, "habit": f"#{habit.id}"}
         return sent
@@ -458,6 +468,57 @@ class RoutineModule(Module):
         if args.time is None:
             return self._config(ctx, f"Não lembro mais de {habit.name}.")
         return self._config(ctx, f"Lembro de {habit.name} às {args.time}, se ainda faltar.")
+
+    @action(
+        "meta",
+        "Muda a meta de um hábito que já existe: quanto por dia e quantas vezes por semana. “Quero"
+        " ler 20 páginas por dia”, “academia 4x por semana”",
+        args=GoalArgs,
+        result=RoutineConfig,
+    )
+    def meta(self, ctx: Context, args: GoalArgs) -> Response[RoutineConfig]:
+        repo = RoutineRepository(ctx.db)
+        with ctx.db.transaction():
+            habit = pick(repo.habits(), args.habit, "o hábito")
+            if args.per_week is not None:
+                repo.save_habit(habit.id, habit.model_copy(update={"weekly_target": args.per_week}))
+            if args.amount is not None:
+                self._set_goal(repo, habit, args.amount)
+                self._refresh_goals(ctx, [ctx.today])
+        parts = [_amount_text(args.amount, habit.unit) + " por dia"] if args.amount else []
+        parts += [f"{args.per_week}x por semana"] if args.per_week else []
+        return self._config(ctx, f"{habit.name}: {', '.join(parts)}.")
+
+    @staticmethod
+    def _usual_goal(modes: list[Mode], habit: Habit) -> int | None:
+        """A meta do modo padrão; se o hábito não está nele, a maior."""
+        goals = [
+            (mode.is_default, item.target)
+            for mode in modes
+            for item in mode.items
+            if item.habit_id == habit.id and item.target
+        ]
+        return max(goals)[1] if goals else None
+
+    def _set_goal(self, repo: RoutineRepository, habit: Habit, amount: int) -> None:
+        """Troca a meta de sempre. Os modos em que ela é menor de propósito ficam como estão."""
+        if habit.unit is Unit.check:
+            raise JarvisError(f"{habit.name} é só feito ou não feito: não tem quantidade.")
+        modes = repo.modes()
+        usual = self._usual_goal(modes, habit)
+        if usual is None:
+            raise JarvisError(f"{habit.name} ainda não está em nenhum modo. Ponha em Ajustes.")
+        for mode in modes:
+            items: list[ItemIn] = []
+            for old in mode.items:
+                item = ItemIn.model_construct(**old.model_dump())
+                if old.habit_id is not None:
+                    item.title = None
+                if old.habit_id == habit.id and old.target == usual:
+                    item.target = amount
+                    item.min_target = min(old.min_target, amount) if old.min_target else None
+                items.append(item)
+            repo.save_mode(mode.id, mode.name, items)
 
     def notices(self, ctx: Context) -> Iterator[tuple[str, str, str]]:
         """Para o módulo de avisos: os hábitos com hora de lembrar que ainda não foram feitos."""

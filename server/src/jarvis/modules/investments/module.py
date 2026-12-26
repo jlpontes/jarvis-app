@@ -461,9 +461,12 @@ class InvestmentsModule(Module):
     )
     def aporte_mensal(self, ctx: Context, args: MonthlyArgs) -> Response[Portfolio]:
         row = self._find(ctx, args.investment)
+        company = args.company
+        if company is None:  # quem só falou do próprio aporte não zerou o da empresa
+            plans = InvestmentRepository(ctx.db).plans().get(row.id)
+            company = Decimal(plans[-1].company_cents if plans else 0) / 100
         return self.aporte_automatico(
-            ctx,
-            InvestmentPlanArgs(id=row.id, own=args.own, company=args.company, day=args.day),
+            ctx, InvestmentPlanArgs(id=row.id, own=args.own, company=company, day=args.day)
         )
 
     @action(

@@ -306,6 +306,9 @@ def test_an_item_may_be_pointed_at_without_its_name() -> None:
         ("Pronto, cancelado.", True),
         ("Quer que eu veja se o cinema foi cancelado?", False),
         ("Seu almoço foi registrado ontem.", False),
+        ("O cinema não foi cancelado.", False),
+        ("Não cancelei nada, pode ficar tranquilo.", False),
+        ("Não achei o jantar, mas cancelei o cinema.", True),
     ],
 )
 def test_saying_it_was_canceled_is_a_claim(reply: str, false: bool) -> None:
@@ -332,6 +335,7 @@ def test_an_hour_before_is_a_sum_and_not_a_guess(said: str, time: str, sure: boo
 @pytest.mark.parametrize(
     ("said", "nothing"),
     [
+        ("não treinei, acordei tarde", True),
         ("hoje não vou treinar", True),
         ("não consegui estudar hoje, tô cansado", True),
         ("pulei a academia", True),
@@ -350,7 +354,12 @@ def test_an_hour_before_is_a_sum_and_not_a_guess(said: str, time: str, sure: boo
     ],
 )
 def test_what_was_not_done_is_not_a_checkin(said: str, nothing: bool) -> None:
-    mistake = mistake_in(CheckinArgs(habit="Academia"), FIXED_NOW, said)
+    about = {"estud": "Estudo", "leitura": "Leitura", "li ": "Leitura", "suplem": "Suplementos"}
+    habit = next(
+        (h for word, h in about.items() if word in said and not said.startswith("treinei")),
+        "Treino",
+    )
+    mistake = mistake_in(CheckinArgs(habit=habit), FIXED_NOW, said)
     assert (mistake is not None) is nothing
 
 
@@ -360,6 +369,8 @@ def test_what_was_not_done_is_not_a_checkin(said: str, nothing: bool) -> None:
         ("não paguei a internet ainda", True),
         ("vou pagar a internet amanhã", True),
         ("falta pagar a internet", True),
+        ("paguei a internet?", True),
+        ("luz paga, internet não", True),
         ("paguei a internet", False),
         ("internet paga", False),
         ("paguei a internet e vou pagar a luz amanhã", False),
@@ -382,6 +393,46 @@ def test_the_card_speaks_to_the_person(registry: ModuleRegistry) -> None:
     assert set(CARD_TITLES) <= set(known)
     for title in known.values():
         assert title and "=" not in title and len(title) <= 100, title
+
+
+def test_asking_again_leaves_one_card(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Pagar o IPVA")
+
+    def ask(text: str, **changes: Any) -> int:
+        jarvis = assistant(registry, use(("tarefas_editar", {"id": 1, **changes})), say("Ok."))
+        [card] = jarvis.ask(ctx, text).proposals
+        return card.id
+
+    first = ask("o ipva é dia 15", due_date="2030-01-15")
+    urgent = ask("o ipva é urgente", priority="high")
+    second = ask("não, o ipva é dia 20", due_date="2030-01-20")
+    cards = {p.id: p.status for t in ConversationStore(ctx.db).recent(9) for p in t.proposals}
+    assert cards[first] is ProposalStatus.replaced
+    assert cards[urgent] is cards[second] is ProposalStatus.pending
+    with pytest.raises(JarvisError):
+        assistant(registry).decide(ctx, first, True)
+
+
+@pytest.mark.parametrize(
+    ("reply", "shown"),
+    [
+        ("Pronto, prioridade de urgência definida.", WAITING),
+        ("Pronto, tarefas movidas para amanhã.", WAITING),
+        ("Mudei para sexta. Só confirma no cartão.", "Só confirma no cartão."),
+        ("Falta só o seu ok para mudar.", "Falta só o seu ok para mudar."),
+        ("O IPVA vence dia 20. Já mudei.", f"O IPVA vence dia 20. {WAITING}"),
+        ("Já mudei. Quer pôr uma hora?", "Quer pôr uma hora?"),
+        ("Quer mudar a hora também?", "Quer mudar a hora também?"),
+    ],
+)
+def test_with_only_a_card_nothing_is_done(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch, reply: str, shown: str
+) -> None:
+    dispatch("tarefas", "add", title="Pagar o IPVA")
+    edit = use(("tarefas_editar", {"id": 1, "priority": "high"}))
+    assert assistant(registry, edit, say(reply)).ask(ctx, "o ipva é urgente").reply == shown
 
 
 def test_a_waiting_card_is_not_something_done(
@@ -757,3 +808,25 @@ def test_silence_gets_one_more_chance_and_never_becomes_done(
     assert len(jarvis.ask(ctx, "muda o dentista pra amanhã").proposals) == 1
     mute = assistant(registry, look, say(""), say(""))
     assert mute.ask(ctx, "muda o dentista pra amanhã").reply == NOTHING_DONE
+
+
+def test_moving_a_task_edits_the_one_that_exists(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Ligar para o dentista")
+    copy = ("tarefas_add", {"title": "Ligar para o dentista", "due_date": "2030-01-11"})
+    edit = ("tarefas_editar", {"id": 1, "due_date": "2030-01-11"})
+    jarvis = assistant(
+        registry, use(copy), use(("tarefas_feito", {"id": 1})), use(edit), say("Falta o seu ok.")
+    )
+    turn = jarvis.ask(ctx, "muda o dentista pra amanhã")
+    assert not turn.actions
+    assert [p.action for p in turn.proposals] == ["editar"]
+
+
+def test_passing_by_a_place_is_a_task(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Ir ao mercado")
+    new = use(("tarefas_add", {"title": "Passar no mercado"}))
+    assert assistant(registry, new, say("Anotei.")).ask(ctx, "passar no mercado amanhã").actions

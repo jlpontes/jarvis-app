@@ -256,6 +256,22 @@ class RemindArgs(_Args):
     time: Annotated[Clock, Field(title="Hora", description="HH:MM. Vazio = parar")] = None
 
 
+class GoalArgs(_Args):
+    """Só os campos enviados mudam."""
+
+    habit: HabitRef
+    amount: Annotated[
+        Amount | None, Field(title="Meta por dia", description="Em minutos ou páginas")
+    ] = None
+    per_week: Annotated[int | None, Field(title="Vezes por semana", ge=1, le=7)] = None
+
+    @model_validator(mode="after")
+    def _something(self) -> Self:
+        if self.amount is None and self.per_week is None:
+            raise ValueError("Diga a meta por dia ou quantas vezes por semana.")
+        return self
+
+
 class HabitIdArgs(_Args):
     id: RowId
 

@@ -215,6 +215,7 @@ class ConversationStore:
         now: datetime,
     ) -> int:
         with self._db.transaction():
+            self._replace_same(turn_id, cmd, target)
             cursor = self._db.execute(
                 "INSERT INTO assistant_proposals"
                 " (turn_id, module, action, args, title, target, changes, created_at)"
@@ -231,6 +232,23 @@ class ConversationStore:
                 ),
             )
         return int(cursor.lastrowid or 0)
+
+    def _replace_same(self, turn_id: int, cmd: Command, target: str | None) -> None:
+        """Dois cartões para a mesma coisa, aprovados os dois, fariam tudo em dobro. É a mesma se
+        os dados são iguais, ou se muda os mesmos campos do mesmo item."""
+        for row in self._db.query(
+            "SELECT id, args, target FROM assistant_proposals"
+            " WHERE status = 'pending' AND turn_id < ? AND module = ? AND action = ?",
+            (turn_id, cmd.module, cmd.action),
+        ):
+            args = json.loads(row["args"])
+            fields = (
+                target is not None and target == row["target"] and args.keys() == cmd.args.keys()
+            )
+            if fields or args == cmd.args:
+                self._db.execute(
+                    "UPDATE assistant_proposals SET status = 'replaced' WHERE id = ?", (row["id"],)
+                )
 
     def expire(self, now: datetime) -> None:
         with self._db.transaction():

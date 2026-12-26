@@ -13,6 +13,7 @@ class ProposalStatus(StrEnum):
     rejected = "rejected"
     failed = "failed"  # aprovada, mas a ação deu erro
     expired = "expired"
+    replaced = "replaced"  # a pessoa pediu o mesmo de novo: vale o cartão mais novo
 
 
 class UndoState(StrEnum):

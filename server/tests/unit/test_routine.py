@@ -286,3 +286,27 @@ def test_morning_summary_mentions_the_routine(routine: Routine) -> None:
 )
 def test_said_quantities(text: str, amount: int) -> None:
     assert amount in quantities_in(text)
+
+
+def test_a_goal_changes_where_it_is_the_usual_one(routine: Routine) -> None:
+    changed = routine.ok("meta", habit="estudo", amount=90, per_week=5)
+    assert changed.message == "Estudo: 90 min por dia, 5x por semana."
+    goals = {
+        mode.name: (item.target, item.min_target)
+        for mode in changed.data.modes
+        for item in mode.items
+        if item.habit_id == 3
+    }
+    assert goals == {"Normal": (90, 20), "Caótico": (20, None)}
+    normal = next(m for m in changed.data.modes if m.name == "Normal")
+    assert [i.title for i in normal.items] == ["Trabalho", "Academia", "Estudo", "Suplementos"]
+    small = routine.ok("meta", habit="Estudo", amount=10).data
+    study = next(i for m in small.modes if m.name == "Normal" for i in m.items if i.habit_id == 3)
+    assert (study.target, study.min_target) == (10, 10)
+    assert next(h for h in small.habits if h.name == "Estudo").weekly_target == 5
+
+
+def test_a_goal_that_makes_no_sense(routine: Routine) -> None:
+    assert "feito ou não feito" in routine.error("meta", habit="Suplementos", amount=2)
+    assert "nenhum modo" in routine.error("meta", habit="Leitura", amount=20)
+    assert "Diga a meta" in routine.error("meta", habit="Estudo")

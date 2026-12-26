@@ -177,8 +177,9 @@ class PlanningModule(Module):
             return self.describe_target(ctx, BillArgs(bill=str(args.id)))
         if isinstance(args, BudgetArgs):
             self._refuse_place(ctx, args.category)
-            limit = repo.budgets().get(args.category)
-            return f"{args.category}: {format_brl(limit) if limit else 'sem limite'}"
+            category = self._spelled(ctx, args.category)
+            limit = repo.budgets().get(category)
+            return f"{category}: {format_brl(limit) if limit else 'sem limite'}"
         if isinstance(args, FreedomArgs):
             self._refuse_empty(args)
             return freedom_text(freedom(ctx))
@@ -190,10 +191,20 @@ class PlanningModule(Module):
             raise JarvisError("Diga quanto tem guardado, a meta em meses ou o custo de um mês.")
 
     @staticmethod
-    def _refuse_place(ctx: Context, category: str) -> None:
-        """Um limite para "iFood" nunca contaria nada: iFood é um lugar, da alimentação."""
+    def _categories(ctx: Context) -> list[str]:
         used = TransactionRepository(ctx.db).categories()
-        known = [*used, *PlanningRepository(ctx.db).budgets(), *STARTER_CATEGORIES]
+        return [*used, *PlanningRepository(ctx.db).budgets(), *STARTER_CATEGORIES]
+
+    @classmethod
+    def _spelled(cls, ctx: Context, category: str) -> str:
+        """Com a grafia que já existe: um limite para "saude" não contaria os gastos de "saúde"."""
+        known = cls._categories(ctx)
+        return next((name for name in known if plain(name) == plain(category)), category)
+
+    @classmethod
+    def _refuse_place(cls, ctx: Context, category: str) -> None:
+        """Um limite para "iFood" nunca contaria nada: iFood é um lugar, da alimentação."""
+        known = cls._categories(ctx)
         if plain(category) in map(plain, known):
             return
         belongs = guess_category(category)
@@ -249,10 +260,11 @@ class PlanningModule(Module):
     )
     def definir_orcamento(self, ctx: Context, args: BudgetArgs) -> Response[Overview]:
         limit = to_cents(args.limit) if args.limit is not None else None
-        PlanningRepository(ctx.db).set_budget(args.category, limit)
+        category = self._spelled(ctx, args.category)
+        PlanningRepository(ctx.db).set_budget(category, limit)
         if limit is None:
-            return self._done(ctx, f"{args.category.capitalize()} ficou sem limite.")
-        return self._done(ctx, f"{args.category.capitalize()}: até {format_brl(limit)} por mês.")
+            return self._done(ctx, f"{category.capitalize()} ficou sem limite.")
+        return self._done(ctx, f"{category.capitalize()}: até {format_brl(limit)} por mês.")
 
     @action(
         "nova_conta",

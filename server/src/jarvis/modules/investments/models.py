@@ -209,8 +209,9 @@ class MonthlyArgs(_Args):
     investment: Which
     own: Annotated[MoneyOrZero, Field(title="Meu aporte por mês", description="Em reais")]
     company: Annotated[
-        MoneyOrZero, Field(title="Aporte da empresa por mês", description="Em reais")
-    ] = Decimal(0)
+        MoneyOrZero | None,
+        Field(title="Aporte da empresa por mês", description="Em reais. Vazio = não muda"),
+    ] = None
     day: Annotated[int, Field(title="Dia do mês", ge=1, le=31)]
 
 

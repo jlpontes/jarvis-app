@@ -124,6 +124,7 @@ CARD_TITLES = {
     "planejamento.pagar_conta": "Marca uma conta fixa como paga",
     "rotina.corrigir": "Corrige o registro de um hábito",
     "rotina.lembrar": "Muda o aviso de um hábito",
+    "rotina.meta": "Muda a meta de um hábito",
     "rotina.modo": "Muda o modo do dia",
     "rotina.registrar": "Registra um hábito",
 }

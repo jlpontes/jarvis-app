@@ -34,10 +34,19 @@ _SMALL = {"de", "do", "da", "dos", "das", "no", "na", "em", "com", "o", "a", "os
 
 
 # "Quanto gasto por mês?" chega como text="gastos": é tudo, e não um lugar com esse nome.
+# "Dia" e "Total" sozinhos são um mercado e um posto.
 _ALL = {
-    *("tudo", "todo", "gasto", "despesa", "receita", "total", "geral", "dinheiro"),
-    *("mes", "dia", "ano", "media", "por", "meu"),
+    *("tudo", "todo", "toda", "gasto", "despesa", "receita", "dinheiro"),
+    *("mes", "mensal", "mensai", "media"),
 }
+_AROUND = {"total", "geral", "dia", "ano", "por", "meu", "minha", "cada"}
+# "Gastos com uber" procura "uber".
+_ABOUT = re.compile(
+    r"^(?:(?:os|as|meus|minhas|todos|todas)\s+)*(?:gastos?|despesas?|receitas?)"
+    r"\s+(?:com|em|de|d[ao]s?|n[ao]s?)\s+(?=\S)",
+    re.IGNORECASE,
+)
+_QUOTED = re.compile(r"^[\"“](.+)[\"”]$")
 
 
 def _shop(item: Transaction) -> str:
@@ -63,15 +72,43 @@ def _words(text: str) -> list[str]:
     return [_stem(w) for w in _SPLIT.split(plain(text)) if w and w not in _SMALL]
 
 
+def _means_all(text: str) -> bool:
+    words = set(_words(text))
+    return bool(words & _ALL) and words <= _ALL | _AROUND
+
+
+def _same_place(text: str, description: str) -> bool:
+    """Igual, palavra por palavra ou pelo nome da loja: "uber" é "Uber Trip", não "Uberlândia"."""
+    words, there = _words(text), _words(description)
+    key = place_key(text)  # "mercado livre" e "MERCADOLIVRE*LOJA"
+    shop = place_key(description)
+    return bool(words) and (
+        set(words) <= set(there) or key == shop or (len(key) > 5 and key in shop)
+    )
+
+
 def says(text: str, description: str) -> bool:
     """O lançamento é disto? Mais rígido que uma busca, porque vai virar uma soma: as palavras
     curtas precisam ser iguais ("bar" não é "barbearia"), e as outras, o começo de uma palavra."""
     words, there = _words(text), _words(description)
     if words and all(any(t == w or (len(w) > 3 and t.startswith(w)) for t in there) for w in words):
         return True
-    key = place_key(text)  # "mercado livre" e "MERCADOLIVRE*LOJA"
-    shop = place_key(description)
-    return bool(words) and (key == shop or (len(key) > 5 and key in shop))
+    return _same_place(text, description)
+
+
+def _only(place: str, items: list[Transaction]) -> list[Transaction]:
+    """Um lugar da lista "Onde mais", entre aspas: só ele, e não os de nome parecido."""
+    keys = {place_key(place)}
+    keys |= {
+        place_key(i.description) for i in items if plain(merchant_of(_shop(i))[1]) == plain(place)
+    }
+    return [i for i in items if place_key(i.description) in keys]
+
+
+def _about(text: str, items: list[Transaction]) -> list[Transaction]:
+    """Os que são disto; os que só começam igual entram se não houver nenhum exato."""
+    exact = [i for i in items if _same_place(text, i.description)]
+    return exact or [i for i in items if says(text, i.description)]
 
 
 def _category(repo: TransactionRepository, text: str | None) -> str | None:
@@ -98,15 +135,26 @@ def find(ctx: Context, args: FindArgs) -> Found:
     if _shift(start, LONGEST) <= end:
         raise JarvisError("São meses demais: escolha até dez anos.")
     text = (args.text or "").strip() or None
-    category = _category(repo, text)
-    if text and not category and _ALL.issuperset(_words(text)):
+    quoted = _QUOTED.match(text or "")
+    if quoted:
+        text = quoted[1]
+    elif text:
+        text = _ABOUT.sub("", text)
+    category = None if quoted else _category(repo, text)
+    found = list(repo.between(start, end))
+    if text and quoted:
+        found = _only(text, found)
+    elif text and category:
+        inside = [i for i in found if plain(i.category) == plain(category)]
+        if not any(i.kind is args.kind for i in inside) and (
+            named := [i for i in _about(text, found) if i.kind is args.kind]
+        ):  # a receita "Salário" guardada em "outros"
+            inside, category = named, None
+        found = inside
+    elif text and _means_all(text):
         text = None
-    found = [
-        item
-        for item in repo.between(start, end)
-        if text is None
-        or (plain(item.category) == plain(category) if category else says(text, item.description))
-    ]
+    elif text:
+        found = _about(text, found)
     items = [item for item in found if item.kind is args.kind]
     refunds = [i for i in found if i.kind is Kind.income and plain(i.description).startswith(_BACK)]
     totals: dict[str, int] = defaultdict(int)

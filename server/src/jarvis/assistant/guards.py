@@ -7,8 +7,9 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
+from jarvis.assistant.told import Told, told
 from jarvis.core.clock import NUMBER_WORDS, clocks_in, spans_in
-from jarvis.core.dates import days_in, weeks_in
+from jarvis.core.dates import MONTHS, days_in, weeks_in
 from jarvis.core.spoken import cents_said, numbers_said, totals_said
 from jarvis.core.text import plain
 from jarvis.modules.agenda.models import AbsenceArgs, CreateArgs
@@ -96,35 +97,52 @@ def _values_of(args: BaseModel) -> list[Decimal]:
     return [value for value in values if value]
 
 
+_COUNT = rf"(?:\d{{1,3}}|{'|'.join(NUMBER_WORDS)})"
+# "Às 10h antes da aula" é um horário, e não dez horas antes.
 _BEFORE = re.compile(
-    rf"\b(?:(?P<half>meia hora)|(?P<n>\d{{1,3}}|{'|'.join(NUMBER_WORDS)}) ?(?P<unit>h|hrs?|horas?"
-    r"|min|minutos?)(?P<more> e meia)?) antes\b"
+    r"\b(?<!às )(?<!as )(?<!das )(?:(?P<half>meia hora)"
+    rf"|(?P<h>{_COUNT}) ?(?:horas?|hrs?|h)(?: e (?P<more>meia)| ?(?:e )?"
+    rf"(?P<m>{_COUNT}(?: e {_COUNT})?)(?: ?min(?:utos?)?)?)?"
+    rf"|(?P<min>{_COUNT}(?: e {_COUNT})?) ?min(?:utos?)?"
+    rf"|(?P<days>{_COUNT} (?:dias?|semanas?))) (?:antes|de anteced[êe]ncia)\b",
+    re.IGNORECASE,
 )
 
 
-def _earlier(text: str) -> timedelta | None:
-    """ "me lembra 1 hora antes" → uma hora."""
-    if not (match := _BEFORE.search(plain(text))):
-        return None
+def _count(text: str) -> int:
+    """ "quarenta e cinco" → 45."""
+    return sum(int(w) if w.isdigit() else NUMBER_WORDS[w] for w in text.lower().split(" e "))
+
+
+def _earlier(text: str) -> tuple[timedelta | None, str]:
+    """ "às 10h, me lembra 1 hora antes" → uma hora, e a frase sem esse pedaço: o "2h" de "2h
+    antes" não é um horário."""
+    if not (match := _BEFORE.search(text)):
+        return None, text
+    rest = f"{text[: match.start()]} {text[match.end() :]}"
+    if match["days"]:
+        return timedelta(days=1), rest
     if match["half"]:
-        return timedelta(minutes=30)
-    count = int(match["n"]) if match["n"].isdigit() else NUMBER_WORDS[match["n"]]
-    if not match["unit"].startswith("h"):
-        return timedelta(minutes=count)
-    return timedelta(hours=count, minutes=30 if match["more"] else 0)
+        return timedelta(minutes=30), rest
+    if match["min"]:
+        return timedelta(minutes=_count(match["min"])), rest
+    minutes = 30 if match["more"] else _count(match["m"]) if match["m"] else 0
+    return timedelta(hours=_count(match["h"]), minutes=minutes), rest
 
 
-def _back(clock: str, lead: timedelta) -> str:
-    return f"{datetime.strptime(clock, '%H:%M') - lead:%H:%M}"
+def _back(clock: str, lead: timedelta) -> str | None:
+    """None se a conta cai no dia anterior: aí a hora sozinha não diz tudo."""
+    at = datetime.strptime(clock, "%H:%M")
+    return f"{at - lead:%H:%M}" if (at - lead).date() == at.date() else None
 
 
 def _clocks_said(user_texts: Iterable[str], now: datetime) -> set[str]:
     """As horas da conversa e, com um "1 hora antes", também as que saem dessa conta."""
-    user_texts = list(user_texts)
-    said = {o for text in user_texts for c in clocks_in(text, now) for o in c.options}
-    said |= {o for text in user_texts for span in spans_in(text) for o in span.options}
-    leads = [lead for text in user_texts if (lead := _earlier(text))]
-    return said | {_back(clock, lead) for clock in said for lead in leads}
+    found = [_earlier(text) for text in user_texts]
+    said = {o for _, text in found for c in clocks_in(text, now) for o in c.options}
+    said |= {o for _, text in found for span in spans_in(text) for o in span.options}
+    leads = [lead for lead, _ in found if lead]
+    return said | {back for clock in said for lead in leads if (back := _back(clock, lead))}
 
 
 def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> str | None:
@@ -145,6 +163,8 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
         and args.amount not in {n for text in user_texts for n in quantities_in(text)}
     ):
         return "a quantidade não aparece na mensagem"
+    if user_texts and _told(args, user_texts[0]) is Told.unclear:
+        return "não ficou claro se isso já aconteceu"
     return None
 
 
@@ -197,72 +217,76 @@ def without_invented_time[T: BaseModel](args: T, user_texts: Iterable[str], now:
 _REMIND = re.compile(r"\bme (lembr|avis)\w+")
 
 
+def _told(args: BaseModel, said: str) -> Told | None:
+    """Se a pessoa contou que fez, para as ações que registram algo como feito."""
+    if not said or not isinstance(args, CheckinArgs | PayBillArgs):
+        return None
+    return told(said, args.habit if isinstance(args, CheckinArgs) else args.bill)
+
+
 def forgotten_time(args: BaseModel, said: str, now: datetime) -> str | None:
     """A única hora de um "me lembra às 20h", se a tarefa veio sem ela. Sem hora não há aviso."""
     if not isinstance(args, AddTaskArgs) or args.due_time or not _REMIND.search(plain(said)):
         return None
     away = args.due_date is not None and args.due_date != now.date()
-    clocks = list(clocks_in(said, now, dated=away))
+    lead, rest = _earlier(said)
+    clocks = list(clocks_in(rest, now, dated=away))
     if len(clocks) != 1 or not clocks[0].options:
         return None
-    lead = _earlier(said)
     return _back(clocks[0].options[0], lead) if lead else clocks[0].options[0]
 
 
-_NOT_DONE = re.compile(r"\b(nao|nem|pulei|faltei|deixei de|esqueci)\b")
-_WITHOUT = re.compile(r"\bsem\b")  # "hoje foi sem leitura", mas "estudei sem parar" foi feito
-# "Esqueci de marcar que treinei ontem": o que faltou foi avisar.
-_NOT_TOLD = re.compile(
-    r"\b(?:esqueci de|nao) (?:te )?(?:marq|marc|anot|avis|registr|fal|diz|diss|cont)\w*"
-)
-_DID = re.compile(r"\b([a-z]{2,}ei|li|fiz|corri|bebi|dormi|fui|feit[oa]s?|\d+)\b")
-
-
-def says_not_done(said: str) -> bool:
-    """ "Hoje não vou treinar", "não consegui estudar": nada disso é um hábito feito.
-
-    Em "não treinei, mas estudei 40 minutos", o segundo pedaço vale.
-    """
-    text = _NOT_TOLD.sub("", plain(said))
-    parts = re.split(r"[,.;:!?\n]| mas | porem | so que | e ", text)
-    if any(_DID.search(part) and not _NOT_DONE.search(part) for part in parts):
-        return False
-    return any(_NOT_DONE.search(part) or _WITHOUT.search(part) for part in parts)
-
-
-_WILL = re.compile(r"\b(vou|vamos|pretendo|quero|queria|preciso|falta|tenho (que|de))\b")
-_PAST = re.compile(r"\b([a-z]{2,}ei|li|fiz|corri|bebi|dormi|fui|feit[oa]s?|pag[oa]s?|pagou)\b")
-
-# "Quero registrar 30 minutos de leitura": o que falta é só anotar.
-_TO_NOTE = re.compile(r"\b(vou|quero|queria|preciso|falta) (registrar|marcar|anotar|lancar)\b")
-
-
-def says_later(said: str) -> bool:
-    """ "Vou pagar a internet amanhã" ainda não aconteceu."""
-    text = _TO_NOTE.sub("", plain(said))
-    return bool(_WILL.search(text)) and not _PAST.search(text)
+_UNTIL = re.compile(r"\bate (?:[ao] )?(?:dia )?$")
+_NOW = re.compile(r"\b(hoje|agora)\b")
+_UNTIL_WEEK = re.compile(r"\bate (?:[ao] )?(?:semana|mes|proxim|outra)")
 
 
 def _another_day(said: str, today: date) -> bool:
-    days = [day.after for day in days_in(said, today)]
-    return bool(weeks_in(said, today) or days) and today not in days
-
-
-_DAY_WORDS = re.compile(r"\b(primeiro|quinto|ultimo|util|(fim|final|comeco|inicio) do mes)\b")
-
-
-def _says_day(day: int, texts: Iterable[str]) -> bool:
+    """O modo é para outro dia? "Até sexta tô de férias" começa hoje."""
+    text = plain(said)
+    if _NOW.search(text):
+        return False
+    if weeks_in(said, today) and not _UNTIL_WEEK.search(text):
+        return True
     return any(
-        str(day) in re.findall(r"\d+", text)
+        day.after and day.after > today and not _UNTIL.search(plain(said[: day.span[0]]))
+        for day in days_in(said, today)
+    )
+
+
+# "Dia primeiro", "quinto dia útil", "no fim do mês": os dias que cada um pode querer dizer.
+_DAY_WORDS = [
+    (re.compile(r"\bprimeiro\b"), range(1, 2)),
+    (re.compile(r"\butil\b"), range(1, 10)),
+    (re.compile(r"\bquinto\b"), range(5, 10)),
+    (re.compile(r"\bultimo\b|\b(fim|final) do mes\b"), range(28, 32)),
+    (re.compile(r"\b(comeco|inicio) do mes\b"), range(1, 6)),
+]
+
+
+def _says_day(day: int, texts: Iterable[str], today: date) -> bool:
+    return any(
+        day in map(int, re.findall(r"\d+", text))
         or Decimal(day) in numbers_said(text)
-        or _DAY_WORDS.search(plain(text))
+        or any(day in days and words.search(plain(text)) for words, days in _DAY_WORDS)
+        or any(
+            d and d.day == day
+            for found in days_in(text, today)
+            for d in (found.after, found.before)
+        )
         for text in texts
     )
 
 
 def _other_absence(args: AbsenceArgs, said: str, today: date) -> str | None:
-    """ "Faltei hoje" não pode virar falta na aula de segunda."""
-    cited = {day for found in days_in(said, today) for day in (found.after, found.before) if day}
+    """ "Faltei hoje" não pode virar falta na aula de segunda. Dia que ainda vem não é o da falta:
+    "faltei, mas amanhã eu vou"."""
+    cited = {
+        day
+        for found in days_in(said, today)
+        for day in (found.after, found.before)
+        if day and day <= today
+    }
     if not args.missed or not cited or args.date in cited:
         return None
     return (
@@ -271,29 +295,44 @@ def _other_absence(args: AbsenceArgs, said: str, today: date) -> str | None:
     )
 
 
-_STOP = re.compile(r"\b(par[ae] de|parar|desliga\w*|tir[ae]r?|nao|chega|cancela|remov\w+)\b")
+_NOTICE = r"(?:aviso|lembrete|notifica)"
+# "Não me deixa esquecer de ler" pede o aviso, e não o fim dele.
+_STOP = re.compile(
+    rf"\bpara (?:de|com|(?:[ao]s? )?{_NOTICE})|\b(?:parar|pare|chega|tir[ae]r?)\b"
+    r"|\b(?:deslig|desativ|cancel|remov|apag|exclu|silenci)\w+"
+    rf"|\bsem (?:\w+ )?{_NOTICE}"
+    r"|\bnao (?:\w+ ){0,3}?(?:lembr|avis|quer|precis)\w*\b(?! (?:me )?esquec)"
+)
 
 
 def mistake_in(
     args: BaseModel, now: datetime, said: str = "", earlier: Iterable[str] = ()
 ) -> str | None:
     """Erro certo, que a IA deve corrigir antes de executar. "Quinta gastei 60" é a que passou."""
-    if isinstance(args, PayBillArgs) and (says_not_done(said) or says_later(said)):
+    denied = _told(args, said) is Told.no
+    if denied and isinstance(args, PayBillArgs):
         return (
             "a conta ainda NÃO foi paga, e não há pagamento a registrar. Se a pessoa disse quando"
             " vai pagar, crie uma tarefa com esse dia; senão, só responda, sem dizer que anotou"
         )
-    if isinstance(args, CheckinArgs) and (says_not_done(said) or says_later(said)):
+    if denied:
         return (
             "a pessoa disse que NÃO fez, e não há nada a registrar. Responda numa frase leve, sem"
             " cobrar e sem dizer que anotou"
         )
-    if type(args) is NewBillArgs and said and not _says_day(args.day, [said, *earlier]):
+    if type(args) is NewBillArgs and said and not _says_day(args.day, [said, *earlier], now.date()):
         return "a pessoa não disse o dia do vencimento. Pergunte, sem cadastrar nada"
     if isinstance(args, AbsenceArgs) and (wrong := _other_absence(args, said, now.date())):
         return wrong
     if isinstance(args, RemindArgs) and args.time is None and not _STOP.search(plain(said)):
         return "sem hora, isto DESLIGA o aviso. Pergunte a que horas, se a pessoa quer ser avisada"
+    if (
+        isinstance(args, RemindArgs)
+        and args.time
+        and said
+        and args.time not in _clocks_said([said, *earlier], now)
+    ):
+        return "a pessoa não disse a que horas. Pergunte a hora do aviso, sem propor nada"
     if isinstance(args, ChooseModeArgs) and args.date is None and _another_day(said, now.date()):
         return "a pessoa falou de outro dia. Chame de novo com date, e until se for um período"
     if isinstance(args, AddTransactionArgs) and args.date and args.date > now.date():
@@ -318,15 +357,31 @@ _SAYS_DONE = re.compile(
     r"|configurei|defini|salvei|guardei|esqueci)\b|"
     r"\b(anotei|registrei|adicionei|criei|lancei|marquei|conclu[ií]|editei|mudei|alterei|atualizei"
     r"|apaguei|removi|exclu[ií]|abri|agendei|cancelei|desmarquei|remarquei)\b"
-    # "O cinema de amanhã foi cancelado." Só estes: "foi registrado ontem" pode ser uma consulta.
-    r"|(?:\b(?:foi|foram|est[áa]|ficou) |^(?:ok|pronto|certo|beleza|feito)\b[^.!?]*\b)"
-    r"(?:cancelad|desmarcad|remarcad|apagad|removid|exclu[ií]d)"
-    r"[oa]s?\b(?![^.!]*\?)"
     # "Registrado." no começo da frase é promessa; "a tarefa concluída ontem" é só consulta.
     r"|(?:^|[.!?]\s+|\b(?:beleza|certo|ok|pronto|boa|perfeito)[,!]?\s+)(feito|anotad[oa]|registrad[oa]|adicionad[oa]|criad[oa]|lançad[oa]"
     r"|marcad[oa]|conclu[ií]d[oa]|editad[oa]|alterad[oa]|apagad[oa]|removid[oa]|agendad[oa]|cancelad[oa]|desmarcad[oa]|remarcad[oa])\b",
     re.IGNORECASE,
 )
+# "O cinema de amanhã foi cancelado." Só estes: "foi registrado ontem" pode ser uma consulta.
+_SAYS_GONE = re.compile(
+    r"(?:\b(?:foi|foram|est[áa]|ficou) |^(?:ok|pronto|certo|beleza|feito)\b[^.!?]*\b)"
+    r"(?:cancelad|desmarcad|remarcad|apagad|removid|exclu[ií]d)[oa]s?\b(?![^.!]*\?)",
+    re.IGNORECASE,
+)
+# Quem perguntou "o cinema foi cancelado?" pode ouvir que foi; quem pediu "cancela", não.
+_ASKS_CHANGE = re.compile(
+    r"\b(?:cancel(?:a|e|ar)|desmar(?:ca|que|car)|remar(?:ca|que|car)|apag(?:a|ue|ar)|tir(?:a|e|ar)"
+    r"|remov(?:e|a|er)|exclu(?:i|a|ir)|mud(?:a|e|ar)|adi(?:a|e|ar)|pass(?:a|e|ar))\b"
+)
+# "Não cancelei nada" não diz que cancelou.
+_DENIAL = re.compile(r"\b(?:n[ãa]o|nem|nunca)\b(?:(?! e | mas )[^.!?,;:])*", re.IGNORECASE)
+# "Pronto, tarefas movidas para amanhã": com o cartão aberto, nada disso aconteceu.
+_SAYS_CHANGED = re.compile(
+    r"^(?:pronto|feito)\b|\b(?:movid|alterad|mudad|atualizad|definid|ajustad|trocad|removid|apagad"
+    r"|exclu[ií]d|cancelad|desmarcad|remarcad|adiad|conclu[ií]d)[oa]s?\b",
+    re.IGNORECASE,
+)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
 # "Vou criar o lembrete agora." e nada mais. Com pergunta na frase, é conversa.
 _PROMISES = re.compile(
     r"\bvou (criar|anotar|registrar|marcar|adicionar|lançar|mudar)\b[^?]*$", re.IGNORECASE
@@ -336,29 +391,48 @@ _SAYS_ALREADY = re.compile(
     r"\bj[áa]\s+(est[áa]|foi|ficou|consta|aparece)\b[^.!?]*\b(conclu[ií]d|registrad)[oa]s?\b[^?]*$",
     re.IGNORECASE,
 )
+_CARD = re.compile(r"\bcart[ãa]o\b|\bseu ok\b", re.IGNORECASE)
 _SAYS_WAITING = re.compile(
-    r"\b(aguard\w+|esper\w+|preciso d\w+)\b[^.!?]*\b(ok|aprova\w+|confirma\w+)\b", re.IGNORECASE
+    r"\b(aguard\w+|esper\w+|preciso d\w+|falt\w+)\b[^.!?]*\b(ok|aprova\w+|confirma\w+)\b",
+    re.IGNORECASE,
 )
 
 
 def says_done(reply: str) -> bool:
-    return bool(_SAYS_DONE.search(reply) or _SAYS_ALREADY.search(reply))
+    said = _DENIAL.sub(" ", reply)
+    return any(rule.search(said) for rule in (_SAYS_DONE, _SAYS_GONE, _SAYS_ALREADY))
+
+
+def without_claims(reply: str) -> str:
+    """A resposta sem as frases que dizem ter feito, para quando tudo ainda espera o ok."""
+    return " ".join(
+        part
+        for part in _SENTENCE.split(reply)
+        if part.endswith("?") or not (says_done(part) or _SAYS_CHANGED.search(part))
+    )
 
 
 def says_waiting(reply: str) -> bool:
-    return bool(_SAYS_WAITING.search(reply))
+    return bool(_SAYS_WAITING.search(reply) or _CARD.search(reply))
 
 
-def false_claim(reply: str, *, changed: bool, proposed: bool, looked: bool = False) -> str | None:
+def false_claim(
+    reply: str, *, changed: bool, proposed: bool, looked: bool = False, said: str | None = None
+) -> str | None:
     """O que a resposta diz ter feito sem ter feito, ou None. Pergunta não é afirmação.
 
-    `looked`: alguma ferramenta rodou, então "já está concluída" pode ter vindo dela.
+    `looked`: alguma ferramenta rodou, então "já está concluída" pode ter vindo dela. `said`: o que
+    a pessoa escreveu; sem pedido de mudança, "foi cancelado" é só a resposta de uma consulta.
     """
     if proposed:
         return None
     if _SAYS_WAITING.search(reply):
         return "que espera o ok"
+    reply = _DENIAL.sub(" ", reply)
     if not changed and (_SAYS_DONE.search(reply) or _PROMISES.search(reply)):
+        return "que fez a mudança"
+    asked = said is None or _ASKS_CHANGE.search(plain(said))
+    if not changed and asked and _SAYS_GONE.search(reply):
         return "que fez a mudança"
     if not changed and not looked and _SAYS_ALREADY.search(reply):
         return "que já estava feito"
@@ -435,13 +509,37 @@ _ABOUT = (
         "jarvis",
         "tenho",
         "marcado",
+        "pra",
+        "pro",
+        "remarca",
+        "remarcar",
+        "remarque",
+        "passa",
+        "passar",
+        "passe",
+        "vou",
+        "nao",
+        "depois",
+        "antes",
+        "outra",
+        "outro",
+        "proxima",
+        "proximo",
+        "dia",
+        "hora",
+        "horas",
+        "quero",
+        "preciso",
+        "pode",
     }
+    | {plain(month) for month in MONTHS}
 )
 
 
 def _unnamed(text: str) -> bool:
     words = {w for w in re.findall(r"\w{3,}", plain(text))}
-    return bool(words & _ITEM or "o que eu tenho" in plain(text)) and words <= _ABOUT
+    named = words & _ITEM or ("o que eu tenho" in plain(text) and _ASKS_CHANGE.search(plain(text)))
+    return bool(named) and words <= _ABOUT
 
 
 def _stems(text: str) -> set[str]:
@@ -453,9 +551,38 @@ def unrelated(target: str, user_texts: Iterable[str]) -> bool:
     """A pessoa não falou desse item? "Já almocei" não conclui "Ligar para o dentista"."""
     user_texts = list(user_texts)
     said = " ".join(user_texts)
-    if any(map(_unnamed, user_texts)):
+    if user_texts and _unnamed(user_texts[0]):  # só a frase de agora
         return False
     return not _POINTS.search(plain(said)) and not (_stems(said) & _stems(target))
+
+
+# "Passar no mercado" é uma tarefa; "passa o dentista pra sexta" muda uma.
+_MOVES = re.compile(r"\b(?:mud[ae]r?|adi[ae]r?|pass[ae]|remar(?:ca|que|car)|empurr[ae]r?)\b")
+_ENDS = re.compile(r"\b(?:apag|remov|exclu|tir[ae]|fiz|feit|pront|conclu|termin|ja )\w*")
+
+
+def meant_to_move(
+    action: str, args: BaseModel, said: str, open_tasks: Iterable[tuple[int, str]]
+) -> str | None:
+    """ "Muda o dentista pra amanhã" edita a tarefa que existe: nem cria outra, nem conclui a
+    antiga."""
+    text = plain(said)
+    if not _MOVES.search(text):
+        return None
+    if action in ("feito", "remover") and not _ENDS.search(text):
+        return (
+            "a pessoa pediu para mudar a tarefa, e não para concluir ou apagar. Use tarefas_editar"
+        )
+    if not isinstance(args, AddTaskArgs):
+        return None
+    same = _stems(args.title) & _stems(said)
+    for number, title in open_tasks:
+        if same & _stems(title):
+            return (
+                f"já existe a tarefa #{number}, {title}. Para mudar o dia ou a hora dela, use"
+                " tarefas_editar com esse id. Se for mesmo outra tarefa, repita a chamada"
+            )
+    return None
 
 
 _YES = {"sim", "ok", "pode", "pode sim", "sim pode", "confirmo", "confirma", "isso", "manda ver"}

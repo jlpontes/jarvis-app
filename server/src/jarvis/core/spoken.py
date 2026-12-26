@@ -29,6 +29,10 @@ _CENTS = re.compile(
     r"\b(?:deu|gastei|gastamos|paguei|custou|saiu|foi|ficou|torrei|recebi|por|total de)"
     r"(?: r\$)? (?P<all>(?P<whole>\d{1,5}) e (?P<cents>\d{2}))\b(?![,.]\d|/| ?(?:x|h|min|cada)\b)"
 )
+# "Paguei 40 e 15 de gorjeta" e "30 e 20 no mercado e na padaria" são dois valores.
+_TWO_THINGS = re.compile(
+    r"[^,.;!?]*?(?: e |\b(?:gorjeta|taxa|frete|entrega|servico|multa|juros|troco)\b)"
+)
 _EACH = re.compile(
     r"\b(?P<count>\d{1,2}|"
     + "|".join(w for w in _UNITS if w not in _LONELY)
@@ -39,8 +43,9 @@ _EACH = re.compile(
 
 def cents_said(text: str) -> tuple[str, Decimal] | None:
     """ "O mercado deu 212 e 40" → ("212 e 40", 212.40)."""
-    match = _CENTS.search(plain(text))
-    if match is None:
+    said = plain(text)
+    match = _CENTS.search(said)
+    if match is None or _TWO_THINGS.match(said, match.end()):
         return None
     return match["all"], Decimal(f"{match['whole']}.{match['cents']}")
 

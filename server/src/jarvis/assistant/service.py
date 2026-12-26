@@ -12,11 +12,12 @@ from jarvis.assistant.guards import (
     doubt_about,
     false_claim,
     forgotten_time,
+    meant_to_move,
     mistake_in,
     plain_answer,
-    says_done,
     says_waiting,
     unrelated,
+    without_claims,
     without_invented_time,
 )
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
@@ -38,6 +39,8 @@ from jarvis.core.module import Context, Undo
 from jarvis.core.registry import ModuleRegistry
 from jarvis.core.spoken import cents_said
 from jarvis.modules.finance.money import format_brl
+from jarvis.modules.tasks.models import AddTaskArgs, TaskFilter
+from jarvis.modules.tasks.repository import TaskRepository
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +83,7 @@ _PROPOSAL_NOTE = {
     ProposalStatus.pending: "Ainda não foi feito: o cartão está na tela esperando o ok da pessoa.",
     ProposalStatus.done: "A pessoa aprovou e foi feito.",
     ProposalStatus.rejected: "A pessoa recusou. Nada mudou.",
+    ProposalStatus.replaced: "A pessoa pediu de novo depois: vale o pedido mais novo.",
     ProposalStatus.failed: "A pessoa aprovou, mas deu erro.",
     ProposalStatus.expired: "O pedido venceu sem resposta. Nada mudou.",
 }
@@ -99,6 +103,7 @@ class _Work:
     changed: bool = False  # alguma ação que muda algo deu certo
     corrected: bool = False
     reminded: bool = False  # já avisei a IA de que faltou a hora
+    moved: bool = False  # a tarefa que já existe foi lembrada à IA
     seen: set[str] = field(default_factory=set[str])
 
 
@@ -194,6 +199,7 @@ class Assistant:
                     changed=work.changed,
                     proposed=work.proposed > 0,
                     looked=bool(work.actions),
+                    said=work.user_texts[0] if work.user_texts else None,
                 )
                 if claim is None:
                     return self._honest(answer.text, work) or self._fallback(work)
@@ -221,11 +227,13 @@ class Assistant:
     @staticmethod
     def _honest(reply: str, work: _Work) -> str:
         """Com um cartão esperando, "já apaguei" ainda não é verdade."""
-        if not work.proposed or not says_done(reply):
+        if not work.proposed:
             return reply
-        if not work.changed:
-            return WAITING
-        return reply if says_waiting(reply) else f"{reply} {WAITING_REST}"
+        if work.changed:
+            open_ = says_waiting(reply) or "?" in reply
+            return reply if open_ else f"{reply} {WAITING_REST}".strip()
+        reply = without_claims(reply)
+        return reply if says_waiting(reply) or "?" in reply else f"{reply} {WAITING}".strip()
 
     @staticmethod
     def _fallback(work: _Work) -> str:
@@ -264,6 +272,15 @@ class Assistant:
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
+        if module_name == "tarefas" and not (work.moved and isinstance(args, AddTaskArgs)):
+            open_tasks = TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
+            moved = meant_to_move(
+                info.name, args, work.user_texts[0], [(task.id, task.title) for task in open_tasks]
+            )
+            if moved:  # criar outra, a IA pode insistir, com razão
+                work.moved = work.moved or isinstance(args, AddTaskArgs)
+                work.seen.discard(key)
+                return {**result, "content": f"Erro: {moved}."}
         time = forgotten_time(args, work.user_texts[0], ctx.local_now)
         if time and not work.reminded:  # uma vez só: a hora pode ser de outra coisa
             work.reminded = True
