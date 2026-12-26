@@ -15,6 +15,7 @@ escreve ou fala sai dele. A única consulta automática à internet é a taxa do
 | **Quando você conta algo** | guarda ("a minha vaga é a 37", o aniversário da mãe) e usa depois; você vê e apaga tudo |
 | **Antes de comprar** | diz se cabe, à vista ou parcelado, e quanto deve sobrar no mês |
 | **Quando a fatura fecha** | lê o CSV ou o Excel do banco: para onde foi, o que dá para cortar e as parcelas dos próximos meses |
+| **Quando o mês passou** | lê o extrato da conta: salário, Pix e boletos entram de uma vez, sem repetir o que você já lançou |
 | **Quando o dinheiro rende** | estima os investimentos pelo CDI do dia e acerta a conta quando você informa o saldo real |
 | **No domingo** | revisão da semana: o que você manteve, aprendeu e quer para a próxima |
 | **A qualquer hora** | `⌘K` abre, procura e pede; `⌘J` ouve você |
@@ -186,7 +187,7 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_CALENDARS` | — | calendários assinados, `Nome=endereço iCal`; use `make agenda` |
 | `JARVIS_NOTICES` | ligado em produção | avisar sozinho na hora marcada |
 | `JARVIS_COOKIE_SECURE` | ligado em produção | `false` só para abrir em http://localhost |
-| `JARVIS_INBOX_DIR` | `~/Jarvis-entrada` em produção | pasta em que você deixa faturas e backups do GymApp |
+| `JARVIS_INBOX_DIR` | `~/Jarvis-entrada` em produção | pasta em que você deixa faturas, extratos e backups do GymApp |
 | `JARVIS_CDI` | ligado em produção | `false` = não buscar o CDI no Banco Central |
 | `JARVIS_CPP_DB_PATH` | `~/.jarvis/jarvis.db` | origem do `import-cpp-tasks` |
 

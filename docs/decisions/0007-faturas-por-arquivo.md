@@ -26,3 +26,8 @@ O arquivo dá quase tudo: gasto, categorias e parcelas. O que se perde é a atua
 - O arquivo não é guardado: ficam só as linhas dele, no banco de dados local.
 - Se um dia a atualização automática valer o preço, ela entra como mais uma origem das mesmas linhas,
   só de leitura e com um ok explícito.
+
+## Complemento (1.0.20)
+
+O extrato da conta corrente entra do mesmo jeito, por arquivo, e agora também em OFX. Tudo o que está
+acima vale para ele: nenhuma senha, nenhum acesso à conta, e só as linhas ficam guardadas.

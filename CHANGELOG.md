@@ -2,6 +2,20 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.20 (2026-12-26)
+
+O extrato da conta.
+
+- **Traga o extrato da conta corrente** (CSV, OFX ou Excel): salário, Pix, boletos e compras no débito entram em
+  Finanças de uma vez, com nomes que dá para reconhecer ("Pix para Maria") e a categoria provável.
+- **Sem repetir:** o Jarvis reconhece o que você já lançou à mão, a conta fixa que você já marcou como paga e o que veio
+  num extrato anterior. Pode trazer períodos que se cruzam.
+- **Pagamento de fatura e aplicações ficam de fora,** porque as compras vêm da fatura e o que foi aplicado só mudou de
+  lugar. Você confere antes, troca o que quiser, e ele lembra da escolha na próxima vez.
+- **O arquivo diz o que é:** pela Conversa, por Faturas ou pela pasta `Jarvis-entrada`, fatura e extrato se separam
+  sozinhos. A fatura também aceita OFX.
+- **Uma vez por mês,** Hoje lembra de trazer o próximo. Boletos de luz, água, gás e IPTU já vêm com categoria.
+
 ## 1.0.19 (2026-12-26)
 
 O mês numa página.

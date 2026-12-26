@@ -237,7 +237,7 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 | Ação | Args | Devolve |
 |---|---|---|
 | `resumo` | `{month?, statement?}` (`month` = mês do vencimento; padrão: a mais nova) | faturas, a escolhida, próximos meses (previsão), parcelamentos e avisos |
-| `ler` | `{name, content, card?, due_date?}` | prévia, sem gravar nada |
+| `ler` | `{name, content, card?, due_date?}` | prévia, sem gravar nada; `account: true` = o arquivo é o extrato da conta: use `extrato.ler` |
 | `importar` | `{name, content, card, due_date, remind?}` | como `resumo`; repetir atualiza só a diferença |
 | `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
 | `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
@@ -245,6 +245,24 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 Tipos de linha (`kind`): `purchase`, `refund` e `fee` contam como gasto; `loan` (dinheiro adiantado),
 `aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora. As parcelas de `aside` também não entram
 nos próximos meses, e o estorno acompanha o lugar.
+
+## Módulo `extrato`
+
+O extrato da conta corrente, em CSV, XLSX ou OFX. `content` como em `faturas`. Nenhuma ação é ferramenta da IA.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `listar` | `{}` | `{id, account, first_day, last_day, imported_at, income_cents, expense_cents, count}[]` |
+| `ler` | `{name, content}` | `{account, first_day, last_day, lines, skipped}`, sem gravar nada |
+| `importar` | `{name, content, account, flip?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido |
+| `remover` | `{id}` | como `listar`; apaga só os lançamentos que o extrato criou |
+
+- `kind`: só `counts` entra em Finanças. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
+  contas da pessoa) ficam fora. Uma troca feita com `flip` vale para as próximas vezes, no mesmo lugar e sentido.
+- `state`: `new`; `known` = a pessoa já tinha lançado (mesmo valor, até 3 dias de diferença, ou a conta fixa já paga), e a
+  linha se liga a esse lançamento; `imported` = veio num extrato anterior dessa conta e não entra de novo, mesmo que o
+  lançamento tenha sido apagado.
+- Linhas de saldo são ignoradas. O que ainda vai acontecer, ou não tem data que se entenda, vai para `skipped`.
 
 ## Módulo `investimentos`
 
@@ -367,7 +385,7 @@ e parados há 5 segundos. Backups do GymApp (`.json`) são importados sozinhos, 
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas (`.csv`, `.xlsx`) que esperam |
+| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas e os extratos (`.csv`, `.xlsx`, `.ofx`) que esperam |
 | `abrir` | `{name}` | `{name, content}`, com `content` em base64 |
 | `guardar` | `{name}` | como `listar`; move o arquivo para `Lidos` |
 
