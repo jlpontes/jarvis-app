@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** 0.6.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.7.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -203,7 +203,7 @@ Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da sem
 | `hoje` | `{}` | `{note, focus, review_week}`: `review_week` só existe no domingo e na segunda, até a revisão ser salva |
 | `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
 | `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
-| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, next_days, learned, focus, done_at}` |
+| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, learned, focus, done_at}` |
 | `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |
 | `historico` | `{}` | `{week, learned, focus, done_at}[]`, da mais nova para a mais antiga |
 
@@ -235,3 +235,19 @@ Valores entram em reais e saem em centavos, como em `financas`.
 | `atualizar_liberdade` | `{reserve?, goal_months?, monthly_cost?}` (só os enviados mudam) | como `panorama` |
 
 `open_*` são previsões e `freedom.months_to_goal` é uma projeção. Nunca entram nos totais.
+
+## Módulo `aprendizado`
+
+`Note`: `{id, kind, title, body, tags, date, next_recall}`, com `kind` ∈ `insight | guide`.
+`tags` aceita lista ou texto (`"sql, python"`).
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `anotar` | `{title, body?, tags?}` | `Note` |
+| `salvar` | `{id?, title, body?, tags?, kind?, recall? = true, checked? = false}` | `Note` |
+| `buscar` | `{text?, tag?}` | `{notes, tags, total}`; até 100, as que têm mais palavras primeiro |
+| `remover` | `{id}` | `Note` (como estava) |
+| `relembrar` | `{}` | `Note[]` com zero ou uma nota |
+| `relembrei` | `{id, remembered}` | `Note` com a próxima data |
+
+Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `checked: true`.

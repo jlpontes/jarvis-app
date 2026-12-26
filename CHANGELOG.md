@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`. Abaixo de 1.0 o projeto ainda está em construção.
 
+## 0.7.0 (2026-12-25)
+
+- **Diário de aprendizado:** ideias e passo a passo, com assuntos e busca que ignora acento. Pela
+  conversa: "aprendi que...", "como é mesmo que eu desfaço um commit?".
+- **Relembrar:** o que você aprendeu volta em Hoje depois de 2, 7, 21, 60 e 150 dias, uma nota por
+  dia.
+- **Sem dados da empresa:** o diário recusa o que parece senha, endereço de rede, e-mail, CPF ou nome
+  de arquivo do mainframe, até você conferir.
+- A Revisão da semana mostra os aprendizados anotados nela.
+
 ## 0.6.0 (2026-12-25)
 
 - **Meta de liberdade:** quantos meses de vida o que você guardou já paga, e o caminho até a meta.

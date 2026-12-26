@@ -6,6 +6,7 @@ from jarvis.core.command import Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
+from jarvis.modules.learning.repository import LearningRepository
 from jarvis.modules.review import migrations
 from jarvis.modules.review.models import (
     DayNote,
@@ -62,7 +63,7 @@ class ReviewModule(Module):
 
     @action(
         "anotar",
-        "Escreve no diário pessoal como foi o dia. Só quando a pessoa fala em diário",
+        "Escreve no diário do dia como foi o dia. Só quando a pessoa fala em diário",
         args=WriteArgs,
         result=DayNote,
         text_arg="text",
@@ -124,6 +125,7 @@ class ReviewModule(Module):
             kept_before=sum(h.count for h in before.habits),
             north_before=before.north.week_minutes,
             notes=repo.notes(start, start + timedelta(days=6)),
+            learnings=LearningRepository(ctx.db).between(start, start + timedelta(days=6)),
             next_days=week(ctx, start + WEEK).days,
             learned=saved.learned if saved else None,
             focus=saved.focus if saved else None,
@@ -173,6 +175,9 @@ def _text(data: WeekReview) -> str:
     if data.notes:
         lines.append("Diário:")
         lines += [f"- {n.date:%d/%m}: {n.text}" for n in data.notes]
+    if data.learnings:
+        lines.append("Aprendizados anotados:")
+        lines += [f"- {n.title}" for n in data.learnings]
     if data.learned:
         lines.append(f"Aprendi: {data.learned}")
     if data.focus:

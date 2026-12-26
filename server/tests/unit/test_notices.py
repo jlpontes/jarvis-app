@@ -16,6 +16,7 @@ from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
 from jarvis.modules.finance.module import FinanceModule
+from jarvis.modules.learning.module import LearningModule
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
@@ -51,6 +52,7 @@ class World:
             TasksModule(),
             FinanceModule(),
             PlanningModule(),
+            LearningModule(),
             RoutineModule(),
             ReviewModule(),
             self.notices,

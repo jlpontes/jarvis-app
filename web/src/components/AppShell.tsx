@@ -1,4 +1,4 @@
-import { CheckSquare, LogOut, MessageCircle, Repeat, Sun, Wallet, type LucideIcon } from 'lucide-react'
+import { BookOpen, CheckSquare, LogOut, MessageCircle, Repeat, Sun, Wallet, type LucideIcon } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/Logo'
@@ -6,13 +6,18 @@ import { ErrorState } from '@/components/StatusViews'
 import { useLogout, useSession } from '@/features/auth/session'
 import { cn } from '@/lib/utils'
 
-const NAV: { to: string; label: string; icon: LucideIcon }[] = [
+type NavItem = { to: string; label: string; icon: LucideIcon }
+
+/** As cinco da barra do celular. */
+const NAV: NavItem[] = [
   { to: '/hoje', label: 'Hoje', icon: Sun },
   { to: '/conversa', label: 'Conversa', icon: MessageCircle },
   { to: '/rotina', label: 'Rotina', icon: Repeat },
   { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
   { to: '/financas', label: 'Finanças', icon: Wallet },
 ]
+/** Só na lateral; no celular ficam dentro de Rotina. */
+const MORE: NavItem[] = [{ to: '/aprendizado', label: 'Aprendizado', icon: BookOpen }]
 
 /** Só deixa passar com sessão; sem ela, vai para /login e volta depois. */
 export function RequireAuth() {
@@ -47,7 +52,7 @@ function AppShell() {
           <span className="font-semibold tracking-tight">Jarvis</span>
         </div>
         <nav aria-label="Principal" className="flex flex-col gap-1">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {[...NAV, ...MORE].map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
