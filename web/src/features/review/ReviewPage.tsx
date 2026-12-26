@@ -1,12 +1,13 @@
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import type { PastReview, WeekReview } from '@/api/client'
+import type { AgendaEvent, PastReview, WeekReview } from '@/api/client'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { eventHours } from '@/features/agenda/EventList'
 import { formatMinutes } from '@/features/routine/day'
 import { useChooseMode, useRoutineConfig } from '@/features/routine/useRoutine'
 import { WeekHabits } from '@/features/routine/WeekView'
@@ -130,7 +131,13 @@ function Steps({ monday, review, today }: StepsProps) {
       <Step number={3} title="Como será a próxima semana">
         <ul className="divide-y rounded-[var(--radius)] border bg-card">
           {review.next_days.map((day) => (
-            <NextDay key={day.date} date={day.date} modeId={day.mode_id} today={today} />
+            <NextDay
+              key={day.date}
+              date={day.date}
+              modeId={day.mode_id}
+              today={today}
+              events={review.next_events.filter((event) => event.date === day.date)}
+            />
           ))}
         </ul>
       </Step>
@@ -165,14 +172,23 @@ function Total({ label, value, before }: { label: string; value: string; before:
   )
 }
 
-function NextDay({ date, modeId, today }: { date: string; modeId: number; today: string }) {
+type NextDayProps = { date: string; modeId: number; today: string; events: AgendaEvent[] }
+
+function NextDay({ date, modeId, today, events }: NextDayProps) {
   const config = useRoutineConfig()
   const choose = useChooseMode(date)
   const label = formatDue(date, today)
   return (
     <li className="flex items-center justify-between gap-3 px-4 py-2">
-      <span className="text-sm first-letter:uppercase">{label}</span>
-      <div className="w-44">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm first-letter:uppercase">{label}</span>
+        {events.map((event) => (
+          <span key={event.key} className="block truncate text-xs text-muted-foreground">
+            {eventHours(event)} {event.title}
+          </span>
+        ))}
+      </span>
+      <div className="w-40 shrink-0">
         <Select
           aria-label={`Modo de ${label}`}
           value={modeId}

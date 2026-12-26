@@ -312,3 +312,30 @@ test('aprendizado: anota, barra dado da empresa, procura e edita', async ({ page
   await page.getByLabel('Procurar no diário').fill('culinária')
   await expect(page.getByText('Nada com essas palavras.')).toBeVisible()
 })
+
+test('agenda: marca, repete, edita e aparece em Hoje', async ({ page }) => {
+  await login(page)
+  await open(page, 'Rotina')
+  await page.getByRole('link', { name: /^Agenda/ }).click()
+  await page.getByRole('button', { name: 'Marcar' }).click()
+  await page.getByLabel('O quê').fill('Aula de cálculo')
+  await page.getByLabel('Começa').fill('19:00')
+  await page.getByLabel('Termina').fill('22:00')
+  await page.getByLabel('Lugar (opcional)').fill('Sala 3')
+  await page.getByLabel('Repete toda semana').click()
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  const event = page.getByRole('button', { name: /Aula de cálculo/ })
+  await expect(event).toContainText('19:00–22:00')
+  await expect(event).toContainText('Sala 3 · toda semana')
+
+  await page.getByRole('button', { name: 'Próxima semana' }).click()
+  await event.click()
+  await page.getByLabel('Começa').fill('18:30')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(event).toContainText('18:30–22:00')
+
+  // A série mudou inteira, sem perder o dia de hoje.
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await expect(page.getByText('Aula de cálculo').first()).toBeVisible()
+  await expect(page.getByText('18:30–22:00').first()).toBeVisible()
+})

@@ -280,6 +280,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agenda/ver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra os compromissos da agenda a partir de um dia */
+        post: operations["agenda_ver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/criar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca um compromisso na agenda: consulta, aula, reunião, encontro, viagem */
+        post: operations["agenda_criar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/editar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muda um compromisso da agenda */
+        post: operations["agenda_editar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um compromisso da agenda. Um que se repete some de todas as semanas */
+        post: operations["agenda_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/agenda/atualizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Busca os calendários assinados agora */
+        post: operations["agenda_atualizar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/financas/add": {
         parameters: {
             query?: never;
@@ -1259,6 +1344,23 @@ export interface components {
              */
             date?: string | null;
         };
+        /** Agenda */
+        Agenda: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Events */
+            events: components["schemas"]["Event"][];
+            /** Feeds */
+            feeds: components["schemas"]["Feed"][];
+        };
         /** AskArgs */
         AskArgs: {
             /** Mensagem */
@@ -1407,6 +1509,35 @@ export interface components {
              */
             date?: string | null;
         };
+        /** CreateArgs */
+        CreateArgs: {
+            /** Compromisso */
+            title: string;
+            /**
+             * Dia
+             * Format: date
+             */
+            date: string;
+            /**
+             * Começa
+             * @description HH:MM
+             */
+            start_time?: string | null;
+            /**
+             * Termina
+             * @description HH:MM, só se disser
+             */
+            end_time?: string | null;
+            /** Lugar */
+            place?: string | null;
+            /**
+             * Toda semana
+             * @default false
+             */
+            weekly: boolean;
+            /** Repete até */
+            until?: string | null;
+        };
         /** DayArgs */
         DayArgs: {
             /**
@@ -1511,6 +1642,8 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Events */
+            events: components["schemas"]["Event"][];
             /** Overdue */
             overdue: components["schemas"]["Task"][];
             /** Today */
@@ -1534,6 +1667,34 @@ export interface components {
             proposal_id: number;
             /** Approve */
             approve: boolean;
+        };
+        /**
+         * EditArgs
+         * @description Só os campos enviados mudam. Um que se repete muda em todas as semanas.
+         */
+        EditArgs: {
+            /** Id */
+            id: number;
+            /** Compromisso */
+            title?: string | null;
+            /** Dia */
+            date?: string | null;
+            /**
+             * Começa
+             * @description HH:MM
+             */
+            start_time?: string | null;
+            /**
+             * Termina
+             * @description HH:MM
+             */
+            end_time?: string | null;
+            /** Lugar */
+            place?: string | null;
+            /** Toda semana */
+            weekly?: boolean | null;
+            /** Repete até */
+            until?: string | null;
         };
         /** EditBillArgs */
         EditBillArgs: {
@@ -1612,6 +1773,44 @@ export interface components {
             message: string;
             /** Data */
             data?: null;
+        };
+        /**
+         * Event
+         * @description Um compromisso num dia.
+         */
+        Event: {
+            /** Key */
+            key: string;
+            /** Id */
+            id: number | null;
+            /** Title */
+            title: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Start Time */
+            start_time: string | null;
+            /** End Time */
+            end_time: string | null;
+            /** Place */
+            place: string | null;
+            /** Weekly */
+            weekly: boolean;
+            /** Until */
+            until: string | null;
+            /** Source */
+            source: string | null;
+        };
+        /** Feed */
+        Feed: {
+            /** Name */
+            name: string;
+            /** Fetched At */
+            fetched_at: string | null;
+            /** Error */
+            error: string | null;
         };
         /**
          * Freedom
@@ -2056,6 +2255,17 @@ export interface components {
             /** Lembrou */
             remembered: boolean;
         };
+        /** Response[Agenda] */
+        Response_Agenda_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Agenda"] | null;
+        };
         /** Response[AssistantState] */
         Response_AssistantState_: {
             /**
@@ -2110,6 +2320,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["DaySummary"] | null;
+        };
+        /** Response[Event] */
+        Response_Event_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Event"] | null;
         };
         /** Response[Library] */
         Response_Library_: {
@@ -2719,6 +2940,19 @@ export interface components {
          * @enum {string}
          */
         Unit: "check" | "minutes" | "pages";
+        /** ViewArgs */
+        ViewArgs: {
+            /**
+             * Primeiro dia
+             * @description Vazio = hoje
+             */
+            start?: string | null;
+            /**
+             * Quantos dias
+             * @default 7
+             */
+            days: number;
+        };
         /** Volume */
         Volume: {
             /** Level */
@@ -2775,6 +3009,8 @@ export interface components {
             learnings: components["schemas"]["Note"][];
             /** Next Days */
             next_days: components["schemas"]["DayDot"][];
+            /** Next Events */
+            next_events: components["schemas"]["Event"][];
             /** Learned */
             learned: string | null;
             /** Focus */
@@ -3449,6 +3685,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Task_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_ver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ViewArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Agenda_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_criar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_editar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Event_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    agenda_atualizar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Agenda_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

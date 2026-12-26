@@ -1,4 +1,4 @@
-import { BookOpen, CheckSquare, LogOut, MessageCircle, Repeat, Sun, Wallet, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarDays, CheckSquare, LogOut, MessageCircle, Repeat, Sun, Wallet, type LucideIcon } from 'lucide-react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/Logo'
@@ -17,7 +17,10 @@ const NAV: NavItem[] = [
   { to: '/financas', label: 'Finanças', icon: Wallet },
 ]
 /** Só na lateral; no celular ficam dentro de Rotina. */
-const MORE: NavItem[] = [{ to: '/aprendizado', label: 'Aprendizado', icon: BookOpen }]
+const MORE: NavItem[] = [
+  { to: '/agenda', label: 'Agenda', icon: CalendarDays },
+  { to: '/aprendizado', label: 'Aprendizado', icon: BookOpen },
+]
 
 /** Só deixa passar com sessão; sem ela, vai para /login e volta depois. */
 export function RequireAuth() {

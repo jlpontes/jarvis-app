@@ -30,6 +30,7 @@ function useAfterTurn() {
     void queryClient.invalidateQueries({ queryKey: ['financas'] })
     void queryClient.invalidateQueries({ queryKey: ['rotina'] })
     void queryClient.invalidateQueries({ queryKey: ['aprendizado'] })
+    void queryClient.invalidateQueries({ queryKey: ['agenda'] })
   }
 }
 
