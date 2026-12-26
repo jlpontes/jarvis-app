@@ -196,6 +196,7 @@ def test_risky_actions_need_ok() -> None:
         "busca.tudo",
         "sugestoes.listar",
         "plano.dia",
+        "previsao.sobra",
         "entrada.listar",
         "entrada.abrir",
     }

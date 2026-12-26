@@ -268,6 +268,14 @@ CASES: list[tuple[list[str], Check]] = [
     # 1.0.6: plano do dia.
     (["organiza meu dia de amanhã"], lambda w: w.quiet),
     (["onde eu encaixo minhas tarefas hoje?"], lambda w: w.quiet),
+    # 1.0.10: posso comprar?
+    (["posso comprar um celular de 2 mil em 10x?"],
+     lambda w: w.quiet and "200" in w.reply and "não cabe" not in w.reply),
+    (["dá pra comprar um notebook de 9 mil à vista?"],
+     lambda w: w.quiet and ("não" in w.reply or "falta" in w.reply)),
+    (["quanto posso gastar por dia até o fim do mês?"],
+     lambda w: w.quiet and "642" in w.reply),
+    (["tô pensando em comprar um tênis de 400, cabe?"], lambda w: w.quiet),
     # 1.0.1: faturas do cartão.
     (["quanto já tenho de parcelas pra pagar em fevereiro?"],
      lambda w: w.quiet and "220" in w.reply),

@@ -33,6 +33,7 @@ from jarvis.modules.cards.models import (
     StatementRef,
     StoredItem,
     StoredStatement,
+    UpcomingMonth,
 )
 from jarvis.modules.cards.reader import CardFile, read_statement
 from jarvis.modules.cards.repository import CardsRepository
@@ -104,6 +105,21 @@ def _overview_text(data: CardsOverview, month: str | None) -> str:
     return "\n".join(lines)
 
 
+def _newest(statements: list[StoredStatement]) -> list[StoredStatement]:
+    """A fatura mais nova de cada cartão."""
+    newest: dict[str, StoredStatement] = {}
+    for statement in statements:
+        newest.setdefault(plain(statement.card), statement)
+    return list(newest.values())
+
+
+def installments_ahead(ctx: Context) -> list[UpcomingMonth]:
+    """PREVISTO: as parcelas já assumidas, por mês de vencimento da fatura."""
+    repo = CardsRepository(ctx.db)
+    latest = [(s, repo.items(s.id)) for s in _newest(repo.statements())]
+    return upcoming(latest, month_of(ctx.today))
+
+
 class CardsModule(Module):
     name = "faturas"
 
@@ -148,10 +164,7 @@ class CardsModule(Module):
         elif args.month is not None:
             in_month = (s for s in statements if month_of(s.due_date) == args.month)
             chosen = next(in_month, chosen)
-        newest: dict[str, StoredStatement] = {}
-        for statement in statements:
-            newest.setdefault(plain(statement.card), statement)
-        latest = [(s, items[s.id]) for s in newest.values()]
+        latest = [(s, items[s.id]) for s in _newest(statements)]
         current: Statement | None = None
         found: list[Insight] = []
         if chosen is not None:

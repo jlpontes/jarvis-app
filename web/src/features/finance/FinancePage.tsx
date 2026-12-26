@@ -17,6 +17,7 @@ import { BudgetSheet } from './BudgetSheet'
 import { CategoryBars } from './CategoryBars'
 import { FreedomCard } from './FreedomCard'
 import { MonthsChart } from './MonthsChart'
+import { OutlookCard } from './OutlookCard'
 import { TransactionSheet, type SheetTarget } from './TransactionSheet'
 import { useMonthSummary, useTransactions } from './useFinance'
 import { useOverview } from './usePlanning'
@@ -80,6 +81,7 @@ export function FinancePage() {
       {summary.data && items.data && overview.data && (
         <>
           <Totals summary={summary.data} overview={overview.data} current={month === today.slice(0, 7)} />
+          {month === today.slice(0, 7) && <OutlookCard />}
           <MoreMoney />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">

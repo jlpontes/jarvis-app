@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from jarvis.modules.planning.plan import day_in, shift
+from jarvis.modules.planning.repository import BillRow, PlanningRepository
 from tests.conftest import Dispatch
 
 
@@ -187,3 +188,17 @@ def test_an_entry_that_looks_like_the_bill_is_pointed_out(dispatch: Dispatch) ->
     ok(dispatch, "ligar_pagamento", bill="Academia", transaction_id=entry)
     bill = ok(dispatch, "panorama").data.bills[0]
     assert bill.paid_cents == 11000 and bill.lookalike is None
+
+
+def test_a_bill_created_while_the_list_is_read(
+    dispatch: Dispatch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ok(dispatch, "nova_conta", name="Internet", amount=120, day=18)
+    real, reads = PlanningRepository.bills, list[int]()
+
+    def slow(repo: PlanningRepository) -> list[BillRow]:
+        reads.append(1)
+        return real(repo) if len(reads) % 2 == 0 else []  # a primeira leitura vem antes dela
+
+    monkeypatch.setattr(PlanningRepository, "bills", slow)
+    assert dispatch("planejamento", "em_aberto").ok

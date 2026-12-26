@@ -618,3 +618,25 @@ test('entrada: a fatura deixada na pasta espera a conferência', async ({ page }
   await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
   await expect(page.getByText('Chegou “Cartão Lua.csv”')).toBeHidden()
 })
+
+test('posso comprar? responde com a conta e não lança nada', async ({ page }) => {
+  await login(page)
+  await page.request.post('/api/planejamento/nova_conta', {
+    data: { name: 'Salário de teste', amount: 5000, day: Number(saoPauloDate().slice(8)), kind: 'income' },
+  })
+  await open(page, 'Finanças')
+  const card = page.getByRole('region', { name: 'Previsão do mês' })
+  await expect(card).toContainText('deve sobrar neste mês')
+
+  await card.getByLabel('Posso comprar?').fill('90.000')
+  await card.getByRole('button', { name: 'Ver' }).click()
+  await expect(card).toContainText('Ainda não cabe. R$ 90.000,00 à vista')
+  await expect(card).toContainText('faltariam')
+
+  await card.getByLabel('Posso comprar?').fill('500')
+  await card.getByLabel('Como').selectOption('10')
+  await card.getByRole('button', { name: 'Ver' }).click()
+  await expect(card).toContainText('Cabe. R$ 500,00 em 10x')
+  await expect(card).toContainText('Nada foi lançado.')
+  await page.request.post('/api/planejamento/encerrar_conta', { data: { bill: 'Salário de teste' } })
+})
