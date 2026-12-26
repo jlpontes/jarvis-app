@@ -1,8 +1,10 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { Bill, MonthSummary, Overview, Transaction } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
+import { useCards } from '@/features/cards/useCards'
 import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
@@ -74,6 +76,7 @@ export function FinancePage() {
       {summary.data && items.data && overview.data && (
         <>
           <Totals summary={summary.data} overview={overview.data} current={month === today.slice(0, 7)} />
+          <CardsLink />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 className={HEADING}>Contas fixas</h2>
@@ -134,6 +137,22 @@ export function FinancePage() {
         }}
       />
     </section>
+  )
+}
+
+/** O caminho para as faturas, com o que as parcelas já comprometem na próxima. */
+function CardsLink() {
+  const next = useCards().data?.upcoming[0]
+  return (
+    <Link to="/faturas" className="flex min-h-14 items-center justify-between gap-3 rounded-[var(--radius)] border bg-card px-4 py-2.5 hover:bg-muted/50">
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">Faturas do cartão</span>
+        <span className="block text-xs text-muted-foreground tabular-nums">
+          {next ? `${formatCents(next.total_cents)} em parcelas para ${formatMonth(next.month)}` : 'Traga o arquivo do banco e veja para onde foi'}
+        </span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   )
 }
 

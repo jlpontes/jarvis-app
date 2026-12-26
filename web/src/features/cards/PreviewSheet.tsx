@@ -1,0 +1,117 @@
+import { useState, type FormEvent } from 'react'
+import type { CardItem, CardPreview } from '@/api/client'
+import { FormSheet } from '@/components/FormSheet'
+import { ErrorState, LoadingRows } from '@/components/StatusViews'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { todayISO } from '@/lib/dates'
+import { formatCents } from '@/lib/money'
+import { cn } from '@/lib/utils'
+import { useImportStatement, usePreview } from './useCards'
+
+type Props = { file: File | null; onClose: () => void; onSaved: (statement: number | null) => void }
+
+/** Mostra o que o arquivo tem antes de gravar. */
+export function PreviewSheet({ file, onClose, onSaved }: Props) {
+  return (
+    <FormSheet open={file !== null} onClose={onClose} title="Conferir a fatura" description={file?.name ?? ''}>
+      {file && <Preview file={file} onSaved={onSaved} />}
+    </FormSheet>
+  )
+}
+
+function Preview({ file, onSaved }: { file: File; onSaved: Props['onSaved'] }) {
+  const preview = usePreview(file)
+  if (preview.isError) return <ErrorState message={preview.error.message} onRetry={() => void preview.refetch()} />
+  if (!preview.data) return <LoadingRows label="Lendo a fatura…" />
+  return <PreviewForm file={file} data={preview.data} onSaved={onSaved} />
+}
+
+const OUTSIDE = new Set<CardItem['kind']>(['payment', 'previous', 'loan', 'aside'])
+
+function PreviewForm({ file, data, onSaved }: { file: File; data: CardPreview; onSaved: Props['onSaved'] }) {
+  const [card, setCard] = useState(data.card)
+  const [due, setDue] = useState(data.due_date ?? '')
+  const [remind, setRemind] = useState(true)
+  const save = useImportStatement()
+  const payable = due >= todayISO()
+  const spending = data.items.filter((i) => !OUTSIDE.has(i.kind))
+  const outside = data.items.filter((i) => OUTSIDE.has(i.kind))
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    save.mutate(
+      { file, card, due_date: due, remind: remind && payable },
+      { onSuccess: ({ data: saved }) => onSaved(saved.current?.id ?? null) },
+    )
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label htmlFor="card-name">Cartão</Label>
+          <Input id="card-name" value={card} maxLength={40} required onChange={(e) => setCard(e.target.value)} className="h-11" />
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label htmlFor="card-due">Vencimento</Label>
+          <Input id="card-due" type="date" value={due} required onChange={(e) => setDue(e.target.value)} className="h-11 tabular-nums" />
+        </div>
+      </div>
+      <div className="rounded-[var(--radius)] border bg-card p-4">
+        <p className="text-xs text-muted-foreground">Gasto nesta fatura</p>
+        <p className="text-xl font-semibold tracking-tight tabular-nums">{formatCents(data.spent_cents)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {spending.length} linhas entram em Finanças. O que você já tinha lançado não se repete.
+        </p>
+      </div>
+      {data.repeated.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Você já tinha lançado: <span className="text-foreground">{data.repeated.join(', ')}</span>.
+        </p>
+      )}
+      {data.skipped.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          Sem data, ficaram de fora: <span className="text-foreground">{data.skipped.slice(0, 5).join(', ')}</span>
+          {data.skipped.length > 5 && ` e mais ${data.skipped.length - 5}`}.
+        </p>
+      )}
+      <Label className={cn('flex min-h-11 items-center gap-3 font-normal', !payable && 'hidden')}>
+        <Checkbox checked={remind} onCheckedChange={(value) => setRemind(value === true)} className="size-5" />
+        Criar a tarefa de pagar no vencimento
+      </Label>
+      <Button type="submit" className="h-11" disabled={save.isPending || !card.trim() || !due}>
+        {save.isPending ? 'Gravando…' : 'Gravar a fatura'}
+      </Button>
+      <Lines title="Entra no gasto" items={spending} />
+      <Lines title="Fica fora do gasto" items={outside} />
+    </form>
+  )
+}
+
+function Lines({ title, items }: { title: string; items: CardItem[] }) {
+  if (items.length === 0) return null
+  return (
+    <details className="rounded-[var(--radius)] border bg-card">
+      <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">
+        {title} · {items.length}
+      </summary>
+      <ul className="divide-y border-t">
+        {items.map((item, i) => (
+          <li key={i} className="flex items-baseline justify-between gap-3 px-4 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="block break-words">{item.title}</span>
+              <span className="block text-xs text-muted-foreground">
+                {item.date.slice(8)}/{item.date.slice(5, 7)}
+                {!OUTSIDE.has(item.kind) && ` · ${item.category}`}
+              </span>
+            </span>
+            <span className="shrink-0 tabular-nums">{formatCents(item.amount_cents)}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}

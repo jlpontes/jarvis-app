@@ -603,6 +603,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/faturas/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Fatura do cartão: gasto por categoria e lugar, o que vale cortar e as parcelas dos próximos meses. month = mês do vencimento (padrão: a última fatura) */
+        post: operations["faturas_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/ler": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mostra o que a fatura tem, sem gravar nada */
+        post: operations["faturas_ler"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grava a fatura e lança as compras em Finanças */
+        post: operations["faturas_importar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/classificar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muda a categoria de um lugar em todas as faturas, ou diz que não é gasto. Vale para as próximas */
+        post: operations["faturas_classificar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/faturas/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga uma fatura e os lançamentos que ela criou. O que foi lançado à mão fica */
+        post: operations["faturas_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/aprendizado/anotar": {
         parameters: {
             query?: never;
@@ -1459,6 +1544,69 @@ export interface components {
              */
             limit: (number | string) | null;
         };
+        /** CardItem */
+        CardItem: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Title */
+            title: string;
+            /** Merchant */
+            merchant: string;
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+            kind: components["schemas"]["ItemKind"];
+            /** Category */
+            category: string;
+            /** Installment */
+            installment?: number | null;
+            /** Installments */
+            installments?: number | null;
+        };
+        /**
+         * CardPreview
+         * @description O que o arquivo tem, antes de gravar qualquer coisa.
+         */
+        CardPreview: {
+            /** Card */
+            card: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Items */
+            items: components["schemas"]["CardItem"][];
+            /** Spent Cents */
+            spent_cents: number;
+            /** Repeated */
+            repeated: string[];
+            /** Skipped */
+            skipped: string[];
+        };
+        /** CardsArgs */
+        CardsArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+            /** Id da fatura */
+            statement?: number | null;
+        };
+        /** CardsOverview */
+        CardsOverview: {
+            /** Statements */
+            statements: components["schemas"]["StatementRef"][];
+            current: components["schemas"]["Statement"] | null;
+            /** Upcoming */
+            upcoming: components["schemas"]["UpcomingMonth"][];
+            /** Plans */
+            plans: components["schemas"]["InstallmentPlan"][];
+            /** Insights */
+            insights: components["schemas"]["Insight"][];
+        };
         /** CategoryTotal */
         CategoryTotal: {
             /** Category */
@@ -1507,6 +1655,16 @@ export interface components {
              * @description O nome do modo do dia
              */
             mode: string;
+        };
+        /** ClassifyArgs */
+        ClassifyArgs: {
+            /** Estabelecimento */
+            merchant: string;
+            /**
+             * Categoria
+             * @description Vazio = não é gasto
+             */
+            category: string | null;
         };
         /** CorrectArgs */
         CorrectArgs: {
@@ -1962,6 +2120,57 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** ImportStatementArgs */
+        ImportStatementArgs: {
+            /** Nome do arquivo */
+            name: string;
+            /** Arquivo em base64 */
+            content: string;
+            /** Cartão */
+            card: string;
+            /**
+             * Vencimento
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Criar tarefa para pagar
+             * @default false
+             */
+            remind: boolean;
+        };
+        /** Insight */
+        Insight: {
+            group: components["schemas"]["InsightGroup"];
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /**
+         * InsightGroup
+         * @enum {string}
+         */
+        InsightGroup: "attention" | "review";
+        /** InstallmentPlan */
+        InstallmentPlan: {
+            /** Name */
+            name: string;
+            /** Card */
+            card: string;
+            /** Amount Cents */
+            amount_cents: number;
+            /** Installment */
+            installment: number;
+            /** Installments */
+            installments: number;
+            /** Remaining Cents */
+            remaining_cents: number;
+            /** Last Month */
+            last_month: string;
+        };
         /** ItemIn */
         ItemIn: {
             /** Habit Id */
@@ -1979,6 +2188,11 @@ export interface components {
             /** Min Target */
             min_target?: number | null;
         };
+        /**
+         * ItemKind
+         * @enum {string}
+         */
+        ItemKind: "purchase" | "refund" | "fee" | "loan" | "aside" | "previous" | "payment";
         JsonValue: unknown;
         /**
          * Kind
@@ -2025,6 +2239,20 @@ export interface components {
              * @enum {string}
              */
             method: "session" | "token";
+        };
+        /** MerchantTotal */
+        MerchantTotal: {
+            /** Merchant */
+            merchant: string;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["ItemKind"];
+            /** Category */
+            category: string;
+            /** Count */
+            count: number;
+            /** Total Cents */
+            total_cents: number;
         };
         /** Mode */
         Mode: {
@@ -2299,6 +2527,17 @@ export interface components {
          * @enum {string}
          */
         ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired";
+        /** ReadStatementArgs */
+        ReadStatementArgs: {
+            /** Nome do arquivo */
+            name: string;
+            /** Arquivo em base64 */
+            content: string;
+            /** Card */
+            card?: string | null;
+            /** Vencimento */
+            due_date?: string | null;
+        };
         /** RecallArgs */
         RecallArgs: {
             /** Id */
@@ -2338,6 +2577,28 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Battery"] | null;
+        };
+        /** Response[CardPreview] */
+        Response_CardPreview_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["CardPreview"] | null;
+        };
+        /** Response[CardsOverview] */
+        Response_CardsOverview_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["CardsOverview"] | null;
         };
         /** Response[DayNote] */
         Response_DayNote_: {
@@ -2865,6 +3126,65 @@ export interface components {
             /** Hora do aviso da revisão de domingo */
             review_time?: components["schemas"]["_Clock"];
         };
+        /** Statement */
+        Statement: {
+            /** Id */
+            id: number;
+            /** Card */
+            card: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Spent Cents */
+            spent_cents: number;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Fees Cents */
+            fees_cents: number;
+            /** Refunds Cents */
+            refunds_cents: number;
+            /** Loan Cents */
+            loan_cents: number;
+            /** Aside Cents */
+            aside_cents: number;
+            /** Previous Cents */
+            previous_cents: number;
+            /** Paid Cents */
+            paid_cents: number;
+            /** Categories */
+            categories: components["schemas"]["CategoryTotal"][];
+            /** Merchants */
+            merchants: components["schemas"]["MerchantTotal"][];
+        };
+        /** StatementIdArgs */
+        StatementIdArgs: {
+            /** Id */
+            id: number;
+        };
+        /** StatementRef */
+        StatementRef: {
+            /** Id */
+            id: number;
+            /** Card */
+            card: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Spent Cents */
+            spent_cents: number;
+        };
         /** Task */
         Task: {
             /** Id */
@@ -3003,6 +3323,22 @@ export interface components {
          * @enum {string}
          */
         Unit: "check" | "minutes" | "pages";
+        /**
+         * UpcomingMonth
+         * @description PREVISÃO: só as parcelas que já existem. Compras novas entram por cima.
+         */
+        UpcomingMonth: {
+            /** Month */
+            month: string;
+            /** Purchases Cents */
+            purchases_cents: number;
+            /** Loan Cents */
+            loan_cents: number;
+            /** Total Cents */
+            total_cents: number;
+            /** Count */
+            count: number;
+        };
         /** ViewArgs */
         ViewArgs: {
             /**
@@ -4546,6 +4882,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Overview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardsArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_ler: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadStatementArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardPreview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_importar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportStatementArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_classificar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassifyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementIdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

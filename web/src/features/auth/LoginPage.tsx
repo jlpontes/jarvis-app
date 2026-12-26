@@ -25,7 +25,7 @@ export function LoginPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 px-4 py-10">
       <div className="flex items-center gap-3">
-        <Logo className="size-9" />
+        <Logo className="size-14" />
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Jarvis</h1>
           <p className="text-sm text-muted-foreground">Entre para ver o seu dia.</p>

@@ -1,6 +1,8 @@
-import { ArrowUp, Check, Mic, Square, X } from 'lucide-react'
+import { ArrowUp, Check, Mic, Paperclip, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { ACCEPTED, handOver } from '@/features/cards/incoming'
 import { stopSpeaking, useSpeaking } from '@/features/voice/speech'
 import { useVoice } from '@/features/voice/useVoice'
 import { useFocusShortcut } from '@/lib/useFocusShortcut'
@@ -17,6 +19,8 @@ const VOICE_LABEL = { opening: 'Abrindo o microfone…', listening: 'Ouvindo…'
 export function AskBox({ onSent, disabled = false }: Props) {
   const [text, setText] = useState('')
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
   const ask = useAsk()
   const canTalk = useAssistant().data?.voice === true && !disabled
   const speaking = useSpeaking()
@@ -91,6 +95,22 @@ export function AskBox({ onSent, disabled = false }: Props) {
       }}
       className="flex items-end gap-2 rounded-2xl border border-input bg-card p-1.5 shadow-xs transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
     >
+      <Button type="button" variant="ghost" size="icon" className="-mr-2 size-11 rounded-xl text-muted-foreground" aria-label="Enviar uma fatura" title="Enviar uma fatura (CSV ou Excel)" onClick={() => fileRef.current?.click()}>
+        <Paperclip className="size-5" aria-hidden />
+      </Button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept={ACCEPTED}
+        aria-label="Fatura para o Jarvis"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (!file) return
+          handOver(file)
+          void navigate('/faturas')
+        }}
+      />
       <label htmlFor="ask" className="sr-only">
         Falar com o Jarvis
       </label>

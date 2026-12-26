@@ -379,3 +379,48 @@ test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', asy
   await expect(page).toHaveURL(/\/conversa$/)
   await expect(page.getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
 })
+
+test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ page }) => {
+  await login(page)
+  await open(page, 'Conversa')
+  const day = saoPauloDate()
+  const file = [
+    'date,title,amount',
+    `${day},Loja Azul - Parcela 1/3,"50,00"`,
+    `${day},Quitanda Sol,"12,50"`,
+    `${day},Multa por fatura atrasada,"8,00"`,
+    `${day},Pagamento recebido,"- 1.300,00"`,
+  ].join('\n')
+  const statement = { name: 'Banco_2030-01-06.csv', mimeType: 'text/csv', buffer: Buffer.from(file) }
+  await page.getByLabel('Fatura para o Jarvis').setInputFiles(statement)
+
+  // Confere antes de gravar: nome e vencimento saem do arquivo.
+  const preview = page.getByRole('dialog', { name: 'Conferir a fatura' })
+  await expect(preview.getByLabel('Cartão')).toHaveValue('Banco')
+  await expect(preview.getByLabel('Vencimento', { exact: true })).toHaveValue('2030-01-06')
+  await expect(preview).toContainText('R$ 70,50')
+  await preview.getByRole('button', { name: 'Gravar a fatura' }).click()
+  await expect(preview).toBeHidden()
+
+  await expect(page.getByRole('list', { name: 'Vale atenção' })).toContainText('Atraso custou R$ 8,00')
+  const next = page.getByRole('list', { name: 'Próximas faturas' }).getByRole('listitem')
+  await expect(next).toHaveCount(2)
+  await expect(next.first()).toContainText('R$ 50,00')
+
+  // Corrigir a categoria vale também em Finanças.
+  await page.getByRole('list', { name: 'Onde foi' }).getByRole('button', { name: /Quitanda Sol/ }).click()
+  await page.getByLabel('Categoria').fill('feira')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await open(page, 'Finanças')
+  await expect(page.getByRole('button', { name: /Quitanda Sol/ })).toContainText('feira')
+  await expect(page.getByRole('link', { name: /Faturas do cartão/ })).toContainText('R$ 50,00 em parcelas')
+
+  // O lembrete de pagar, e o erro claro para o arquivo errado.
+  await page.getByRole('link', { name: /Faturas do cartão/ }).click()
+  await page.getByLabel('Arquivo da fatura').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') })
+  await expect(page.getByRole('alert')).toContainText('PDF ainda não leio')
+  await page.keyboard.press('Escape')
+  await open(page, 'Tarefas')
+  await expect(page.getByRole('checkbox', { name: 'Concluir “Pagar a fatura Banco”' })).toBeVisible()
+})
