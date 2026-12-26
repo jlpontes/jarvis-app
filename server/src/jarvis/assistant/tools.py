@@ -1,5 +1,6 @@
 """Transforma as ações dos módulos em ferramentas para a IA."""
 
+import re
 from datetime import date
 from decimal import Decimal
 from enum import Enum
@@ -106,3 +107,32 @@ def describe_changes(args: BaseModel) -> list[str]:
         for name in fields
         if name in args.model_fields_set and name != "id"
     ]
+
+
+# A descrição de uma ação ensina a IA; o cartão fala com a pessoa. Aqui, só onde a primeira parte
+# da descrição não serve de título.
+CARD_TITLES = {
+    "agenda.faltar": "Registra uma falta",
+    "avisos.configurar": "Muda os avisos do dia",
+    "financas.add": "Registra um lançamento",
+    "investimentos.atualizar": "Atualiza o saldo de um investimento",
+    "investimentos.movimentar": "Registra um aporte ou uma retirada",
+    "investimentos.novo": "Cadastra um investimento",
+    "mac.volume": "Muda o volume do Mac",
+    "planejamento.atualizar_liberdade": "Atualiza a meta de liberdade",
+    "planejamento.nova_conta": "Cadastra uma conta ou receita fixa",
+    "planejamento.pagar_conta": "Marca uma conta fixa como paga",
+    "rotina.corrigir": "Corrige o registro de um hábito",
+    "rotina.lembrar": "Muda o aviso de um hábito",
+    "rotina.modo": "Muda o modo do dia",
+    "rotina.registrar": "Registra um hábito",
+}
+_LOUD = re.compile(r"\b[A-ZÀ-Ú]{4,}\b")
+
+
+def card_title(module: str, action: str, description: str) -> str:
+    """ "Marca um compromisso na agenda: consulta, aula..." → "Marca um compromisso na agenda"."""
+    if title := CARD_TITLES.get(f"{module}.{action}"):
+        return title
+    first = re.split(r"\s*[:.(“]", description, maxsplit=1)[0].strip().rstrip(",")
+    return _LOUD.sub(lambda word: word[0].lower(), first)

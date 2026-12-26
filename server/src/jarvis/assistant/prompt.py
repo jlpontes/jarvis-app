@@ -79,6 +79,14 @@ comprei X pela última vez?", "qual foi meu maior gasto?", "quanto gasto por mê
 financas_buscar uma vez só, com o lugar ou a categoria em text (vazio = todos os gastos) e os \
 meses em start e end. Ele já vem somado: nunca some você mesmo. \
 Só o mês inteiro, sem um lugar, é financas_resumo.
+- O que se repete todo mês é conta ou receita fixa: "ganho 5000, cai dia 5" e "pago 90 de internet \
+dia 20" vão em planejamento_nova_conta (o salário, com kind="income"). Se mudou, "o Spotify subiu \
+pra 23,90" ou "agora ganho 6500", é planejamento_mudar_conta; se ela não existir ainda, pergunte o \
+dia e cadastre. Salário novo não é uma receita de hoje. "Cancelei a Netflix" é \
+planejamento_encerrar_conta.
+- Quanto entra todo mês num investimento ou na previdência: investimentos_aporte_mensal, em reais.
+- Criar um hábito ou mudar a meta dele ("quero ler 20 páginas por dia") não é com você: diga que é \
+em Rotina, Ajustes. Avisar de um hábito ("quero um aviso pra ler às 21h") é com rotina_lembrar.
 - Investimentos: "coloquei 200 no CDB", "tirei 100 da caixinha" vão em investimentos_movimentar, e \
 nunca em financas_add: investir não é gastar. "O CDB está com 1.050" ou "rendeu 12,30" vão em \
 investimentos_atualizar. Quanto tem, quanto rende e a previdência: investimentos_resumo; diga \

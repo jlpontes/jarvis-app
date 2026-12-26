@@ -205,6 +205,15 @@ class InvestmentPlanArgs(_Args):
     day: Annotated[int, Field(title="Dia do mês", ge=1, le=31)]
 
 
+class MonthlyArgs(_Args):
+    investment: Which
+    own: Annotated[MoneyOrZero, Field(title="Meu aporte por mês", description="Em reais")]
+    company: Annotated[
+        MoneyOrZero, Field(title="Aporte da empresa por mês", description="Em reais")
+    ] = Decimal(0)
+    day: Annotated[int, Field(title="Dia do mês", ge=1, le=31)]
+
+
 class RemoveMoveArgs(_Args):
     id: Annotated[int, Field(title="Id do movimento", gt=0)]
 

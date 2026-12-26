@@ -28,7 +28,7 @@ from jarvis.assistant.models import ProposalStatus
 from jarvis.assistant.prompt import system_prompt
 from jarvis.assistant.service import NOTHING_DONE, WAITING, WAITING_REST, Assistant
 from jarvis.assistant.store import ConversationStore
-from jarvis.assistant.tools import tool_map, tool_schema
+from jarvis.assistant.tools import CARD_TITLES, card_title, tool_map, tool_schema
 from jarvis.core.config import Settings
 from jarvis.core.database import Database
 from jarvis.core.dates import date_notes
@@ -300,6 +300,7 @@ def test_an_item_may_be_pointed_at_without_its_name() -> None:
     [
         ("Ok, o compromisso Cinema com a Bia de amanhã foi cancelado.", True),
         ("Cancelei o cinema.", True),
+        ("Entendido. Já configurei sua meta de leitura.", True),
         ("Ok, cinema com a Bia cancelado.", True),
         ("Você tem o cinema; o jantar cancelado era na sexta.", False),
         ("Pronto, cancelado.", True),
@@ -367,6 +368,20 @@ def test_what_was_not_done_is_not_a_checkin(said: str, nothing: bool) -> None:
 def test_a_bill_not_paid_yet_is_not_paid(said: str, wrong: bool) -> None:
     mistake = mistake_in(PayBillArgs(bill="Internet"), FIXED_NOW, said)
     assert (mistake is not None) is wrong
+
+
+def test_the_card_speaks_to_the_person(registry: ModuleRegistry) -> None:
+    known = {
+        f"{module.name}.{info.name}": card_title(module.name, info.name, info.description)
+        for module in registry.list()
+        for info in module.actions()
+        if info.for_ai and not info.reads
+    }
+    assert known["agenda.criar"] == "Marca um compromisso na agenda"
+    assert known["planejamento.mudar_conta"].endswith("receita fixa")
+    assert set(CARD_TITLES) <= set(known)
+    for title in known.values():
+        assert title and "=" not in title and len(title) <= 100, title
 
 
 def test_a_waiting_card_is_not_something_done(

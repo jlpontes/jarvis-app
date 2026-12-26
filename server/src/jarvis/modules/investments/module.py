@@ -33,6 +33,7 @@ from jarvis.modules.investments.models import (
     InvestmentMoveArgs,
     InvestmentPlanArgs,
     InvestmentUpdateArgs,
+    MonthlyArgs,
     Move,
     MoveKind,
     NewInvestmentArgs,
@@ -303,7 +304,7 @@ class InvestmentsModule(Module):
         return move.model_dump(mode="json") if move else None
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
-        if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs):
+        if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs | MonthlyArgs):
             row = self._find(ctx, args.investment)
             rates = Cdi(InvestmentRepository(ctx.db).rates())
             return _line(self._investment(ctx, row, rates))
@@ -449,6 +450,20 @@ class InvestmentsModule(Module):
         extra = f" mais {format_brl(company)} da empresa" if company else ""
         return self._done(
             ctx, f"{row.name}: {format_brl(own)}{extra}, todo dia {args.day}, a partir de amanhã."
+        )
+
+    @action(
+        "aporte_mensal",
+        "Define quanto entra TODO mês num investimento, da pessoa e da empresa: “ponho 300 por mês"
+        " na previdência e a empresa mais 300, dia 5”",
+        args=MonthlyArgs,
+        result=Portfolio,
+    )
+    def aporte_mensal(self, ctx: Context, args: MonthlyArgs) -> Response[Portfolio]:
+        row = self._find(ctx, args.investment)
+        return self.aporte_automatico(
+            ctx,
+            InvestmentPlanArgs(id=row.id, own=args.own, company=args.company, day=args.day),
         )
 
     @action(

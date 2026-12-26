@@ -7,9 +7,11 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from jarvis.core.clock import NUMBER_WORDS, clocks_in
+from jarvis.core.clock import NUMBER_WORDS, clocks_in, spans_in
+from jarvis.core.dates import days_in, weeks_in
+from jarvis.core.spoken import cents_said, numbers_said, totals_said
 from jarvis.core.text import plain
-from jarvis.modules.agenda.models import CreateArgs
+from jarvis.modules.agenda.models import AbsenceArgs, CreateArgs
 from jarvis.modules.finance.models import AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
 from jarvis.modules.investments.models import (
@@ -18,7 +20,7 @@ from jarvis.modules.investments.models import (
     NewInvestmentArgs,
 )
 from jarvis.modules.planning.models import NewBillArgs, PayBillArgs
-from jarvis.modules.routine.models import CheckinArgs
+from jarvis.modules.routine.models import CheckinArgs, ChooseModeArgs, RemindArgs
 from jarvis.modules.tasks.models import AddTaskArgs
 
 _NUMBER = re.compile(r"(\d[\d.,]*)\s*(mil\b|k\b)?", re.IGNORECASE)
@@ -37,6 +39,9 @@ def amounts_in(text: str) -> set[Decimal]:
         except ValueError:
             continue
         found.add(amount * 1000 if thousand else amount)
+    found |= {*numbers_said(text), *totals_said(text)}
+    if cents := cents_said(text):
+        found.add(cents[1])
     if (times := _TIMES.search(plain(text))) and (count := int(times[1])) > 1:
         found |= {(amount / count).quantize(Decimal("0.01")) for amount in found}
     return found
@@ -54,6 +59,7 @@ def quantities_in(text: str) -> set[int]:
     said = plain(text)
     found = {int(n) for n in re.findall(r"\d+", said)}
     found |= {n for word, n in NUMBER_WORDS.items() if re.search(rf"\b{word}\b", said)}
+    found |= {span.minutes for span in spans_in(text)}
     if "meia hora" in said:
         found.add(30)
     if "hora e meia" in said:
@@ -116,6 +122,7 @@ def _clocks_said(user_texts: Iterable[str], now: datetime) -> set[str]:
     """As horas da conversa e, com um "1 hora antes", também as que saem dessa conta."""
     user_texts = list(user_texts)
     said = {o for text in user_texts for c in clocks_in(text, now) for o in c.options}
+    said |= {o for text in user_texts for span in spans_in(text) for o in span.options}
     leads = [lead for text in user_texts if (lead := _earlier(text))]
     return said | {_back(clock, lead) for clock in said for lead in leads}
 
@@ -236,7 +243,40 @@ def says_later(said: str) -> bool:
     return bool(_WILL.search(text)) and not _PAST.search(text)
 
 
-def mistake_in(args: BaseModel, now: datetime, said: str = "") -> str | None:
+def _another_day(said: str, today: date) -> bool:
+    days = [day.after for day in days_in(said, today)]
+    return bool(weeks_in(said, today) or days) and today not in days
+
+
+_DAY_WORDS = re.compile(r"\b(primeiro|quinto|ultimo|util|(fim|final|comeco|inicio) do mes)\b")
+
+
+def _says_day(day: int, texts: Iterable[str]) -> bool:
+    return any(
+        str(day) in re.findall(r"\d+", text)
+        or Decimal(day) in numbers_said(text)
+        or _DAY_WORDS.search(plain(text))
+        for text in texts
+    )
+
+
+def _other_absence(args: AbsenceArgs, said: str, today: date) -> str | None:
+    """ "Faltei hoje" não pode virar falta na aula de segunda."""
+    cited = {day for found in days_in(said, today) for day in (found.after, found.before) if day}
+    if not args.missed or not cited or args.date in cited:
+        return None
+    return (
+        "a pessoa falou de um dia, e a falta seria em outro. Chame com date igual ao dia citado;"
+        " se nesse dia não há aula na agenda, diga isso e pergunte qual foi"
+    )
+
+
+_STOP = re.compile(r"\b(par[ae] de|parar|desliga\w*|tir[ae]r?|nao|chega|cancela|remov\w+)\b")
+
+
+def mistake_in(
+    args: BaseModel, now: datetime, said: str = "", earlier: Iterable[str] = ()
+) -> str | None:
     """Erro certo, que a IA deve corrigir antes de executar. "Quinta gastei 60" é a que passou."""
     if isinstance(args, PayBillArgs) and (says_not_done(said) or says_later(said)):
         return (
@@ -248,6 +288,14 @@ def mistake_in(args: BaseModel, now: datetime, said: str = "") -> str | None:
             "a pessoa disse que NÃO fez, e não há nada a registrar. Responda numa frase leve, sem"
             " cobrar e sem dizer que anotou"
         )
+    if type(args) is NewBillArgs and said and not _says_day(args.day, [said, *earlier]):
+        return "a pessoa não disse o dia do vencimento. Pergunte, sem cadastrar nada"
+    if isinstance(args, AbsenceArgs) and (wrong := _other_absence(args, said, now.date())):
+        return wrong
+    if isinstance(args, RemindArgs) and args.time is None and not _STOP.search(plain(said)):
+        return "sem hora, isto DESLIGA o aviso. Pergunte a que horas, se a pessoa quer ser avisada"
+    if isinstance(args, ChooseModeArgs) and args.date is None and _another_day(said, now.date()):
+        return "a pessoa falou de outro dia. Chame de novo com date, e until se for um período"
     if isinstance(args, AddTransactionArgs) and args.date and args.date > now.date():
         return (
             f"{args.date.isoformat()} ainda não chegou. Se o dinheiro já foi gasto ou recebido, "
@@ -266,6 +314,8 @@ def mistake_in(args: BaseModel, now: datetime, said: str = "") -> str | None:
 
 
 _SAYS_DONE = re.compile(
+    r"\b(aumentei|reduzi|troquei|corrigi|cadastrei|adiei|coloquei"
+    r"|configurei|defini|salvei|guardei|esqueci)\b|"
     r"\b(anotei|registrei|adicionei|criei|lancei|marquei|conclu[ií]|editei|mudei|alterei|atualizei"
     r"|apaguei|removi|exclu[ií]|abri|agendei|cancelei|desmarquei|remarquei)\b"
     # "O cinema de amanhã foi cancelado." Só estes: "foi registrado ontem" pode ser uma consulta.
@@ -292,7 +342,7 @@ _SAYS_WAITING = re.compile(
 
 
 def says_done(reply: str) -> bool:
-    return bool(_SAYS_DONE.search(reply))
+    return bool(_SAYS_DONE.search(reply) or _SAYS_ALREADY.search(reply))
 
 
 def says_waiting(reply: str) -> bool:

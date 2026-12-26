@@ -3,6 +3,7 @@
 import re
 from dataclasses import asdict
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from jarvis.core.command import Arguments, Command, Response
@@ -10,7 +11,7 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import plain
-from jarvis.modules.finance.models import DEFAULT_CATEGORY, Kind
+from jarvis.modules.finance.models import DEFAULT_CATEGORY, STARTER_CATEGORIES, Kind
 from jarvis.modules.finance.money import format_brl, to_cents
 from jarvis.modules.finance.places import guess_category, place_key
 from jarvis.modules.finance.repository import TransactionRepository
@@ -20,6 +21,7 @@ from jarvis.modules.planning.models import (
     BillArgs,
     BillMonthArgs,
     BudgetArgs,
+    ChangeBillArgs,
     EditBillArgs,
     Freedom,
     FreedomArgs,
@@ -168,20 +170,42 @@ class PlanningModule(Module):
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         repo = PlanningRepository(ctx.db)
-        if isinstance(args, BillArgs):
+        if isinstance(args, BillArgs | ChangeBillArgs):
             row = _find(ctx, args.bill)
             return f"{row.name}, {format_brl(row.amount_cents)}, dia {row.day}"
         if isinstance(args, EditBillArgs):
             return self.describe_target(ctx, BillArgs(bill=str(args.id)))
         if isinstance(args, BudgetArgs):
+            self._refuse_place(ctx, args.category)
             limit = repo.budgets().get(args.category)
             return f"{args.category}: {format_brl(limit) if limit else 'sem limite'}"
         if isinstance(args, FreedomArgs):
+            self._refuse_empty(args)
             return freedom_text(freedom(ctx))
         return None
 
+    @staticmethod
+    def _refuse_empty(args: FreedomArgs) -> None:
+        if not args.model_fields_set:
+            raise JarvisError("Diga quanto tem guardado, a meta em meses ou o custo de um mês.")
+
+    @staticmethod
+    def _refuse_place(ctx: Context, category: str) -> None:
+        """Um limite para "iFood" nunca contaria nada: iFood é um lugar, da alimentação."""
+        used = TransactionRepository(ctx.db).categories()
+        known = [*used, *PlanningRepository(ctx.db).budgets(), *STARTER_CATEGORIES]
+        if plain(category) in map(plain, known):
+            return
+        belongs = guess_category(category)
+        where = (
+            f"Esse lugar é da categoria {belongs}: ofereça o limite nela"
+            if belongs != DEFAULT_CATEGORY
+            else f"As que existem: {', '.join(dict.fromkeys(known))}"
+        )
+        raise JarvisError(f"“{category}” não é uma categoria. {where}.")
+
     def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
-        if isinstance(args, BillArgs | PayBillArgs):
+        if isinstance(args, BillArgs | PayBillArgs | ChangeBillArgs):
             return {**sent, "bill": f"#{_find(ctx, args.bill).id}"}
         return sent
 
@@ -307,6 +331,30 @@ class PlanningModule(Module):
                 )
             )
         return self._done(ctx, f"Conta corrigida: {args.name}.")
+
+    @action(
+        "mudar_conta",
+        "Muda o valor ou o dia de uma conta ou receita FIXA: “o Spotify subiu pra 23,90”, “agora"
+        " ganho 6500”",
+        args=ChangeBillArgs,
+        result=Overview,
+    )
+    def mudar_conta(self, ctx: Context, args: ChangeBillArgs) -> Response[Overview]:
+        row = _find(ctx, args.bill)
+        self.editar_conta(
+            ctx,
+            EditBillArgs(
+                id=row.id,
+                name=row.name,
+                amount=args.amount or Decimal(row.amount_cents) / 100,
+                day=args.day or row.day,
+                kind=row.kind,
+                category=row.category,
+                on_card=row.on_card,
+            ),
+        )
+        row = _find(ctx, str(row.id))
+        return self._done(ctx, f"{row.name}: {format_brl(row.amount_cents)}, todo dia {row.day}.")
 
     @staticmethod
     def _settle(ctx: Context, row: BillRow, *, renamed: bool) -> None:
@@ -457,8 +505,7 @@ class PlanningModule(Module):
         result=Overview,
     )
     def atualizar_liberdade(self, ctx: Context, args: FreedomArgs) -> Response[Overview]:
-        if not args.model_fields_set:
-            raise JarvisError("Diga quanto tem guardado, a meta em meses ou o custo de um mês.")
+        self._refuse_empty(args)
         repo = PlanningRepository(ctx.db)
         with ctx.db.transaction():
             goal, cost = repo.settings()

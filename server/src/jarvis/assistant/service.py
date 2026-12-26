@@ -25,6 +25,7 @@ from jarvis.assistant.prompt import situation, system_prompt
 from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import (
     ToolMap,
+    card_title,
     clean_arguments,
     describe_changes,
     tool_map,
@@ -35,6 +36,8 @@ from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError, friendly_validation_message
 from jarvis.core.module import Context, Undo
 from jarvis.core.registry import ModuleRegistry
+from jarvis.core.spoken import cents_said
+from jarvis.modules.finance.money import format_brl
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +48,8 @@ _BY_NAME = {
     ("tarefas", "remover"),
     ("agenda", "editar"),
     ("agenda", "remover"),
+    ("memoria", "editar"),
+    ("memoria", "esquecer"),
 }
 MAX_ROUNDS = 6  # idas e voltas com a IA numa pergunta
 MAX_ACTIONS = 15  # ações numa pergunta
@@ -255,7 +260,7 @@ class Assistant:
             return {**result, "content": f"Erro: {message}"}
 
         args = without_invented_time(args, work.user_texts, ctx.local_now)
-        if mistake := mistake_in(args, ctx.local_now, work.user_texts[0]):
+        if mistake := mistake_in(args, ctx.local_now, *_said(work)):
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}
@@ -294,7 +299,12 @@ class Assistant:
             if module:  # o nome pode passar a ser de outro item até a pessoa aprovar
                 cmd.args = module.pin(ctx, args, cmd.args)
             proposal_id = store.propose(
-                work.turn_id, cmd, info.description, target, describe_changes(args), ctx.now
+                work.turn_id,
+                cmd,
+                card_title(module_name, info.name, info.description),
+                target,
+                describe_changes(args),
+                ctx.now,
             )
             work.proposed += 1
             note = _PROPOSAL_NOTE[ProposalStatus.pending]
@@ -465,9 +475,16 @@ class Assistant:
         return turn
 
 
+def _said(work: _Work) -> tuple[str, list[str]]:
+    return work.user_texts[0], work.user_texts[1:]
+
+
 def _with_dates(text: str, ctx: Context) -> str:
-    notes = date_notes(text, ctx.local_now)
-    return f"{text}\n\n[Datas e horas desta mensagem, já calculadas: {notes}]" if notes else text
+    if notes := date_notes(text, ctx.local_now):
+        notes = f"\n\n[Datas e horas desta mensagem, já calculadas: {notes}]"
+    if cents := cents_said(text):
+        notes += f"\n\n[{cents[0]} é um valor só: {format_brl(int(cents[1] * 100))}]"
+    return text + notes
 
 
 def _without_marks(messages: list[Message]) -> list[Message]:

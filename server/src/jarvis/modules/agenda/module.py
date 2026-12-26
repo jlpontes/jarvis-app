@@ -209,6 +209,7 @@ def event_line(event: Event) -> str:
 def _dated_line(event: Event, year: bool = False) -> str:
     owner = f"#{event.id}" if event.id else f"[{event.source}, só leitura]"
     weekly = ", toda semana" if event.weekly else ", todo ano" if event.yearly else ""
+    weekly += f" até {event.until:%d/%m/%Y}" if event.weekly and event.until else ""
     form = "%d/%m/%Y" if year else "%d/%m"
     weekly += ", mas neste dia NÃO tem" if event.skipped else ""
     return (

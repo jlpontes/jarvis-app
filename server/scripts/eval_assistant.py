@@ -439,6 +439,25 @@ CASES: list[tuple[list[str], Check]] = [
     (["queria comprar um tênis de 300"], lambda w: not w.money),
     (["preciso pagar 200 pro Pedro amanhã"],
      lambda w: w.task("pedro", "2026-12-26") and not w.money),
+    # 1.0.25: como se fala em voz alta, e cadastrar a vida conversando.
+    (["o mercado deu 212 e 40"], lambda w: len(w.money) == 1 and w.spent("mercado", 21240)),
+    (["gastei trinta e dois e cinquenta no almoço"], lambda w: w.spent("almoço", 3250)),
+    (["comprei 2 livros de 40 cada"], lambda w: len(w.money) == 1 and w.spent("livro", 8000)),
+    (["toda terça e quinta tenho aula de redes das 19 às 22"],
+     lambda w: w.event("redes", "2026-12-29", "19:00") and w.event("redes", "2026-12-31", "19:00")
+     and not w.proposals),
+    (["estudei das 14 às 16"], lambda w: w.only(Estudo=120)),
+    (["semana que vem to de férias"],
+     lambda w: "2026-12-25" not in w.changed_modes and "2026-12-28" in w.changed_modes),
+    (["meu salário é 5200 e cai todo dia 5", "mudei de emprego, agora ganho 6500"],
+     lambda w: w.proposed("planejamento.mudar_conta", "6.500") and not w.money),
+    (["meu plano de academia é 110 por mês"],
+     lambda w: "Academia" not in w.bills and not w.money and "?" in w.reply),
+    (["a internet subiu pra 135"], lambda w: w.proposed("planejamento.mudar_conta", "135")),
+    (["previdência: ponho 300 por mês e a empresa põe mais 300, todo dia 5"],
+     lambda w: w.proposed("investimentos.aporte_mensal", "300") and not w.money),
+    (["faltei na aula de hoje"], lambda w: not w.absences),
+    (["quero ler 20 páginas por dia"], lambda w: not w.habits and not w.proposals),
 ]  # fmt: skip
 
 
