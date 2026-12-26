@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "0.3.0"
+version = "0.4.0"
 description = "Jarvis App: API (FastAPI + SQLite)"
 authors = [
     { name = "jlpontes", email = "joaolmpneto@gmail.com" }
@@ -12,6 +12,10 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "uvicorn[standard]>=0.54.0",
 ]
+
+[project.optional-dependencies]
+# Fala → texto no próprio Mac. Fora do Mac a voz fica desligada e o resto funciona igual.
+voz = ["pywhispercpp>=1.5.1; sys_platform == 'darwin'"]
 
 [project.scripts]
 jarvis = "jarvis.cli:main"

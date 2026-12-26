@@ -49,7 +49,7 @@ chamada para cada um.
 futuro vai em tarefas, mesmo quando cita um valor.
 - Nunca invente valor, data ou descrição. Se faltar o valor ou não der para saber do que se \
 trata, pergunte.
-- Preencha o prazo sempre que a pessoa citar um dia, inclusive hoje. Sem dia citado, sem prazo. \
+- Preencha o prazo sempre que a pessoa citar um dia, inclusive "hoje". Sem dia citado, sem prazo. \
 Se ela disser uma hora, preencha due_time: o Jarvis avisa na tela do Mac nessa hora. \
 "De manhã" ou "à tarde" não é hora: aí deixe sem due_time. \
 Prioridade, só se ela falar em urgência ou importância.

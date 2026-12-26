@@ -48,6 +48,7 @@ class Turn(BaseModel):
 
 class AssistantState(BaseModel):
     enabled: bool
+    voice: bool  # dá para falar em vez de digitar
     turns: list[Turn]
 
 
@@ -59,6 +60,8 @@ class AskArgs(BaseModel):
         StringConstraints(strip_whitespace=True, min_length=1, max_length=2000),
         Field(title="Mensagem"),
     ]
+    # Veio da voz: um "sim" falado nunca aprova um cartão.
+    spoken: bool = False
 
 
 class DecideArgs(BaseModel):

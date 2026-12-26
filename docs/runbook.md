@@ -38,6 +38,12 @@ O banco anterior fica guardado como `pre-restore-*.db` na pasta de backups.
 - **"Não consegui falar com a IA local":** `brew services start ollama`.
 - **"O modelo não está instalado":** `ollama pull <modelo>`.
 - **A primeira resposta demora:** o modelo sai da memória 15 minutos depois do último uso.
+- **O microfone não aparece:** falta o modelo de voz em `~/.jarvis-app/models`. Rode `make install`
+  de novo, com internet.
+- **"O microfone está bloqueado":** libere no navegador (ícone ao lado do endereço) e em Ajustes do
+  Sistema → Privacidade e Segurança → Microfone.
+- **Voz robótica:** baixe uma voz "Premium" em Ajustes do Sistema → Acessibilidade → Conteúdo Falado
+  e escolha no alto-falante da Conversa.
 - **Os avisos não aparecem:** em *Ajustes do Sistema → Notificações → Jarvis*, permita os avisos (o
   macOS pergunta na primeira vez) e veja se o Foco não está ligado. Se a lista não tem "Jarvis",
   rode `make install` e depois o teste acima.

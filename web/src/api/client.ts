@@ -56,7 +56,7 @@ async function request(
     response = await fetchImpl(path, {
       ...init,
       credentials: 'same-origin',
-      headers: { accept: 'application/json', ...(init.body ? { 'content-type': 'application/json' } : {}) },
+      headers: { accept: 'application/json', ...(init.body && { 'content-type': init.body instanceof Blob ? init.body.type : 'application/json' }) },
     })
   } catch {
     throw new ApiError(UNREACHABLE, null)
@@ -125,14 +125,27 @@ export async function getAssistant(fetchImpl: Fetch = fetch): Promise<AssistantS
 }
 
 /** Pergunta ao Jarvis. Pode levar alguns segundos: a IA roda no próprio computador. */
-export async function ask(text: string, fetchImpl: Fetch = fetch): Promise<Turn> {
-  const args: Schemas['AskArgs'] = { text }
+export async function ask(text: string, spoken = false, fetchImpl: Fetch = fetch): Promise<Turn> {
+  const args: Schemas['AskArgs'] = { text, spoken }
   const { body } = await request('/api/assistant', { method: 'POST', body: JSON.stringify(args) }, fetchImpl)
   return (body as { data: Turn }).data
 }
 
 export async function clearAssistant(fetchImpl: Fetch = fetch): Promise<void> {
   await request('/api/assistant/clear', { method: 'POST' }, fetchImpl)
+}
+
+// --- Voz ---
+
+/** O microfone abriu: o servidor já vai carregando os modelos. */
+export async function prepareVoice(fetchImpl: Fetch = fetch): Promise<void> {
+  await request('/api/voice/prepare', { method: 'POST' }, fetchImpl)
+}
+
+/** Fala → texto, no próprio computador. Texto vazio = nenhuma fala no áudio. */
+export async function transcribe(audio: Blob, fetchImpl: Fetch = fetch): Promise<string> {
+  const { body } = await request('/api/voice/transcribe', { method: 'POST', body: audio }, fetchImpl)
+  return (body as { data: Schemas['Transcript'] }).data.text
 }
 
 // --- Sessão ---

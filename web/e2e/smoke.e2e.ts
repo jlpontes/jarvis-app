@@ -118,6 +118,32 @@ test('avisos: hora na tarefa e resumo do dia', async ({ page }, info) => {
   await expect(sheet.getByLabel('Resumo do dia (desligado)')).toBeVisible()
 })
 
+test('voz: ouve, manda para o Jarvis e mostra a resposta', async ({ page }) => {
+  // O Whisper não roda no teste: a transcrição é combinada. O microfone é o de mentira do Chrome.
+  await page.route('**/api/voice/prepare', (route) => route.fulfill({ json: { ok: true, message: '', data: null } }))
+  await page.route('**/api/voice/transcribe', async (route) => {
+    const audio = route.request().postDataBuffer()
+    expect(audio?.subarray(0, 4).toString()).toBe('RIFF')
+    await route.fulfill({ json: { ok: true, message: '', data: { text: 'gastei 32,50 no almoço' } } })
+  })
+  await page.route('**/api/assistant', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data.voice = true
+    return route.fulfill({ response, json: body })
+  })
+  await login(page)
+  await page.getByRole('button', { name: 'Falar em voz alta' }).click()
+  await expect(page.getByText('Ouvindo…')).toBeVisible()
+  await page.waitForTimeout(400)
+  await page.getByRole('button', { name: 'Terminar de falar' }).click()
+  await expect(page).toHaveURL(/\/conversa$/)
+  await expect(page.getByText('gastei 32,50 no almoço').last()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
+  await page.unrouteAll({ behavior: 'ignoreErrors' }) // a tela ainda pode estar buscando dados
+})
+
 test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ page }) => {
   await login(page)
   await open(page, 'Rotina')

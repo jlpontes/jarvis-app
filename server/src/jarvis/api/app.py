@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Request
 from fastapi import Response as HttpResponse
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, JsonValue
 
@@ -26,6 +27,9 @@ from jarvis.core.module import ActionInfo, Context
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules import build_registry
 from jarvis.modules.notices.module import NoticesModule
+from jarvis.modules.routine.repository import RoutineRepository
+from jarvis.voice.audio import MAX_BYTES
+from jarvis.voice.transcriber import Transcriber, WhisperTranscriber
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +45,10 @@ class LoginArgs(BaseModel):
 
 class Me(BaseModel):
     method: Literal["session", "token"]
+
+
+class Transcript(BaseModel):
+    text: str  # vazio = não ouvi fala nenhuma
 
 
 class ActionSchema(BaseModel):
@@ -140,11 +148,13 @@ def create_app(
     settings: Settings | None = None,
     registry: ModuleRegistry | None = None,
     model: ChatModel | None = None,
+    transcriber: Transcriber | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     registry = registry or build_registry(settings.mac_bin, settings.notifier_app)
     if model is None and settings.ai_model:
         model = OllamaModel(settings.ai_url, settings.ai_model)
+    transcriber = transcriber or WhisperTranscriber(settings.voice_model)
     assistant = Assistant(registry, model, settings.owner_name)
 
     if settings.env is Environment.production and (problems := settings.secret_problems()):
@@ -223,7 +233,11 @@ def create_app(
         ctx: Annotated[Context, Depends(get_context)],
         _: Annotated[AuthMethod, Depends(authenticate)],
     ) -> Response[AssistantState]:
-        state = AssistantState(enabled=assistant.enabled, turns=assistant.history(ctx))
+        state = AssistantState(
+            enabled=assistant.enabled,
+            voice=assistant.enabled and transcriber.available,
+            turns=assistant.history(ctx),
+        )
         return Response.success("Conversa.", state)
 
     @app.post(
@@ -234,7 +248,7 @@ def create_app(
         ctx: Annotated[Context, Depends(get_context)],
         _: Annotated[AuthMethod, Depends(authenticate)],
     ) -> Response[Turn]:
-        turn = assistant.ask(ctx, args.text)
+        turn = assistant.ask(ctx, args.text, spoken=args.spoken)
         return Response.success(turn.reply, turn)
 
     @app.post(
@@ -263,6 +277,47 @@ def create_app(
     ) -> Response[None]:
         assistant.clear(ctx)
         return Response.success("Conversa apagada.", None)
+
+    @app.post("/api/voice/prepare", operation_id="voice_prepare", tags=["voz"], responses=_ERRORS)
+    def voice_prepare(_: Annotated[AuthMethod, Depends(authenticate)]) -> Response[None]:
+        """O microfone abriu: carrega os modelos enquanto a pessoa fala."""
+        transcriber.prepare()
+        if isinstance(model, OllamaModel):
+            model.prepare()
+        return Response.success("Ouvindo.", None)
+
+    async def read_audio(
+        request: Request, _: Annotated[AuthMethod, Depends(authenticate)]
+    ) -> bytes:
+        """O corpo da requisição, sem nunca guardar mais que o limite na memória."""
+        body = bytearray()
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > MAX_BYTES:
+                raise ApiError(400, "Áudio longo demais: fale por até um minuto.")
+        return bytes(body)
+
+    @app.post(
+        "/api/voice/transcribe",
+        operation_id="voice_transcribe",
+        tags=["voz"],
+        responses=_ERRORS,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {"audio/wav": {"schema": {"type": "string", "format": "binary"}}},
+            }
+        },
+    )
+    async def voice_transcribe(
+        audio: Annotated[bytes, Depends(read_audio)],
+        ctx: Annotated[Context, Depends(get_context)],
+    ) -> Response[Transcript]:
+        # As palavras da casa ajudam o Whisper: "HQ" e "Jarvis" não são do dia a dia dele.
+        names = [habit.name for habit in RoutineRepository(ctx.db).habits()]
+        hint = ", ".join(["Jarvis", "rotina", "tarefa", *names]) + "."
+        text = await run_in_threadpool(transcriber.transcribe, audio, hint)
+        return Response.success(text or "Não ouvi nada.", Transcript(text=text))
 
     args_models: dict[str, type[BaseModel]] = {
         "/api/assistant": AskArgs,

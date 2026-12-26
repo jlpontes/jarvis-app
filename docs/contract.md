@@ -4,7 +4,7 @@ Este arquivo é a fonte da verdade da API. O app web só conhece este contrato. 
 em Python pode ser trocado pelo servidor C++ (ou rodar ao lado dele) sem mexer no front.
 Depois do M2, qualquer mudança aqui precisa do ok do João.
 
-**Versão:** 0.3.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
+**Versão:** 0.4.0. A suíte `server/tests/contract/` verifica este contrato por HTTP contra qualquer
 servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Rotas
@@ -17,9 +17,11 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `GET /api/me` | sim | ✅ M1 | `data: {method: "session" \| "token"}` |
 | `GET /api/modules` | sim | ✅ M1 | módulos, ações e o JSON Schema de argumentos e resultado |
 | `POST /api/{modulo}/{acao}` | sim | ✅ M1 | corpo = argumentos; resposta = `Response` |
-| `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, turns}`: se a IA está ligada e a conversa recente |
-| `POST /api/assistant` | sim | ✅ 0.1.0 | `{text}` → `Turn` |
+| `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
+| `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
+| `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
+| `POST /api/voice/transcribe` | sim | ✅ 0.4.0 | corpo `audio/wav` (mono, 16 bits, 16 kHz, até 60 s) → `{text}` |
 | `POST /api/assistant/clear` | sim | ✅ 0.1.0 | apaga a conversa (não mexe em tarefas nem finanças) |
 
 ## Formato `Response`
@@ -182,6 +184,8 @@ Precisa do programa `jarvis-mac` (`JARVIS_MAC_BIN`). Sem ele, as ações respond
   com `status` ∈ `pending | done | rejected | failed | expired`. Vencem em 24 h.
 - Aprovar executa exatamente o que foi mostrado. Responder duas vezes é 400.
 - "Sim" ou "não" sozinho, com uma única proposta aberta na última resposta, vale como tocar no cartão.
+- Com `spoken: true`, um "sim" **não** aprova: a proposta segue pendente.
+- `transcribe` com `text` vazio quer dizer que não havia fala. O áudio não é guardado.
 - Sem `JARVIS_AI_MODEL`, `enabled` é `false` e perguntar é 400. IA fora do ar também é 400.
 
 ## Rotas fora de `/api`

@@ -32,7 +32,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 (
   cd "$repo/server"
-  uv export --quiet --frozen --no-dev --no-emit-project -o "$work/requirements.txt"
+  uv export --quiet --frozen --no-dev --extra voz --no-emit-project -o "$work/requirements.txt"
   uv build --quiet --wheel -o "$work"
   uv venv --quiet --python "$(cat .python-version)" "$work/check" # falha aqui se faltar o Python
 )
@@ -46,6 +46,22 @@ if [ -x "$mac_bin" ]; then
   "$repo/deploy/mac/build_notifier.sh" "$home/Jarvis.app" "$port"
 else
   echo "    Aviso: jarvis-mac não encontrado; o Jarvis fica sem as mãos no Mac (veja o runbook)."
+fi
+
+# Voz: o Whisper roda aqui mesmo. O arquivo (574 MB) é baixado uma vez e conferido.
+voice="$home/models/ggml-large-v3-turbo-q5_0.bin"
+voice_sha="394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"
+if [ ! -f "$voice" ]; then
+  echo "    Baixando o modelo de voz (574 MB, só na primeira vez)"
+  mkdir -p "$home/models"
+  if curl -fL --retry 3 --progress-bar -o "$voice.part" \
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$(basename "$voice")" &&
+    echo "$voice_sha  $voice.part" | shasum -a 256 -c - >/dev/null; then
+    mv "$voice.part" "$voice"
+  else
+    rm -f "$voice.part"
+    echo "    Aviso: o modelo de voz não baixou direito. O resto funciona; rode de novo para tentar."
+  fi
 fi
 
 echo "3/5 Conferindo a configuração"
