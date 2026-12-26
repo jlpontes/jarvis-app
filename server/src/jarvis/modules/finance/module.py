@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.modules.finance import migrations
 from jarvis.modules.finance.models import (
     DEFAULT_CATEGORY,
@@ -65,6 +65,11 @@ class FinanceModule(Module):
     @staticmethod
     def _month(ctx: Context, args: MonthArgs) -> str:
         return args.month or f"{ctx.today:%Y-%m}"
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if action != "add":
+            return None
+        return lambda made: Command(module=self.name, action="remover", args={"id": made.id})
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, TransactionIdArgs | EditTransactionArgs):

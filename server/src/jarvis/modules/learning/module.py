@@ -4,10 +4,10 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import plain
 from jarvis.modules.learning import migrations
 from jarvis.modules.learning.models import (
@@ -60,6 +60,11 @@ class LearningModule(Module):
         if note is None:
             raise JarvisError(f"Anotação #{note_id} não encontrada.")
         return note
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if action != "anotar":
+            return None
+        return lambda made: Command(module=self.name, action="remover", args={"id": made.id})
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         return self._get(ctx, args.id).title if isinstance(args, IdArgs) else None

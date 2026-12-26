@@ -4,10 +4,10 @@ from collections.abc import Iterable, Iterator
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.models import Event
 from jarvis.modules.agenda.module import event_line, events_between
@@ -37,6 +37,7 @@ from jarvis.modules.routine.models import (
     SaveHabitArgs,
     SaveModeArgs,
     SaveRuleArgs,
+    TakeBackArgs,
     Unit,
     Week,
 )
@@ -157,6 +158,36 @@ class RoutineModule(Module):
         for version, sql in enumerate(migrations.ALL, start=1):
             db.migrate(self.name, version, sql)
 
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        repo = RoutineRepository(ctx.db)
+        if isinstance(args, CheckinArgs):
+            habit, day = pick(repo.habits(), args.habit, "o hábito"), args.date or ctx.today
+            before = Planner(repo, day, day).amount(day, habit.id)
+
+            def take_back(_: DayPlan) -> Command | None:
+                after = Planner(repo, day, day).amount(day, habit.id)
+                if after == before:
+                    return None
+                sent: Arguments = {
+                    "habit_id": habit.id,
+                    "date": day.isoformat(),
+                    "before": before,
+                    "after": after,
+                }
+                return Command(module=self.name, action="desfazer_registro", args=sent)
+
+            return take_back
+        if isinstance(args, ChooseModeArgs):
+            days = _range(ctx, args)
+            chosen = repo.chosen(days[0], days[-1])
+            span: Arguments = {"date": days[0].isoformat(), "until": days[-1].isoformat()}
+            if not chosen:
+                return lambda _: Command(module=self.name, action="modo_automatico", args=span)
+            if len(chosen) == len(days) and len(modes := set(chosen.values())) == 1:
+                old: Arguments = {**span, "mode": f"#{modes.pop()}"}
+                return lambda _: Command(module=self.name, action="modo", args=old)
+        return None
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, CorrectArgs | CheckinArgs):
             repo, day = RoutineRepository(ctx.db), args.date or ctx.today
@@ -258,6 +289,21 @@ class RoutineModule(Module):
             habit = pick(RoutineRepository(ctx.db).habits(), args.habit, "o hábito")
             amount = min(args.amount, 1) if habit.unit is Unit.check else args.amount
             return self._put(ctx, habit, day, amount)
+
+    @action(
+        "desfazer_registro",
+        "Volta um hábito ao que estava antes de um registro, se nada mudou depois",
+        args=TakeBackArgs,
+        result=DayPlan,
+        for_ai=False,
+    )
+    def desfazer_registro(self, ctx: Context, args: TakeBackArgs) -> Response[DayPlan]:
+        with ctx.db.transaction():
+            repo = RoutineRepository(ctx.db)
+            habit = pick(repo.habits(), f"#{args.habit_id}", "o hábito")
+            if Planner(repo, args.date, args.date).amount(args.date, habit.id) != args.after:
+                raise JarvisError(f"{habit.name} mudou depois disso. Corrija em Rotina.")
+            return self._put(ctx, habit, args.date, args.before)
 
     # --- Modo do dia ---
 

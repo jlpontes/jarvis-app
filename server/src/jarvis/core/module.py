@@ -36,6 +36,8 @@ class Context:
         return self.now.astimezone(self.tz)
 
 
+# Recebe o resultado da ação e devolve o comando que a desfaz (None = não há o que desfazer).
+type Undo = Callable[[Any], Command | None]
 type ActionHandler = Callable[[Any, Context, Any], Response[Any]]
 
 
@@ -127,6 +129,11 @@ class Module:
     def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
         """`sent` com o número do item no lugar do nome, para o ok valer só para ele."""
         return sent
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        """Como desfazer o que a IA vai fazer sozinha. Chamado ANTES da ação, para o módulo ver
+        como estava. None = esta ação não se desfaz com um toque."""
+        return None
 
     def actions(self) -> list[ActionInfo]:
         """As ações declaradas com @action, na ordem em que aparecem na classe."""

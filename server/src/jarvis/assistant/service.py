@@ -3,10 +3,12 @@
 import json
 import logging
 from dataclasses import dataclass, field
+from typing import Any
 
 from pydantic import ValidationError
 
 from jarvis.assistant.guards import (
+    asks_undo,
     doubt_about,
     false_claim,
     forgotten_time,
@@ -16,7 +18,7 @@ from jarvis.assistant.guards import (
     without_invented_time,
 )
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
-from jarvis.assistant.models import ActionDone, ProposalStatus, Turn
+from jarvis.assistant.models import ActionDone, ProposalStatus, Turn, UndoState
 from jarvis.assistant.prompt import situation, system_prompt
 from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import (
@@ -29,7 +31,7 @@ from jarvis.assistant.tools import (
 from jarvis.core.command import Command
 from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError, friendly_validation_message
-from jarvis.core.module import Context
+from jarvis.core.module import Context, Undo
 from jarvis.core.registry import ModuleRegistry
 
 log = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
 MAX_TOOL_TEXT = 6000
 
 NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+SPOKEN_UNDO = "Só a voz não apaga nada. Toque em Desfazer, na resposta acima."
 SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
 _CORRECTION = (
     "[Aviso do sistema: você disse {claim}, mas nenhuma ferramenta fez isso. Chame a ferramenta "
@@ -67,6 +70,7 @@ _PROPOSAL_NOTE = {
     ProposalStatus.failed: "A pessoa aprovou, mas deu erro.",
     ProposalStatus.expired: "O pedido venceu sem resposta. Nada mudou.",
 }
+_UNDONE_NOTE = "(Depois a pessoa desfez isto: não vale mais.)"
 
 
 @dataclass
@@ -113,6 +117,7 @@ class Assistant:
         previous = store.recent(MEMORY_TURNS)
 
         answered = self._answer_pending(ctx, store, previous, text, spoken)
+        answered = answered or self._undo_last(ctx, store, previous, text, spoken)
         if answered is not None:
             return answered
 
@@ -280,26 +285,44 @@ class Assistant:
                 note += f" Motivo: {doubt}."
             return {**result, "content": note, "proposal_id": proposal_id}
 
+        undo = None if info.reads else self._undo_for(ctx, module_name, info.name, args)
         response = self._registry.dispatch(cmd, ctx)
+        position = len(work.actions)
         work.actions.append(
             ActionDone(
-                module=module_name, action=info.name, ok=response.ok, message=response.message
+                module=module_name,
+                action=info.name,
+                ok=response.ok,
+                message=response.message,
+                reads=info.reads,
             )
         )
+        if response.ok and undo and (back := undo(response.data)):
+            store.keep_undo(work.turn_id, position, back, ctx.now)
         work.changed = work.changed or (response.ok and not info.reads)
         text = response.message if response.ok else f"Erro: {response.message}"
-        return {**result, "content": text[:MAX_TOOL_TEXT]}
+        return {**result, "content": text[:MAX_TOOL_TEXT], "position": position}
+
+    def _undo_for(self, ctx: Context, module_name: str, action: str, args: Any) -> Undo | None:
+        module = self._registry.get(module_name)
+        try:
+            return module.undo_for(ctx, action, args) if module else None
+        except JarvisError:  # a própria ação vai dar o mesmo erro, com a explicação
+            return None
 
     def _replay(self, store: ConversationStore, turns: list[Turn]) -> list[Message]:
         """Reconta as perguntas anteriores, com o destino que cada proposta teve depois."""
         messages: list[Message] = []
         for turn in turns:
             status = {p.id: p.status for p in turn.proposals}
+            undone = {i for i, a in enumerate(turn.actions) if a.undo is UndoState.done}
             messages.append({"role": "user", "content": turn.user_text})
             for message in store.trace(turn.id):
                 proposal_id = message.get("proposal_id")
                 if proposal_id in status:
                     message = {**message, "content": _PROPOSAL_NOTE[status[proposal_id]]}
+                if message.get("position") in undone:
+                    message = {**message, "content": f"{message['content']} {_UNDONE_NOTE}"}
                 messages.append(message)
             messages.append({"role": "assistant", "content": turn.reply})
         return _without_marks(messages)
@@ -336,6 +359,57 @@ class Assistant:
         assert turn is not None
         return turn
 
+    # --- Desfazer ---
+
+    def _undo_last(
+        self,
+        ctx: Context,
+        store: ConversationStore,
+        previous: list[Turn],
+        text: str,
+        spoken: bool,
+    ) -> Turn | None:
+        """Um "desfaz" puro logo depois de o Jarvis fazer algo vale como tocar em Desfazer."""
+        if not previous or not asks_undo(text):
+            return None
+        last = previous[-1]
+        ready = [i for i, a in enumerate(last.actions) if a.undo is UndoState.ready]
+        if not ready:
+            return None
+        turn_id = store.start_turn(text, ctx.now)
+        if spoken:
+            reply = SPOKEN_UNDO
+        else:
+            results: list[str] = []
+            for position in reversed(ready):
+                try:
+                    results.append(self._undo(ctx, store, last.id, position))
+                except JarvisError as exc:
+                    results.append(exc.message)
+            reply = "\n".join(results)
+        store.finish_turn(turn_id, reply, [], [])
+        turn = store.turn(turn_id)
+        assert turn is not None
+        return turn
+
+    def _undo(self, ctx: Context, store: ConversationStore, turn_id: int, position: int) -> str:
+        cmd = store.claim_undo(turn_id, position, ctx.now)
+        if cmd is None:
+            raise JarvisError("Isso já foi desfeito, ou passou do prazo de um dia.")
+        response = self._registry.dispatch(cmd, ctx)
+        if not response.ok:
+            store.release_undo(turn_id, position)
+            raise JarvisError(response.message)
+        return f"Desfeito. {response.message}"
+
+    def undo(self, ctx: Context, turn_id: int, position: int) -> tuple[str, Turn]:
+        store = ConversationStore(ctx.db)
+        store.expire(ctx.now)
+        message = self._undo(ctx, store, turn_id, position)
+        turn = store.turn(turn_id)
+        assert turn is not None
+        return message, turn
+
     def decide(self, ctx: Context, proposal_id: int, approve: bool) -> Turn:
         store = ConversationStore(ctx.db)
         store.expire(ctx.now)
@@ -364,5 +438,6 @@ def _with_dates(text: str, ctx: Context) -> str:
 
 
 def _without_marks(messages: list[Message]) -> list[Message]:
-    """`proposal_id` é anotação nossa; a IA não precisa dela."""
-    return [{k: v for k, v in message.items() if k != "proposal_id"} for message in messages]
+    """`proposal_id` e `position` são anotações nossas; a IA não precisa delas."""
+    marks = {"proposal_id", "position"}
+    return [{k: v for k, v in message.items() if k not in marks} for message in messages]

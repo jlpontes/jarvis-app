@@ -8,10 +8,10 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import plain
 from jarvis.modules.finance.money import format_brl, to_cents
 from jarvis.modules.investments import cdi, migrations
@@ -258,6 +258,33 @@ class InvestmentsModule(Module):
         # Só os nomes: com os valores aqui, a IA os confundia com o que a pessoa tem guardado.
         names = ", ".join(row.name for row in InvestmentRepository(ctx.db).all())
         return f"Investimentos: {names}" if names else None
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        repo = InvestmentRepository(ctx.db)
+        if isinstance(args, NewInvestmentArgs):
+            known = {row.id for row in repo.all()}
+
+            def remove(_: Portfolio) -> Command | None:
+                new = [row.id for row in repo.all() if row.id not in known]
+                if len(new) != 1:
+                    return None
+                return Command(module=self.name, action="remover", args={"id": new[0]})
+
+            return remove
+        if not isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs):
+            return None
+        row = self._find(ctx, args.investment)
+        before = {move.id for move in repo.moves().get(row.id, [])}
+
+        def remove_move(_: Portfolio) -> Command | None:
+            after = {move.id for move in repo.moves().get(row.id, [])}
+            # Um saldo novo no mesmo dia tomou o lugar do outro: não há como voltar.
+            if len(after - before) != 1 or before - after:
+                return None
+            sent: Arguments = {"id": (after - before).pop()}
+            return Command(module=self.name, action="remover_movimento", args=sent)
+
+        return remove_move
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, InvestmentMoveArgs | InvestmentUpdateArgs):

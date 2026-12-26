@@ -4,10 +4,10 @@ import re
 from datetime import date
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import plain
 from jarvis.modules.finance.models import DEFAULT_CATEGORY, Kind
 from jarvis.modules.finance.money import format_brl, to_cents
@@ -133,6 +133,27 @@ class PlanningModule(Module):
             return None
         listed = ", ".join(f"{b.name} ({format_brl(b.amount_cents)})" for b in waiting.values())
         return f"Contas fixas em aberto: {listed}"
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if isinstance(args, NewBillArgs):
+            before = {bill.id for bill in PlanningRepository(ctx.db).bills()}
+
+            def close(_: Overview) -> Command | None:
+                new = [b.id for b in PlanningRepository(ctx.db).bills() if b.id not in before]
+                if len(new) != 1:
+                    return None
+                sent: Arguments = {"bill": str(new[0])}
+                return Command(module=self.name, action="encerrar_conta", args=sent)
+
+            return close
+        if isinstance(args, PayBillArgs):
+            row = _find(ctx, args.bill)
+            return lambda made: Command(
+                module=self.name,
+                action="desfazer_pagamento",
+                args={"bill": str(row.id), "month": made.month},
+            )
+        return None
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         repo = PlanningRepository(ctx.db)

@@ -4,13 +4,15 @@ from typing import Any, Literal, cast
 
 from pydantic import BaseModel, Field, JsonValue, PrivateAttr
 
+type Arguments = dict[str, JsonValue]
+
 
 class Command(BaseModel):
     """O pedido: "módulo X, faça a ação Y com estes argumentos"."""
 
     module: str
     action: str
-    args: dict[str, JsonValue] = Field(default_factory=dict[str, JsonValue])
+    args: Arguments = Field(default_factory=dict[str, JsonValue])
 
 
 class Response[T](BaseModel):

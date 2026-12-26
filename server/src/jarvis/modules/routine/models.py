@@ -213,6 +213,13 @@ class CorrectArgs(_Args):
     date: Day = None
 
 
+class TakeBackArgs(_Args):
+    habit_id: Annotated[int, Field(title="Hábito", gt=0)]
+    date: Annotated[Date, Field(title="Dia")]
+    before: Annotated[int, Field(title="Quanto havia antes", ge=0, le=MAX_AMOUNT)]
+    after: Annotated[int, Field(title="Quanto ficou depois", ge=0, le=MAX_AMOUNT)]
+
+
 class DayRangeArgs(_Args):
     date: Day = None
     until: Annotated[

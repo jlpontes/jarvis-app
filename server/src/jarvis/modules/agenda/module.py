@@ -9,11 +9,11 @@ from typing import Any
 
 from pydantic import SecretStr, ValidationError
 
-from jarvis.core.command import Response
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.holidays import holiday
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda import feeds, migrations
 from jarvis.modules.agenda.models import (
@@ -242,6 +242,22 @@ class AgendaModule(Module):
             for h in holidays_between(ctx.today, end)
         ]
         return "Agenda dos próximos 7 dias: " + "; ".join(lines) if lines else None
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if action == "criar":
+            return lambda made: Command(module=self.name, action="remover", args={"id": made.id})
+        if not isinstance(args, AbsenceArgs) or not args.missed:
+            return None
+        before = {(plain(a.title), day) for a in attendance(ctx) for day in a.missed}
+
+        def present(made: Attendance) -> Command | None:
+            new = [day for day in made.missed if (plain(made.title), day) not in before]
+            if len(new) != 1:
+                return None
+            sent: Arguments = {"title": made.title, "date": new[0].isoformat(), "missed": False}
+            return Command(module=self.name, action="faltar", args=sent)
+
+        return present
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, SkipArgs):

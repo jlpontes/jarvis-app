@@ -3,10 +3,10 @@
 from datetime import date, timedelta
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.modules.tasks import migrations
 from jarvis.modules.tasks.models import (
     AddTaskArgs,
@@ -95,6 +95,11 @@ class TasksModule(Module):
             f"#{t.id} {t.title}" + (f" ({_when(t, ctx.today)})" if t.due_date else "")
             for t in tasks
         )
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if action != "add":
+            return None
+        return lambda made: Command(module=self.name, action="remover", args={"id": made.id})
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         if isinstance(args, TaskIdArgs | EditTaskArgs):

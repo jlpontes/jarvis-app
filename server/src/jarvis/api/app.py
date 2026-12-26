@@ -19,7 +19,7 @@ from jarvis.api.errors import ApiError, install_error_handlers
 from jarvis.api.headers import SecurityHeaders
 from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
-from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn
+from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn, UndoArgs
 from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
@@ -291,6 +291,21 @@ def create_app(
         return Response.success("Aprovado." if args.approve else "Recusado.", turn)
 
     @app.post(
+        "/api/assistant/undo",
+        operation_id="assistant_undo",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_undo(
+        args: UndoArgs,
+        ctx: Annotated[Context, Depends(get_context)],
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[Turn]:
+        """Desfaz algo que o Jarvis fez sozinho nesta conversa, até um dia depois."""
+        message, turn = assistant.undo(ctx, args.turn_id, args.position)
+        return Response.success(message, turn)
+
+    @app.post(
         "/api/assistant/clear",
         operation_id="assistant_clear",
         tags=["assistente"],
@@ -374,6 +389,7 @@ def create_app(
     args_models: dict[str, type[BaseModel]] = {
         "/api/assistant": AskArgs,
         "/api/assistant/decide": DecideArgs,
+        "/api/assistant/undo": UndoArgs,
     }
     for module in registry.list():
         for info in module.actions():

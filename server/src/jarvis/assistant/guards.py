@@ -282,6 +282,14 @@ _YES = {"sim", "ok", "pode", "pode sim", "sim pode", "confirmo", "confirma", "is
 _NO = {"nao", "nao pode", "cancela", "deixa", "deixa pra la", "nao precisa"}
 
 
+_UNDO = re.compile(r"(pode )?(desfaz|desfazer|desfaca)( isso| tudo| o que voce fez)?( por favor)?")
+
+
+def asks_undo(text: str) -> bool:
+    """Um "desfaz" puro. "Desfaz a consulta de terça" é outro pedido, e vai para a IA."""
+    return bool(_UNDO.fullmatch(" ".join(re.sub(r"[^\w\s]", " ", plain(text)).split())))
+
+
 def plain_answer(text: str) -> bool | None:
     """True para um "sim" puro, False para um "não" puro, None para qualquer outra coisa.
 

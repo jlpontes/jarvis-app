@@ -6,10 +6,10 @@ Só entra o que ela disse, e tudo aparece numa tela, para corrigir ou apagar.
 import re
 from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import plain
 from jarvis.modules.memory import migrations
 from jarvis.modules.memory.models import EditArgs, Fact, IdArgs, KeepArgs, ListArgs
@@ -69,6 +69,11 @@ class MemoryModule(Module):
         if fact is None:
             raise JarvisError(f"Não há nada guardado com o número {fact_id}.")
         return fact
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if not isinstance(args, KeepArgs) or MemoryRepository(ctx.db).same(args.text):
+            return None  # já estava lá: não foi esta frase que guardou
+        return lambda made: Command(module=self.name, action="esquecer", args={"id": made.id})
 
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         return self._get(ctx, args.id).text if isinstance(args, IdArgs | EditArgs) else None
