@@ -2,7 +2,7 @@
 
 import re
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from jarvis.core.dates import MONTHS
 from jarvis.core.errors import JarvisError
@@ -31,6 +31,13 @@ _SPLIT = re.compile(r"[^a-z0-9]+")
 _PART = re.compile(r"\s*\(\d+/\d+\)$")
 _BACK = "estorno: "  # como a fatura escreve
 _SMALL = {"de", "do", "da", "dos", "das", "no", "na", "em", "com", "o", "a", "os", "as", "e"}
+
+
+# "Quanto gasto por mês?" chega como text="gastos": é tudo, e não um lugar com esse nome.
+_ALL = {
+    *("tudo", "todo", "gasto", "despesa", "receita", "total", "geral", "dinheiro"),
+    *("mes", "dia", "ano", "media", "por", "meu"),
+}
 
 
 def _shop(item: Transaction) -> str:
@@ -92,6 +99,8 @@ def find(ctx: Context, args: FindArgs) -> Found:
         raise JarvisError("São meses demais: escolha até dez anos.")
     text = (args.text or "").strip() or None
     category = _category(repo, text)
+    if text and not category and _ALL.issuperset(_words(text)):
+        text = None
     found = [
         item
         for item in repo.between(start, end)
@@ -137,6 +146,14 @@ def find(ctx: Context, args: FindArgs) -> Found:
     )
 
 
+def _days(ctx: Context, data: Found) -> int:
+    """Quantos dias do período já passaram desde que a pessoa começou a anotar."""
+    first = TransactionRepository(ctx.db).first_day() or ctx.today
+    after = date.fromisoformat(f"{_shift(data.end, 1)}-01")
+    start = max(first, date.fromisoformat(f"{data.start}-01"))
+    return (min(ctx.today + timedelta(days=1), after) - start).days
+
+
 def _line(item: Transaction) -> str:
     return f"{item.date:%d/%m/%Y} {item.description}: {format_brl(item.amount_cents)}"
 
@@ -164,6 +181,10 @@ def found_text(ctx: Context, data: Found) -> str:
         lines.append(f"Fora do total, voltaram {format_brl(data.refunds_cents)} em estornos.")
     if data.average_cents is not None:
         lines.append(f"Média por mês completo: {format_brl(data.average_cents)}.")
+    if data.text is None and (days := _days(ctx, data)) > 1:
+        lines.append(
+            f"Média por dia: {format_brl(round(data.total_cents / days))}, em {days} dias."
+        )
     if len(data.months) > 1:
         spent = [f"{_name(m.month)} {format_brl(m.total_cents)}" for m in data.months]
         lines.append(f"Por mês: {'; '.join(spent)}.")

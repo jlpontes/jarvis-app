@@ -3,7 +3,7 @@
 import json
 import threading
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
@@ -14,11 +14,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.api.app import create_app
-from jarvis.assistant.guards import amounts_in, false_claim, plain_answer
+from jarvis.assistant.guards import (
+    amounts_in,
+    doubt_about,
+    false_claim,
+    forgotten_time,
+    mistake_in,
+    plain_answer,
+    unrelated,
+)
 from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool, ToolCall
 from jarvis.assistant.models import ProposalStatus
 from jarvis.assistant.prompt import system_prompt
-from jarvis.assistant.service import NOTHING_DONE, Assistant
+from jarvis.assistant.service import NOTHING_DONE, WAITING, WAITING_REST, Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import tool_map, tool_schema
 from jarvis.core.config import Settings
@@ -27,6 +35,9 @@ from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
+from jarvis.modules.planning.models import PayBillArgs
+from jarvis.modules.routine.models import CheckinArgs
+from jarvis.modules.tasks.models import AddTaskArgs
 from tests.conftest import FIXED_NOW, TEST_PASSWORD, Dispatch
 
 
@@ -272,6 +283,110 @@ def test_already_done_needs_someone_to_have_looked() -> None:
     assert false_claim(lie, changed=False, proposed=False, looked=True) is None
     ask = "Já foi concluída ou quer que eu marque?"
     assert false_claim(ask, changed=False, proposed=False) is None
+
+
+def test_an_item_may_be_pointed_at_without_its_name() -> None:
+    target = "sábado 26/12 20:00 Cinema com a Bia #1"
+    assert not unrelated(target, ["cancela o compromisso de amanhã"])
+    assert not unrelated(target, ["desmarca o evento de sábado à noite, por favor"])
+    assert not unrelated(target, ["desmarca o que eu tenho amanhã à noite"])
+    assert unrelated(target, ["cancela o compromisso do dentista"])
+    assert unrelated(target, ["cancela o jantar de amanhã"])
+    assert unrelated(target, ["oi"])
+
+
+@pytest.mark.parametrize(
+    ("reply", "false"),
+    [
+        ("Ok, o compromisso Cinema com a Bia de amanhã foi cancelado.", True),
+        ("Cancelei o cinema.", True),
+        ("Ok, cinema com a Bia cancelado.", True),
+        ("Você tem o cinema; o jantar cancelado era na sexta.", False),
+        ("Pronto, cancelado.", True),
+        ("Quer que eu veja se o cinema foi cancelado?", False),
+        ("Seu almoço foi registrado ontem.", False),
+    ],
+)
+def test_saying_it_was_canceled_is_a_claim(reply: str, false: bool) -> None:
+    claim = false_claim(reply, changed=False, proposed=False, looked=True)
+    assert (claim is not None) is false
+
+
+@pytest.mark.parametrize(
+    ("said", "time", "sure"),
+    [
+        ("amanhã tenho médico às 10h, me lembra 1 hora antes", "09:00", True),
+        ("amanhã tenho médico às 10h, me lembra uma hora e meia antes", "09:00", False),
+        ("amanhã tenho médico às 10h, me avisa 30 minutos antes", "09:30", True),
+        ("amanhã tenho médico às 10h, me avisa meia hora antes", "09:30", True),
+        ("amanhã tenho médico às 10h", "09:00", False),
+        ("amanhã tenho médico às 10h, me lembra 1 hora antes", "08:00", False),
+    ],
+)
+def test_an_hour_before_is_a_sum_and_not_a_guess(said: str, time: str, sure: bool) -> None:
+    args = AddTaskArgs(title="Médico", due_date=date(2030, 1, 10), due_time=time)
+    assert (doubt_about(args, [said], FIXED_NOW) is None) is sure
+
+
+@pytest.mark.parametrize(
+    ("said", "nothing"),
+    [
+        ("hoje não vou treinar", True),
+        ("não consegui estudar hoje, tô cansado", True),
+        ("pulei a academia", True),
+        ("hoje foi sem leitura", True),
+        ("não treinei, mas estudei 40 minutos", False),
+        ("treinei e não estudei", False),
+        ("treinei", False),
+        ("vou treinar amanhã", True),
+        ("quero registrar 30 minutos de leitura", False),
+        ("falta marcar a academia de hoje", False),
+        ("queria ter estudado hoje", True),
+        ("li 10 páginas, não precisa lembrar", False),
+        ("estudei 40 minutos sem parar", False),
+        ("esqueci de marcar que treinei ontem", False),
+        ("esqueci de tomar os suplementos", True),
+    ],
+)
+def test_what_was_not_done_is_not_a_checkin(said: str, nothing: bool) -> None:
+    mistake = mistake_in(CheckinArgs(habit="Academia"), FIXED_NOW, said)
+    assert (mistake is not None) is nothing
+
+
+@pytest.mark.parametrize(
+    ("said", "wrong"),
+    [
+        ("não paguei a internet ainda", True),
+        ("vou pagar a internet amanhã", True),
+        ("falta pagar a internet", True),
+        ("paguei a internet", False),
+        ("internet paga", False),
+        ("paguei a internet e vou pagar a luz amanhã", False),
+    ],
+)
+def test_a_bill_not_paid_yet_is_not_paid(said: str, wrong: bool) -> None:
+    mistake = mistake_in(PayBillArgs(bill="Internet"), FIXED_NOW, said)
+    assert (mistake is not None) is wrong
+
+
+def test_a_waiting_card_is_not_something_done(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("tarefas", "add", title="Comprar pão")
+    remove = ("tarefas_remover", {"id": 1})
+    only = assistant(registry, use(remove), say("Feito. Já removi da lista."))
+    assert only.ask(ctx, "tira o pão da lista").reply == WAITING
+    both = assistant(
+        registry, use(remove, ("tarefas_add", {"title": "Comprar leite"})), say("Anotei e removi.")
+    )
+    reply = both.ask(ctx, "tira o pão da lista e põe comprar leite").reply
+    assert reply == f"Anotei e removi. {WAITING_REST}"
+
+
+def test_a_forgotten_time_respects_the_hour_before() -> None:
+    args = AddTaskArgs(title="Médico", due_date=date(2030, 1, 10))
+    said = "amanhã tenho médico às 10h, me lembra 1 hora antes"
+    assert forgotten_time(args, said, FIXED_NOW) == "09:00"
 
 
 def test_a_false_claim_gets_one_chance_to_be_fixed(

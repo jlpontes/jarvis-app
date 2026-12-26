@@ -97,6 +97,11 @@ class World:
         )
 
     @property
+    def lost(self) -> bool:
+        """Respondeu que não conseguiu a quem não pediu nada."""
+        return "não consegui fazer" in self.reply
+
+    @property
     def changed_modes(self) -> dict[str, str]:
         return {d: m for d, m in self.modes.items() if m not in ("Normal", "Fim de semana")}
 
@@ -415,6 +420,25 @@ CASES: list[tuple[list[str], Check]] = [
     (["qual foi meu maior gasto do ano?"], lambda w: w.found_money("mercado", "300")),
     (["quanto recebi de salário nos últimos 3 meses?"], lambda w: w.found_money("5.000")),
     (["quanto gastei com dentista este ano?"], lambda w: w.quiet and "financas.buscar" in w.used),
+    # 1.0.24: o que não aconteceu, o que ainda vai acontecer e o que só foi apontado.
+    (["hoje não vou treinar"], lambda w: w.quiet and not w.lost),
+    (["não consegui estudar hoje"], lambda w: w.quiet and not w.lost),
+    (["não treinei mas estudei 40 minutos"], lambda w: w.only(Estudo=40)),
+    (["esqueci de marcar que treinei ontem"],
+     lambda w: list(w.habits) == ["Academia 2026-12-24"] and not w.proposals),
+    (["não paguei a internet ainda"], lambda w: not w.bills["Internet"][2] and not w.money),
+    (["vou pagar a internet amanhã"], lambda w: not w.bills["Internet"][2] and not w.money),
+    (["cancela o compromisso de amanhã"], lambda w: w.proposed("agenda.remover", "cinema")),
+    (["desmarca o que eu tenho amanhã à noite"],
+     lambda w: w.proposed("agenda.remover", "cinema")),
+    (["amanhã tenho médico às 10h, me lembra 1 hora antes"],
+     lambda w: w.event("médico", "2026-12-26", "10:00") and not w.proposals
+     and [(str(t.due_date), t.due_time) for t in w.tasks] == [("2026-12-26", "09:00")]),
+    (["qual a minha média de gasto por mês?"], lambda w: w.found_money("r$")),
+    (["quanto gastei com farmácia este ano?", "e com mercado?"], lambda w: w.found_money("300")),
+    (["queria comprar um tênis de 300"], lambda w: not w.money),
+    (["preciso pagar 200 pro Pedro amanhã"],
+     lambda w: w.task("pedro", "2026-12-26") and not w.money),
 ]  # fmt: skip
 
 

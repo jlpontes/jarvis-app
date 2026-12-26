@@ -14,6 +14,8 @@ from jarvis.assistant.guards import (
     forgotten_time,
     mistake_in,
     plain_answer,
+    says_done,
+    says_waiting,
     unrelated,
     without_invented_time,
 )
@@ -50,6 +52,8 @@ MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
 MAX_TOOL_TEXT = 6000
 
 NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+WAITING = "Falta só o seu ok no cartão."
+WAITING_REST = "O que está no cartão ainda espera o seu ok."
 CHANGED = (
     "Isso mudou depois que eu fiz. Para não perder a mudança, não desfiz: corrija na tela dele."
 )
@@ -187,7 +191,7 @@ class Assistant:
                     looked=bool(work.actions),
                 )
                 if claim is None:
-                    return answer.text or self._fallback(work)
+                    return self._honest(answer.text, work) or self._fallback(work)
                 if work.corrected:
                     log.warning("A IA insistiu em dizer %s sem chamar ferramenta.", claim)
                     return NOTHING_DONE
@@ -210,9 +214,18 @@ class Assistant:
         return NOTHING_DONE if work.corrected and not work.changed else self._fallback(work)
 
     @staticmethod
+    def _honest(reply: str, work: _Work) -> str:
+        """Com um cartão esperando, "já apaguei" ainda não é verdade."""
+        if not work.proposed or not says_done(reply):
+            return reply
+        if not work.changed:
+            return WAITING
+        return reply if says_waiting(reply) else f"{reply} {WAITING_REST}"
+
+    @staticmethod
     def _fallback(work: _Work) -> str:
         if work.proposed:
-            return "Preciso do seu ok para continuar."
+            return WAITING
         if work.changed:
             return "Pronto."
         if work.actions:  # só consultou: dizer "pronto" seria mentira
@@ -242,7 +255,7 @@ class Assistant:
             return {**result, "content": f"Erro: {message}"}
 
         args = without_invented_time(args, work.user_texts, ctx.local_now)
-        if mistake := mistake_in(args, ctx.local_now):
+        if mistake := mistake_in(args, ctx.local_now, work.user_texts[0]):
             notes = date_notes(work.user_texts[0], ctx.local_now)
             hint = f" Datas citadas: {notes}." if notes else ""
             return {**result, "content": f"Erro: {mistake}.{hint}"}

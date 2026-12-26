@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import threading
 import urllib.error
 import urllib.request
@@ -60,6 +61,7 @@ def _parse_calls(raw: object) -> list[ToolCall]:
     return calls
 
 
+_LEAK = re.compile(r"^\s*thought\s*\n", re.I)  # às vezes o marcador do raciocínio escapa
 _FORMAT_NUDGE = "[Sistema: chame a ferramenta no formato certo.]"
 
 # Sem isto, 6 de 8 leituras de imagem terminaram em espaços sem fim, até o limite (medido).
@@ -143,7 +145,7 @@ class OllamaModel:
         payload = self._post_until_readable(body)
         message: dict[str, Any] = payload.get("message") or {}
         return ModelReply(
-            text=str(message.get("content") or "").strip(),
+            text=_LEAK.sub("", str(message.get("content") or "")).strip(),
             tool_calls=_parse_calls(message.get("tool_calls")),
         )
 

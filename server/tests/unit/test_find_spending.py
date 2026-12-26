@@ -61,6 +61,15 @@ def test_everything_and_the_biggest(filled: Any) -> None:
     assert filled("financas", "buscar", kind="income").data.total_cents == 500000
 
 
+def test_all_is_not_a_place(filled: Any) -> None:
+    for text in ("tudo", "gastos", "gasto por mês", "despesas"):
+        response = filled("financas", "buscar", text=text, start="2026-09")
+        assert (response.data.text, response.data.count) == (None, 6), text
+    # De 1º de setembro a 26 de dezembro: o diário começou antes.
+    assert "Média por dia: R$ 2,29, em 117 dias." in response.message
+    assert "por dia" not in filled("financas", "buscar", text="ifood").message
+
+
 def test_plural_category_and_what_is_close(filled: Any) -> None:
     assert filled("financas", "buscar", text="as farmácias").data.count == 1
     assert filled("financas", "buscar", text="saúde").data.category == "saúde"
