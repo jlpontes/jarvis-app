@@ -15,6 +15,7 @@ import {
   Repeat,
   SlidersHorizontal,
   Sun,
+  Timer,
   TrendingUp,
   Wallet,
   type LucideIcon,
@@ -29,6 +30,7 @@ export const ACTIONS: Command[] = [
   { label: 'Nova tarefa', to: '/tarefas?novo=1', icon: CirclePlus, words: 'criar adicionar lembrete' },
   { label: 'Lançar gasto ou receita', to: '/financas?novo=1', icon: Receipt, words: 'novo dinheiro despesa paguei recebi' },
   { label: 'Marcar compromisso', to: '/agenda?novo=1', icon: CalendarPlus, words: 'novo evento agenda aula' },
+  { label: 'Começar um foco', to: '/hoje?foco=1', icon: Timer, words: 'estudar cronometro pomodoro concentrar tempo' },
   { label: 'Anotar aprendizado', to: '/aprendizado?novo=1', icon: Lightbulb, words: 'nova nota aprendi diario' },
 ]
 

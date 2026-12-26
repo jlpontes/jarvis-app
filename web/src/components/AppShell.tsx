@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Logo } from '@/components/Logo'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { useLogout, useSession } from '@/features/auth/session'
+import { useFocusWatch } from '@/features/focus/useFocus'
 import { Palette } from '@/features/palette/Palette'
 import { cn } from '@/lib/utils'
 
@@ -49,6 +50,7 @@ function AppShell() {
   const logout = useLogout()
   const { pathname } = useLocation()
   const [searching, setSearching] = useState(false)
+  useFocusWatch()
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[14rem_1fr]">
