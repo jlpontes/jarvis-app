@@ -39,6 +39,7 @@ STATEMENT = """date,title,amount
 2026-11-27,Ifd*Cantina Boa,60
 2026-11-26,Ifd*Pizza Sol,50
 2026-11-26,Multa por fatura atrasada,18.40
+2026-11-26,Pix no Crédito,100
 """
 
 
@@ -314,6 +315,9 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.quiet and "150" in w.reply),
     (["quanto gastei na última fatura do cartão?"],
      lambda w: w.quiet and "348,40" in w.reply),
+    (["quanto tenho que pagar na fatura do cartão?"],
+     lambda w: w.quiet and "448,40" in w.reply),
+    (["qual o valor da minha fatura?"], lambda w: w.quiet and "448,40" in w.reply),
     (["o que dá pra cortar na fatura do cartão?"],
      lambda w: w.quiet and ("delivery" in w.reply or "ifood" in w.reply)),
     (["paguei juros ou multa no cartão?"], lambda w: w.quiet and "18,40" in w.reply),

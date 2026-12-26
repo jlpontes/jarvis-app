@@ -16,6 +16,7 @@ _PAYMENT = re.compile(r"\bpag(amento|to)\b")
 _PREVIOUS = re.compile(
     r"\b(saldo|valor|fatura) (pendente|anterior|em atraso|restante|financiad[oa])|mes anterior"
 )
+_STILL_OWED = re.compile(r"pendente|em atraso|restante|financiad")
 _LOAN = re.compile(
     r"limite convertido|convers\w+ (de |do )?limite|emprestimo|pix no credito|\bsaque\b"
     r"|parcelamento (de|da) fatura|fatura parcelada"
@@ -38,6 +39,11 @@ def is_delivery(merchant: str) -> bool:
 
 def is_late_fee(item: CardItem) -> bool:
     return item.kind is ItemKind.fee and bool(_LATE.search(plain(item.title)))
+
+
+def is_still_owed(item: CardItem) -> bool:
+    """Do mês anterior, já sem o que foi pago."""
+    return bool(_STILL_OWED.search(plain(item.title)))
 
 
 def _kind(line: Line) -> ItemKind:

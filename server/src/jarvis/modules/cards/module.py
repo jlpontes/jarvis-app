@@ -14,10 +14,12 @@ from jarvis.modules.accounts.reader import is_account
 from jarvis.modules.accounts.repository import AccountsRepository
 from jarvis.modules.cards import migrations
 from jarvis.modules.cards.analysis import (
+    billed,
     describe,
     insights,
     open_plans,
     spent,
+    total_of,
     upcoming,
 )
 from jarvis.modules.cards.models import (
@@ -33,6 +35,7 @@ from jarvis.modules.cards.models import (
     Statement,
     StatementIdArgs,
     StatementRef,
+    StatementTotalArgs,
     StoredItem,
     StoredStatement,
     UpcomingMonth,
@@ -41,7 +44,7 @@ from jarvis.modules.cards.reader import CardFile, read_statement
 from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.cards.sorting import REFUNDABLE, SPENDING, sort_line
 from jarvis.modules.finance.models import Kind
-from jarvis.modules.finance.money import format_brl
+from jarvis.modules.finance.money import format_brl, to_cents
 from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.planning.plan import ACROSS, bills_in, month_of, month_paid, pays, shift
 from jarvis.modules.planning.repository import PlanningRepository
@@ -70,6 +73,13 @@ def _open_file(args: ReadStatementArgs | ImportStatementArgs, today: date) -> Ca
     return read_statement(args.name, _content(args), today, args.due_date)
 
 
+def _total_text(now: Statement) -> str:
+    text = f"{format_brl(now.total_cents)} a pagar"
+    if now.total_cents == now.spent_cents:
+        return f"{text}, tudo gasto"
+    return f"{text}, com {format_brl(now.spent_cents)} de gasto"
+
+
 def _overview_text(data: CardsOverview, month: str | None) -> str:
     now = data.current
     lines: list[str] = []
@@ -88,8 +98,13 @@ def _overview_text(data: CardsOverview, month: str | None) -> str:
         )
     lines.append(
         f"Fatura {now.card}, vence {now.due_date:%d/%m/%Y}, compras de {now.first_day:%d/%m} a"
-        f" {now.last_day:%d/%m}: {format_brl(now.spent_cents)} de gasto."
+        f" {now.last_day:%d/%m}: {_total_text(now)}."
     )
+    if now.pending_cents:
+        lines.append(
+            f"O arquivo também traz {format_brl(now.pending_cents)} pendentes do mês anterior, fora"
+            " desse total."
+        )
     lines.append(
         "Por categoria: "
         + ", ".join(f"{c.category} {format_brl(c.total_cents)}" for c in now.categories)
@@ -125,6 +140,18 @@ def installments_ahead(ctx: Context) -> list[UpcomingMonth]:
     return upcoming(latest, month_of(ctx.today))
 
 
+def loans_due(ctx: Context) -> dict[str, int]:
+    """O dinheiro adiantado cobrado em cada fatura, por mês de vencimento. Não é gasto, então não
+    vira lançamento, mas sai do bolso."""
+    repo = CardsRepository(ctx.db)
+    due: dict[str, int] = {}
+    for statement in repo.statements():
+        loans = sum(i.amount_cents for i in repo.items(statement.id) if i.kind is ItemKind.loan)
+        month = month_of(statement.due_date)
+        due[month] = due.get(month, 0) + loans
+    return due
+
+
 class CardsModule(Module):
     name = "faturas"
 
@@ -141,7 +168,7 @@ class CardsModule(Module):
         now = data.current
         text = (
             f"Última fatura de cartão: {now.card}, vence {now.due_date:%d/%m/%Y},"
-            f" {format_brl(now.spent_cents)} de gasto"
+            f" {_total_text(now)}"
         )
         if data.upcoming:
             months = ", ".join(
@@ -186,7 +213,11 @@ class CardsModule(Module):
         return CardsOverview(
             statements=[
                 StatementRef(
-                    id=s.id, card=s.card, due_date=s.due_date, spent_cents=spent(items[s.id])
+                    id=s.id,
+                    card=s.card,
+                    due_date=s.due_date,
+                    spent_cents=spent(items[s.id]),
+                    total_cents=total_of(s, items[s.id]),
                 )
                 for s in statements
             ],
@@ -250,8 +281,12 @@ class CardsModule(Module):
             spent_cents=sum(i.amount_cents for i in items if i.kind in SPENDING),
             repeated=repeated,
             skipped=read.skipped,
+            total_cents=billed(items),
         )
-        text = f"{_plural(len(items), 'linha', 'linhas')}, {format_brl(data.spent_cents)} de gasto."
+        text = (
+            f"{_plural(len(items), 'linha', 'linhas')}, {format_brl(data.total_cents)} a pagar,"
+            f" com {format_brl(data.spent_cents)} de gasto."
+        )
         return Response.success(text, data)
 
     @staticmethod
@@ -354,11 +389,13 @@ class CardsModule(Module):
                     else:
                         transaction_id, owned = self._transaction(ctx, item), True
                 repo.add_item(statement_id, item, transaction_id, owned)
+            if stored and billed(stored) != billed(repo.items(statement_id)):
+                repo.set_total(statement_id, None)  # a fatura cresceu: a correção era da antiga
             if args.remind:
                 self._remind(ctx, card, args.due_date)
         data = self._overview(ctx, CardsArgs(statement=statement_id))
         assert data.current is not None
-        text = f"Fatura {card}: {format_brl(data.current.spent_cents)} de gasto."
+        text = f"Fatura {card}: {_total_text(data.current)}."
         if stored:
             text = f"Fatura {card} atualizada: {_plural(new, 'linha nova', 'linhas novas')}."
         return Response.success(text, data)
@@ -430,6 +467,24 @@ class CardsModule(Module):
             f"{text} Vale para as próximas faturas.",
             self._overview(ctx, CardsArgs(statement=latest.statement_id)),
         )
+
+    @action(
+        "corrigir_total",
+        "Troca o total a pagar de uma fatura pelo que o banco mostra. O gasto não muda",
+        args=StatementTotalArgs,
+        result=CardsOverview,
+        for_ai=False,
+    )
+    def corrigir_total(self, ctx: Context, args: StatementTotalArgs) -> Response[CardsOverview]:
+        statement = self._find(ctx, args.id)
+        repo = CardsRepository(ctx.db)
+        cents = None if args.amount is None else to_cents(args.amount)
+        same = cents == billed(repo.items(statement.id))
+        repo.set_total(statement.id, None if same else cents)
+        data = self._overview(ctx, CardsArgs(statement=statement.id))
+        assert data.current is not None
+        text = f"Fatura {statement.card}: {format_brl(data.current.total_cents)} a pagar."
+        return Response.success(text, data)
 
     @action(
         "remover",

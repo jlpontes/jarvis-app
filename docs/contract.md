@@ -250,11 +250,15 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 | `ler` | `{name, content, card?, due_date?, is_card?}` | prévia, sem gravar nada; `account: true` = o arquivo parece o extrato da conta: use `extrato.ler`, ou mande `is_card: true` se for mesmo fatura |
 | `importar` | `{name, content, card, due_date, remind?, is_card?}` | como `resumo`; repetir atualiza só a diferença |
 | `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
+| `corrigir_total` | `{id, amount}` (`null` = a soma do arquivo) | como `resumo`; o gasto não muda |
 | `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
 
 Tipos de linha (`kind`): `purchase`, `refund` e `fee` contam como gasto; `loan` (dinheiro adiantado),
 `aside` (a pessoa disse que não é dela), `previous` e `payment` ficam fora. As parcelas de `aside` também não entram
 nos próximos meses, e o estorno acompanha o lugar.
+
+`total_cents` é o que há para pagar: tudo menos `previous` e `payment`, ou o valor de `corrigir_total`. `counted_cents` é sempre a
+soma do arquivo, e `pending_cents` é o que ele diz que ficou do mês anterior, fora do total.
 
 ## Módulo `extrato`
 

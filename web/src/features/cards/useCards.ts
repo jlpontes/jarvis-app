@@ -56,4 +56,7 @@ export const useImportStatement = () =>
 export const useClassify = () =>
   useCardsMutation((args: ActionArgs<'/api/faturas/classificar'>) => call('/api/faturas/classificar', args))
 
+export const useFixTotal = () =>
+  useCardsMutation((args: ActionArgs<'/api/faturas/corrigir_total'>) => call('/api/faturas/corrigir_total', args))
+
 export const useRemoveStatement = () => useCardsMutation((id: number) => call('/api/faturas/remover', { id }))

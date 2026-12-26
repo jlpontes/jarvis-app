@@ -2,6 +2,17 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.30 (2026-12-26)
+
+A fatura mostra quanto você tem a pagar.
+
+- **O número em destaque é o total a pagar,** e não só o gasto. Dinheiro adiantado (limite convertido em saldo, Pix no crédito) também
+  se paga, e agora entra na soma.
+- **"Corrigir total":** se o banco mostra outro valor, você informa o certo. O gasto não muda.
+- **O que ficou do mês anterior aparece à parte,** com a soma dos dois.
+- **A previsão de quanto sobra** passou a descontar o dinheiro adiantado na fatura que vai vencer.
+- **Em Finanças → Lançar, o botão de ler comprovante aceita a fatura** em CSV, OFX ou Excel. Antes ele só deixava escolher imagem.
+
 ## 1.0.29 (2026-12-26)
 
 Um cartão que funciona depois do ok.

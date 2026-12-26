@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from jarvis.core.command import Response
 from jarvis.core.module import Context, Module, action
 from jarvis.core.text import listed, plain
-from jarvis.modules.cards.module import installments_ahead
+from jarvis.modules.cards.module import installments_ahead, loans_due
 from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.money import format_brl, to_cents
@@ -157,6 +157,8 @@ def forecast(ctx: Context, args: OutlookArgs) -> Outlook:
     expected = sum(r.amount_cents for r in late if r.kind is Kind.income)
     # Uma compra de dezembro vai na fatura que vence em janeiro.
     ahead = {shift(m.month, -1): m.total_cents for m in installments_ahead(ctx)}
+    for due, cents in loans_due(ctx).items():
+        ahead[shift(due, -1)] = ahead.get(shift(due, -1), 0) + cents
 
     price = to_cents(args.price) if args.price is not None else None
     count = SHOWN if price is None else max(args.installments, AHEAD)
@@ -269,7 +271,7 @@ def _month_line(m: MonthLeft) -> str:
     if m.usual_cents:
         parts.append(f"costuma gastar mais {format_brl(m.usual_cents)}")
     if m.installments_cents:
-        parts.append(f"parcelas já assumidas {format_brl(m.installments_cents)}")
+        parts.append(f"parcelas e dinheiro adiantado {format_brl(m.installments_cents)}")
     line = f"- {_name(m.month)}: sobra {format_brl(m.left_cents)} ({', '.join(parts)})"
     if m.purchase_cents:
         line += f"; com a compra ({format_brl(m.purchase_cents)}), {format_brl(m.after_cents)}"

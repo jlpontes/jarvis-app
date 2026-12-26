@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from jarvis.modules.finance.models import Category, CategoryTotal, Month
+from jarvis.modules.finance.models import Amount, Category, CategoryTotal, Month
 
 MAX_FILE = 3_000_000  # bytes; uma fatura tem alguns kB
 
@@ -43,6 +43,7 @@ class CardPreview(BaseModel):
     spent_cents: int
     repeated: list[str]  # o que a pessoa já tinha lançado à mão
     skipped: list[str]  # linhas com valor que não deu para entender
+    total_cents: int = 0  # a pagar: o gasto e o que mais a fatura cobra neste mês
     account: bool = False  # é o extrato da conta: quem lê é o módulo de extrato
 
 
@@ -51,6 +52,7 @@ class StatementRef(BaseModel):
     card: str
     due_date: Date
     spent_cents: int
+    total_cents: int  # a pagar: a soma do arquivo, ou o valor que a pessoa corrigiu
 
 
 class MerchantTotal(BaseModel):
@@ -71,6 +73,8 @@ class Statement(StatementRef):
     aside_cents: int
     previous_cents: int
     paid_cents: int
+    counted_cents: int  # a pagar, pela soma do arquivo
+    pending_cents: int  # o que o arquivo diz que ficou do mês anterior; não está no total
     categories: list[CategoryTotal]
     merchants: list[MerchantTotal]
 
@@ -169,6 +173,13 @@ class StatementIdArgs(_Args):
     id: Annotated[int, Field(title="Id", gt=0)]
 
 
+class StatementTotalArgs(StatementIdArgs):
+    amount: Annotated[
+        Amount | None,
+        Field(title="Total a pagar", description="Como está no banco; null = a soma do arquivo"),
+    ]
+
+
 class StoredItem(CardItem):
     id: int
     statement_id: int
@@ -181,3 +192,4 @@ class StoredStatement(BaseModel):
     card: str
     due_date: Date
     imported_at: datetime
+    total_cents: int | None = None  # corrigido pela pessoa

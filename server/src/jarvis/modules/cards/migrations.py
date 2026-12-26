@@ -35,4 +35,10 @@ V2 = """
 ALTER TABLE card_items ADD COLUMN chosen INTEGER NOT NULL DEFAULT 0 CHECK (chosen IN (0, 1));
 """
 
-ALL = [V1, V2]  # versão N = ALL[N - 1]
+V3 = """
+-- O total a pagar que a pessoa viu no banco. NULL: vale a soma do arquivo.
+ALTER TABLE card_statements ADD COLUMN total_cents INTEGER
+    CHECK (total_cents IS NULL OR (typeof(total_cents) = 'integer' AND total_cents > 0));
+"""
+
+ALL = [V1, V2, V3]  # versão N = ALL[N - 1]

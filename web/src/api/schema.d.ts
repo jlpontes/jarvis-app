@@ -915,6 +915,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/faturas/corrigir_total": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca o total a pagar de uma fatura pelo que o banco mostra. O gasto não muda */
+        post: operations["faturas_corrigir_total"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/faturas/remover": {
         parameters: {
             query?: never;
@@ -2738,6 +2755,11 @@ export interface components {
             repeated: string[];
             /** Skipped */
             skipped: string[];
+            /**
+             * Total Cents
+             * @default 0
+             */
+            total_cents: number;
             /**
              * Account
              * @default false
@@ -5487,6 +5509,8 @@ export interface components {
             due_date: string;
             /** Spent Cents */
             spent_cents: number;
+            /** Total Cents */
+            total_cents: number;
             /**
              * First Day
              * Format: date
@@ -5509,6 +5533,10 @@ export interface components {
             previous_cents: number;
             /** Paid Cents */
             paid_cents: number;
+            /** Counted Cents */
+            counted_cents: number;
+            /** Pending Cents */
+            pending_cents: number;
             /** Categories */
             categories: components["schemas"]["CategoryTotal"][];
             /** Merchants */
@@ -5532,6 +5560,18 @@ export interface components {
             due_date: string;
             /** Spent Cents */
             spent_cents: number;
+            /** Total Cents */
+            total_cents: number;
+        };
+        /** StatementTotalArgs */
+        StatementTotalArgs: {
+            /** Id */
+            id: number;
+            /**
+             * Total a pagar
+             * @description Como está no banco; null = a soma do arquivo
+             */
+            amount: (number | string) | null;
         };
         /** Step */
         Step: {
@@ -8152,6 +8192,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ClassifyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    faturas_corrigir_total: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatementTotalArgs"];
             };
         };
         responses: {

@@ -128,5 +128,5 @@ function basis(data: Outlook): string {
   const income = data.income_guessed ? 'o que costuma entrar' : 'suas receitas fixas'
   const usual = data.usual_months ? ', o gasto médio do dia a dia' : ''
   const missing = data.usual_months ? '' : ' Ainda sem um mês completo de gastos: o dia a dia ficou de fora.'
-  return `Previsão com ${income}, as contas fixas${usual} e as parcelas já assumidas. Nada foi lançado.${missing}`
+  return `Previsão com ${income}, as contas fixas${usual}, as parcelas e o dinheiro adiantado no cartão. Nada foi lançado.${missing}`
 }

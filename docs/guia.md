@@ -44,5 +44,5 @@ Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deix
 ## O que ele não faz
 
 - **Não entra no seu banco nem lê e-mail.** Extratos e faturas chegam pelo arquivo que você baixa.
-- **O total da fatura não é um gasto.** As compras dela já contam, uma a uma.
+- **O total da fatura não é um gasto.** As compras dela já contam, uma a uma. Em **Faturas** aparecem os dois: o que há para pagar e o que foi gasto. Se o total do banco for outro, toque em **Corrigir total**.
 - **Não adivinha.** Sem o dia, o valor ou a hora, ele pergunta. Quando a frase deixa dúvida, vem um cartão.
