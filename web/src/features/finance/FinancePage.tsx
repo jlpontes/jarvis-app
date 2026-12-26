@@ -5,6 +5,7 @@ import type { Bill, MonthSummary, Overview, Transaction } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { useCards } from '@/features/cards/useCards'
+import { useInvestments } from '@/features/investments/useInvestments'
 import { addMonths, formatDue, formatMonth, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
@@ -76,7 +77,7 @@ export function FinancePage() {
       {summary.data && items.data && overview.data && (
         <>
           <Totals summary={summary.data} overview={overview.data} current={month === today.slice(0, 7)} />
-          <CardsLink />
+          <MoreMoney />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 className={HEADING}>Contas fixas</h2>
@@ -140,19 +141,34 @@ export function FinancePage() {
   )
 }
 
-/** O caminho para as faturas, com o que as parcelas já comprometem na próxima. */
-function CardsLink() {
+/** Os caminhos para Faturas e Investimentos, cada um com o número que mais interessa. */
+function MoreMoney() {
   const next = useCards().data?.upcoming[0]
+  const portfolio = useInvestments().data
+  const links = [
+    {
+      to: '/faturas',
+      title: 'Faturas do cartão',
+      hint: next ? `${formatCents(next.total_cents)} em parcelas para ${formatMonth(next.month)}` : 'Traga o arquivo do banco e veja para onde foi',
+    },
+    {
+      to: '/investimentos',
+      title: 'Investimentos',
+      hint: portfolio?.investments.length ? `${formatCents(portfolio.total_cents)} hoje` : 'Quanto você tem e quanto está rendendo',
+    },
+  ]
   return (
-    <Link to="/faturas" className="flex min-h-14 items-center justify-between gap-3 rounded-[var(--radius)] border bg-card px-4 py-2.5 hover:bg-muted/50">
-      <span className="min-w-0">
-        <span className="block text-sm font-medium">Faturas do cartão</span>
-        <span className="block text-xs text-muted-foreground tabular-nums">
-          {next ? `${formatCents(next.total_cents)} em parcelas para ${formatMonth(next.month)}` : 'Traga o arquivo do banco e veja para onde foi'}
-        </span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-    </Link>
+    <nav aria-label="Mais das finanças" className="divide-y rounded-[var(--radius)] border bg-card">
+      {links.map(({ to, title, hint }) => (
+        <Link key={to} to={to} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/50">
+          <span className="min-w-0">
+            <span className="block text-sm font-medium">{title}</span>
+            <span className="block text-xs text-muted-foreground tabular-nums">{hint}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </Link>
+      ))}
+    </nav>
   )
 }
 

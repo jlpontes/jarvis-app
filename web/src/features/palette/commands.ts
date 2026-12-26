@@ -14,6 +14,7 @@ import {
   Repeat,
   SlidersHorizontal,
   Sun,
+  TrendingUp,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -37,6 +38,7 @@ export const PAGES: Command[] = [
   { label: 'Tarefas', to: '/tarefas', icon: CheckSquare, words: 'pendentes lista' },
   { label: 'Finanças', to: '/financas', icon: Wallet, words: 'dinheiro gastos contas orcamento liberdade' },
   { label: 'Faturas', to: '/faturas', icon: CreditCard, words: 'cartao parcelas importar csv excel nubank' },
+  { label: 'Investimentos', to: '/investimentos', icon: TrendingUp, words: 'cdi cdb previdencia rendimento aporte reserva' },
   { label: 'Agenda', to: '/agenda', icon: CalendarDays, words: 'calendario compromissos aulas' },
   { label: 'Aprendizado', to: '/aprendizado', icon: BookOpen, words: 'diario notas estudo passo' },
   { label: 'Revisão da semana', to: '/revisao', icon: ListChecks, words: 'domingo tema' },

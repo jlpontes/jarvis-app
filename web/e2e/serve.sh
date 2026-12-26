@@ -16,6 +16,7 @@ export JARVIS_DATA_DIR="$data_dir"
 export JARVIS_PASSWORD="senha-do-teste-e2e"
 export JARVIS_API_TOKEN="token-do-teste-e2e-123"
 export JARVIS_SECRET_KEY="chave-do-teste-e2e-123"
+export JARVIS_CDI=false # sem rede nos testes
 export JARVIS_MAC_BIN="$data_dir/sem-maos"
 export FAKE_OLLAMA_PORT="$((${E2E_PORT:-8765} + 1))"
 export JARVIS_AI_MODEL="ia-de-mentira"

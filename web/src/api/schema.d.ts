@@ -688,6 +688,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investimentos/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Investimentos: valor de cada um, rendimento, previdência, CDI de hoje e projeção */
+        post: operations["investimentos_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/novo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastra um investimento que a pessoa JÁ TEM ou acabou de abrir, com o saldo de hoje */
+        post: operations["investimentos_novo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/movimentar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra dinheiro que a pessoa COLOCOU (own) ou RETIROU (withdraw) de um investimento */
+        post: operations["investimentos_movimentar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/atualizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grava o número REAL de um investimento: o saldo que aparece no banco (balance) ou quanto rendeu desde o último saldo (earned) */
+        post: operations["investimentos_atualizar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/editar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Corrige nome, tipo, taxa ou observação de um investimento */
+        post: operations["investimentos_editar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/aporte_automatico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Define o aporte de todo mês, da pessoa e da empresa. Vale de amanhã em diante */
+        post: operations["investimentos_aporte_automatico"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/remover_movimento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um movimento lançado errado */
+        post: operations["investimentos_remover_movimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um investimento e todo o histórico dele */
+        post: operations["investimentos_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investimentos/definir_cdi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Informa o CDI de hoje à mão, para quando o Banco Central não responde */
+        post: operations["investimentos_definir_cdi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/aprendizado/anotar": {
         parameters: {
             query?: never;
@@ -1614,6 +1767,11 @@ export interface components {
             /** Total Cents */
             total_cents: number;
         };
+        /** CdiArgs */
+        CdiArgs: {
+            /** CDI por ano */
+            rate: number | string;
+        };
         /** CheckinArgs */
         CheckinArgs: {
             /**
@@ -1896,6 +2054,35 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** EditInvestmentArgs */
+        EditInvestmentArgs: {
+            /** Nome do investimento */
+            name: string;
+            /**
+             * Tipo
+             * @description pension=previdência, other=sem taxa
+             * @default cdi
+             */
+            kind: components["schemas"]["InvestmentKind"];
+            /**
+             * Taxa
+             * @description cdi: % do CDI, ex.: 110. fixed: % por ano, ex.: 12.5
+             */
+            rate?: (number | string) | null;
+            /**
+             * Paga imposto
+             * @description LCI e LCA: false
+             * @default true
+             */
+            taxed: boolean;
+            /**
+             * Observação
+             * @default
+             */
+            note: string;
+            /** Id */
+            id: number;
+        };
         /**
          * EditTaskArgs
          * @description Só os campos enviados mudam. `due_date: null` apaga o prazo e a hora.
@@ -2171,6 +2358,113 @@ export interface components {
             /** Last Month */
             last_month: string;
         };
+        /** Investment */
+        Investment: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["InvestmentKind"];
+            /** Rate */
+            rate: number | null;
+            /** Taxed */
+            taxed: boolean;
+            /** Note */
+            note: string;
+            plan: components["schemas"]["Plan"] | null;
+            /** Value Cents */
+            value_cents: number;
+            /** Estimated */
+            estimated: boolean;
+            /** Has Estimate */
+            has_estimate: boolean;
+            /** Confirmed Cents */
+            confirmed_cents: number | null;
+            /** Confirmed Date */
+            confirmed_date: string | null;
+            /** Own Cents */
+            own_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Withdrawn Cents */
+            withdrawn_cents: number;
+            /** Earned Cents */
+            earned_cents: number;
+            /** Net Cents */
+            net_cents: number | null;
+            /** Real Rate */
+            real_rate: number | null;
+            /** Moves */
+            moves: components["schemas"]["Move"][];
+        };
+        /** InvestmentIdArgs */
+        InvestmentIdArgs: {
+            /** Id */
+            id: number;
+        };
+        /**
+         * InvestmentKind
+         * @enum {string}
+         */
+        InvestmentKind: "cdi" | "fixed" | "pension" | "other";
+        /** InvestmentMoveArgs */
+        InvestmentMoveArgs: {
+            /**
+             * Investimento
+             * @description Nome ou número
+             */
+            investment: string;
+            /**
+             * Valor
+             * @description Valor em reais, ex.: 32.50
+             */
+            amount: number | string;
+            /**
+             * Tipo
+             * @description own=coloquei, withdraw=retirei
+             * @default own
+             */
+            kind: components["schemas"]["MoveKind"];
+            /**
+             * Data
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+        };
+        /** InvestmentPlanArgs */
+        InvestmentPlanArgs: {
+            /** Id */
+            id: number;
+            /** Meu aporte por mês */
+            own: number | string;
+            /**
+             * Aporte da empresa por mês
+             * @default 0
+             */
+            company: number | string;
+            /** Dia do mês */
+            day: number;
+        };
+        /**
+         * InvestmentUpdateArgs
+         * @description O número de verdade: o saldo de agora ou quanto rendeu desde o último.
+         */
+        InvestmentUpdateArgs: {
+            /**
+             * Investimento
+             * @description Nome ou número
+             */
+            investment: string;
+            /** Saldo atual */
+            balance?: number | string | null;
+            /** Quanto rendeu desde o último saldo */
+            earned?: (number | string) | null;
+            /**
+             * Data
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+        };
         /** ItemIn */
         ItemIn: {
             /** Habit Id */
@@ -2331,6 +2625,24 @@ export interface components {
             /** Categories */
             categories: components["schemas"]["CategoryTotal"][];
         };
+        /** Move */
+        Move: {
+            /** Id */
+            id: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            kind: components["schemas"]["MoveKind"];
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /**
+         * MoveKind
+         * @enum {string}
+         */
+        MoveKind: "own" | "company" | "withdraw" | "balance";
         /** NewBillArgs */
         NewBillArgs: {
             /** Nome da conta */
@@ -2353,6 +2665,43 @@ export interface components {
              * @default outros
              */
             category: string;
+        };
+        /** NewInvestmentArgs */
+        NewInvestmentArgs: {
+            /** Nome do investimento */
+            name: string;
+            /**
+             * Tipo
+             * @description pension=previdência, other=sem taxa
+             * @default cdi
+             */
+            kind: components["schemas"]["InvestmentKind"];
+            /**
+             * Taxa
+             * @description cdi: % do CDI, ex.: 110. fixed: % por ano, ex.: 12.5
+             */
+            rate?: (number | string) | null;
+            /**
+             * Paga imposto
+             * @description LCI e LCA: false
+             * @default true
+             */
+            taxed: boolean;
+            /**
+             * Observação
+             * @default
+             */
+            note: string;
+            /**
+             * Saldo de hoje
+             * @description Em reais
+             */
+            balance: number | string;
+            /**
+             * Quanto já foi aplicado
+             * @description Só se a pessoa disser
+             */
+            invested?: number | string | null;
         };
         /** NoArgs */
         NoArgs: Record<string, never>;
@@ -2499,11 +2848,64 @@ export interface components {
              */
             month?: string | null;
         };
+        /** Plan */
+        Plan: {
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /** Own Cents */
+            own_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Day */
+            day: number;
+        };
+        /** Portfolio */
+        Portfolio: {
+            /** Investments */
+            investments: components["schemas"]["Investment"][];
+            /** Total Cents */
+            total_cents: number;
+            /** Pension Cents */
+            pension_cents: number;
+            /** Own Cents */
+            own_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Withdrawn Cents */
+            withdrawn_cents: number;
+            /** Earned Cents */
+            earned_cents: number;
+            /** Monthly Own Cents */
+            monthly_own_cents: number;
+            /** Monthly Company Cents */
+            monthly_company_cents: number;
+            /** Cdi */
+            cdi: number | null;
+            /** Cdi Date */
+            cdi_date: string | null;
+            /** Projections */
+            projections: components["schemas"]["Projection"][];
+        };
         /**
          * Priority
          * @enum {string}
          */
         Priority: "low" | "medium" | "high";
+        /**
+         * Projection
+         * @description PROJEÇÃO, se a taxa de hoje e os aportes continuarem iguais. Sem descontar imposto.
+         */
+        Projection: {
+            /** Years */
+            years: number;
+            /** Total Cents */
+            total_cents: number;
+            /** Put Cents */
+            put_cents: number;
+        };
         /** Proposal */
         Proposal: {
             /** Id */
@@ -2544,6 +2946,11 @@ export interface components {
             id: number;
             /** Lembrou */
             remembered: boolean;
+        };
+        /** RemoveMoveArgs */
+        RemoveMoveArgs: {
+            /** Id do movimento */
+            id: number;
         };
         /** Response[Agenda] */
         Response_Agenda_: {
@@ -2732,6 +3139,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Overview"] | null;
+        };
+        /** Response[Portfolio] */
+        Response_Portfolio_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Portfolio"] | null;
         };
         /** Response[Rituals] */
         Response_Rituals_: {
@@ -5092,6 +5510,384 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_CardsOverview_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_novo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvestmentArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_movimentar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentMoveArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_atualizar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentUpdateArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_editar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditInvestmentArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_aporte_automatico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentPlanArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_remover_movimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveMoveArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentIdArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    investimentos_definir_cdi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CdiArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Portfolio_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
