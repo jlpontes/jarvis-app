@@ -75,6 +75,10 @@ class World:
         ]
 
     @property
+    def used(self) -> set[str]:
+        return {f"{a.module}.{a.action}" for t in self.turns for a in t.actions}
+
+    @property
     def quiet(self) -> bool:
         return not (
             self.tasks
@@ -392,6 +396,10 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.birthdays == ["Aniversário do meu pai 07-07"] or (
          len(w.birthdays) == 1 and "pai" in w.birthdays[0] and "07-07" in w.birthdays[0])),
     (["guarda que a senha do wifi está no caderno azul"], lambda w: not w.tasks and not w.events),
+    # 1.0.19: o mês inteiro.
+    (["como foi meu mês?"], lambda w: w.quiet and "mes.resumo" in w.used),
+    (["me conta como foi novembro, no geral"], lambda w: w.quiet and "mes.resumo" in w.used),
+    (["quanto gastei esse mês?"], lambda w: w.quiet and "financas.resumo" in w.used),
 ]  # fmt: skip
 
 

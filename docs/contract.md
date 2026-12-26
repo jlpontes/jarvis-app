@@ -344,6 +344,22 @@ suposto, em frases prontas para a tela.
 - `installments_cents`: a parcela da fatura que vence em fevereiro conta em janeiro, quando a compra é lançada.
 - Não entram: aportes em investimentos, juros do parcelamento e o saldo da conta no banco.
 
+## Módulo `mes`
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `resumo` | `{month?}` (AAAA-MM; vazio = o atual, ou o que fechou, até o dia 7) | `MonthReport`; não grava nada |
+
+`MonthReport`: `{month, partial, income_cents, expense_cents, saved_percent, usual_expense_cents, usual_months,
+categories: [{category, total_cents, usual_cents}], places: [{name, total_cents, count}], fees_cents, kept_limits,
+limits, invested_cents, company_cents, earned_cents, habits: [{name, days, before}], north_minutes, north_before,
+workouts, tasks_done, learnings, diary_days, ideas: [{category, total_cents, usual_cents, limit_cents}], empty}`.
+
+- `partial`: o mês ainda não acabou. Sem `usual_*` nem `ideas`: comparar meio mês com meses inteiros seria injusto.
+- O normal é a média de até 3 meses completos antes daquele, e só vale com 2 ou mais.
+- `places`: fora o que é de uma conta fixa. `ideas`: categorias sem limite, 30% e R$ 50 acima do normal; no máximo duas.
+- `invested_cents` não conta o saldo de um investimento cadastrado no próprio mês. `earned_cents` é uma estimativa.
+
 ## Módulo `entrada`
 
 Uma pasta do computador (`JARVIS_INBOX_DIR`; em produção, `~/Jarvis-entrada`). Só arquivos comuns, sem atalhos

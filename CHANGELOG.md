@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.19 (2026-12-26)
+
+O mês numa página.
+
+- **Fechamento do mês:** quanto sobrou, o que mudou em relação ao seu normal, onde mais foi (fora as contas fixas), juros
+  e multas, quanto você investiu e, ao lado, o que você construiu: hábitos, Norte, treinos, tarefas e aprendizados.
+- **Um limite com um toque:** se uma categoria passou bem do normal, o Jarvis sugere um limite para o próximo mês.
+- **Nos primeiros dias do mês,** Hoje avisa que o anterior fechou. Também em Finanças, no ⌘K ou perguntando "como foi
+  meu mês?".
+
 ## 1.0.18 (2026-12-26)
 
 Uma terceira revisão, e mais vinte acertos.

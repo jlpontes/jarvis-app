@@ -1813,6 +1813,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mes/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Como foi um MÊS inteiro, de tudo: dinheiro, hábitos, treinos, tarefas e investimentos. Para “como foi meu mês?” e “fecha o mês”. Só de gastos, use financas_resumo */
+        post: operations["mes_resumo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sugestoes/listar": {
         parameters: {
             query?: never;
@@ -2437,6 +2454,15 @@ export interface components {
             /** Insights */
             insights: components["schemas"]["Insight"][];
         };
+        /** CategoryChange */
+        CategoryChange: {
+            /** Category */
+            category: string;
+            /** Total Cents */
+            total_cents: number;
+            /** Usual Cents */
+            usual_cents: number | null;
+        };
         /** CategoryTotal */
         CategoryTotal: {
             /** Category */
@@ -3047,6 +3073,15 @@ export interface components {
             /** @default all */
             where: components["schemas"]["Where"];
         };
+        /** HabitMonth */
+        HabitMonth: {
+            /** Name */
+            name: string;
+            /** Days */
+            days: number;
+            /** Before */
+            before: number | null;
+        };
         /** HabitWeek */
         HabitWeek: {
             /** Habit Id */
@@ -3370,6 +3405,20 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * LimitIdea
+         * @description Um limite que a pessoa pode aceitar para o mês seguinte.
+         */
+        LimitIdea: {
+            /** Category */
+            category: string;
+            /** Total Cents */
+            total_cents: number;
+            /** Usual Cents */
+            usual_cents: number;
+            /** Limit Cents */
+            limit_cents: number;
+        };
         /** LinkAgendaArgs */
         LinkAgendaArgs: {
             /** Title */
@@ -3548,6 +3597,57 @@ export interface components {
             purchase_cents: number;
             /** After Cents */
             after_cents: number;
+        };
+        /** MonthReport */
+        MonthReport: {
+            /** Month */
+            month: string;
+            /** Partial */
+            partial: boolean;
+            /** Income Cents */
+            income_cents: number;
+            /** Expense Cents */
+            expense_cents: number;
+            /** Saved Percent */
+            saved_percent: number | null;
+            /** Usual Expense Cents */
+            usual_expense_cents: number | null;
+            /** Usual Months */
+            usual_months: number;
+            /** Categories */
+            categories: components["schemas"]["CategoryChange"][];
+            /** Places */
+            places: components["schemas"]["PlaceTotal"][];
+            /** Fees Cents */
+            fees_cents: number;
+            /** Kept Limits */
+            kept_limits: number;
+            /** Limits */
+            limits: number;
+            /** Invested Cents */
+            invested_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Earned Cents */
+            earned_cents: number;
+            /** Habits */
+            habits: components["schemas"]["HabitMonth"][];
+            /** North Minutes */
+            north_minutes: number;
+            /** North Before */
+            north_before: number;
+            /** Workouts */
+            workouts: number;
+            /** Tasks Done */
+            tasks_done: number;
+            /** Learnings */
+            learnings: number;
+            /** Diary Days */
+            diary_days: number;
+            /** Ideas */
+            ideas: components["schemas"]["LimitIdea"][];
+            /** Empty */
+            empty: boolean;
         };
         /** MonthSummary */
         MonthSummary: {
@@ -3836,6 +3936,15 @@ export interface components {
             /** Frase */
             text: string;
         };
+        /** PlaceTotal */
+        PlaceTotal: {
+            /** Name */
+            name: string;
+            /** Total Cents */
+            total_cents: number;
+            /** Count */
+            count: number;
+        };
         /** Plan */
         Plan: {
             /**
@@ -3979,6 +4088,14 @@ export interface components {
         RemoveMoveArgs: {
             /** Id do movimento */
             id: number;
+        };
+        /** ReportArgs */
+        ReportArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM. Vazio = o atual, ou o que acabou de fechar nos primeiros dias
+             */
+            month?: string | null;
         };
         /** ReserveDayArgs */
         ReserveDayArgs: {
@@ -4174,6 +4291,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Me"] | null;
+        };
+        /** Response[MonthReport] */
+        Response_MonthReport_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["MonthReport"] | null;
         };
         /** Response[MonthSummary] */
         Response_MonthSummary_: {
@@ -9683,6 +9811,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_InboxFile__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    mes_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_MonthReport_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

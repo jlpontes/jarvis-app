@@ -87,7 +87,7 @@ export function FinancePage() {
         <>
           <Totals summary={summary.data} overview={overview.data} current={month === today.slice(0, 7)} />
           {month === today.slice(0, 7) && <OutlookCard />}
-          <MoreMoney />
+          <MoreMoney month={month} />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 className={HEADING}>Contas fixas</h2>
@@ -161,11 +161,16 @@ export function FinancePage() {
   )
 }
 
-/** Os caminhos para Faturas e Investimentos, cada um com o número que mais interessa. */
-function MoreMoney() {
+/** Os caminhos para o mês, Faturas e Investimentos, com o número que mais interessa. */
+function MoreMoney({ month }: { month: string }) {
   const next = useCards().data?.upcoming[0]
   const portfolio = useInvestments().data
   const links = [
+    {
+      to: `/mes?mes=${month}`,
+      title: 'Fechamento do mês',
+      hint: 'O que mudou, onde mais foi e o que você construiu',
+    },
     {
       to: '/faturas',
       title: 'Faturas do cartão',

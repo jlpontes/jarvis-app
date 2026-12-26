@@ -162,6 +162,7 @@ def test_risky_actions_need_ok() -> None:
         "financas.add",
         "financas.listar",
         "financas.resumo",
+        "mes.resumo",
         "financas.categorias",
         "avisos.resumo",
         "avisos.configuracao",

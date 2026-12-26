@@ -99,6 +99,14 @@ class TaskRepository:
             )
         return [_from_row(row) for row in rows]
 
+    def done_between(self, start: datetime, end: datetime) -> int:
+        """Quantas foram concluídas de `start` até antes de `end`."""
+        row = self._db.query_one(
+            "SELECT COUNT(*) FROM tasks WHERE done = 1 AND done_at >= ? AND done_at < ?",
+            (to_db_timestamp(start), to_db_timestamp(end)),
+        )
+        return int(row[0]) if row is not None else 0
+
     def with_time(self, first: date, last: date) -> list[tuple[Task, datetime]]:
         """Pendentes com hora marcada entre os dois dias, e quando essa hora foi escolhida."""
         rows = self._db.query(

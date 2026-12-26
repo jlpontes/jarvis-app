@@ -16,6 +16,7 @@ const pages = {
   InvestmentsPage: () => import('@/features/investments/InvestmentsPage').then((m) => m.InvestmentsPage),
   AgendaPage: () => import('@/features/agenda/AgendaPage').then((m) => m.AgendaPage),
   LearningPage: () => import('@/features/learning/LearningPage').then((m) => m.LearningPage),
+  MonthPage: () => import('@/features/month/MonthPage').then((m) => m.MonthPage),
   MemoryPage: () => import('@/features/memory/MemoryPage').then((m) => m.MemoryPage),
   ReviewPage: () => import('@/features/review/ReviewPage').then((m) => m.ReviewPage),
   RoutinePage: () => import('@/features/routine/RoutinePage').then((m) => m.RoutinePage),
@@ -31,6 +32,7 @@ const CardsPage = load(pages.CardsPage)
 const InvestmentsPage = load(pages.InvestmentsPage)
 const AgendaPage = load(pages.AgendaPage)
 const LearningPage = load(pages.LearningPage)
+const MonthPage = load(pages.MonthPage)
 const MemoryPage = load(pages.MemoryPage)
 const ReviewPage = load(pages.ReviewPage)
 const RoutinePage = load(pages.RoutinePage)
@@ -78,6 +80,7 @@ export default function App() {
               <Route path="/rotina" element={<RoutinePage />} />
               <Route path="/rotina/ajustes" element={<RoutineSettingsPage />} />
               <Route path="/revisao" element={<ReviewPage />} />
+              <Route path="/mes" element={<MonthPage />} />
               <Route path="/treino" element={<TrainingPage />} />
               <Route path="/agenda" element={<AgendaPage />} />
               <Route path="/aprendizado" element={<LearningPage />} />
