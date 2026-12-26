@@ -4,7 +4,7 @@ Aceitar executa os mesmos comandos das telas, todos juntos ou nenhum, e dá para
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import timedelta
 from typing import Any
 
@@ -39,24 +39,25 @@ _COMMANDS = TypeAdapter(list[Command])
 class SuggestionsModule(Module):
     name = "sugestoes"
 
-    def __init__(self, dispatch: Dispatch) -> None:
+    def __init__(self, dispatch: Dispatch, first: Sequence[offers.Source] = ()) -> None:
+        """`first`: fontes de quem depende do que está fora do banco, como uma pasta."""
         self._dispatch = dispatch
+        self._first = first
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):
             db.migrate(self.name, version, sql)
 
-    @staticmethod
-    def _offers(ctx: Context) -> list[Offer]:
+    def _offers(self, ctx: Context) -> list[Offer]:
         silenced = SuggestionRepository(ctx.db).silenced(ctx.today)
         found: dict[str, Offer] = {}
-        for source in SOURCES:
+        for source in [*self._first, *SOURCES]:
             try:
                 for offer in source(ctx):
                     if offer.key not in silenced:
                         found.setdefault(offer.key, offer)
             except Exception:  # uma regra com defeito não esconde as outras
-                log.exception("Falha ao procurar sugestões: %s", source.__name__)
+                log.exception("Falha ao procurar sugestões: %s", source)
         return list(found.values())
 
     def _shown(self, ctx: Context) -> list[Suggestion]:

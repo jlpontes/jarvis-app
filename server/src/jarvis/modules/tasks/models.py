@@ -7,6 +7,8 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
+from jarvis.modules.tasks.repeat import parse_repeat
+
 
 class Priority(StrEnum):
     low = "low"
@@ -63,6 +65,15 @@ def parse_time(value: object) -> object:
     raise ValueError("Hora inválida. Use HH:MM, ex.: 15:00.")
 
 
+def _repetition(value: object) -> object:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    if isinstance(value, str):
+        parse_repeat(value, date.today())  # só confere: o dia de base é escolhido no módulo
+        return " ".join(value.split())
+    raise ValueError("Repetição inválida.")
+
+
 TaskId = Annotated[int, BeforeValidator(_parse_task_id), Field(title="Id", gt=0)]
 Title = Annotated[
     str,
@@ -76,6 +87,15 @@ DueTime = Annotated[
     BeforeValidator(parse_time),
     Field(title="Hora", description="HH:MM. O Jarvis avisa nessa hora"),
 ]
+Repetition = Annotated[
+    str | None,
+    BeforeValidator(_repetition),
+    Field(
+        title="Repetição",
+        description="Só se a tarefa VOLTA: “toda segunda”, “todo dia útil”, “todo dia 5”,"
+        " “a cada 10 dias”",
+    ),
+]
 
 
 class Task(BaseModel):
@@ -87,6 +107,16 @@ class Task(BaseModel):
     done: bool
     created_at: datetime  # UTC
     done_at: datetime | None  # UTC
+    repeat: str | None  # "toda segunda"; ao concluir, nasce a próxima
+
+
+class Understood(BaseModel):
+    """O que o Jarvis entendeu de uma frase, para a pessoa conferir."""
+
+    title: str
+    due_date: date | None = None
+    due_time: str | None = None
+    repeat: str | None = None
 
 
 class _Args(BaseModel):
@@ -98,6 +128,11 @@ class AddTaskArgs(_Args):
     due_date: DueDate = None
     due_time: DueTime = None
     priority: PriorityIn = Priority.medium
+    repeat: Repetition = None
+
+
+class PhraseArgs(_Args):
+    text: Annotated[Title, Field(title="Frase")]
 
 
 class ListTasksArgs(_Args):
@@ -111,7 +146,7 @@ class TaskIdArgs(_Args):
 
 
 class EditTaskArgs(_Args):
-    """Só os campos enviados mudam. `due_date: null` apaga o prazo e a hora."""
+    """Só os campos enviados mudam. `due_date: null` apaga o prazo, a hora e a repetição."""
 
     id: TaskId
     # O rótulo (title=...) vai no campo: dentro de `X | None`, o do tipo se perde.
@@ -119,3 +154,4 @@ class EditTaskArgs(_Args):
     due_date: DueDate = None
     due_time: DueTime = None
     priority: Annotated[PriorityIn | None, Field(title="Prioridade")] = None
+    repeat: Repetition = None

@@ -14,7 +14,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from jarvis.api.app import create_app
-from jarvis.assistant.dates import date_notes
 from jarvis.assistant.guards import amounts_in, false_claim, plain_answer
 from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool, ToolCall
 from jarvis.assistant.models import ProposalStatus
@@ -24,6 +23,7 @@ from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import tool_map, tool_schema
 from jarvis.core.config import Settings
 from jarvis.core.database import Database
+from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry

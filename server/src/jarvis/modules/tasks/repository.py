@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from jarvis.core.database import Database, has_words
 from jarvis.modules.tasks.models import Priority, Task, TaskFilter
 
-_COLUMNS = "id, title, due_date, due_time, priority, done, created_at, done_at"
+_COLUMNS = "id, title, due_date, due_time, priority, done, created_at, done_at, repeat"
 
 # Ordem da lista: pendentes antes de concluídas; atrasadas primeiro; prioridade alta → baixa;
 # prazo mais próximo primeiro (sem prazo por último); hora; depois a ordem de criação.
@@ -43,6 +43,7 @@ def _from_row(row: sqlite3.Row) -> Task:
         done=bool(row["done"]),
         created_at=created_at,
         done_at=_from_db_timestamp(row["done_at"]),
+        repeat=row["repeat"],
     )
 
 
@@ -57,11 +58,13 @@ class TaskRepository:
         priority: Priority,
         now: datetime,
         due_time: str | None = None,
+        repeat: str | None = None,
+        after_id: int | None = None,
     ) -> Task:
         with self._db.transaction():
             cursor = self._db.execute(
-                "INSERT INTO tasks (title, due_date, due_time, priority, created_at, due_set_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO tasks (title, due_date, due_time, priority, created_at, due_set_at,"
+                " repeat, after_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     title,
                     due_date.isoformat() if due_date else None,
@@ -69,6 +72,8 @@ class TaskRepository:
                     priority,
                     to_db_timestamp(now),
                     to_db_timestamp(now),
+                    repeat,
+                    after_id,
                 ),
             )
         task = self.find(int(cursor.lastrowid or 0))
@@ -124,6 +129,16 @@ class TaskRepository:
                     task_id,
                 ),
             )
+
+    def born_from(self, task_id: int) -> Task | None:
+        """A tarefa que nasceu quando esta, que se repete, foi concluída."""
+        row = self._db.query_one(
+            f"SELECT {_COLUMNS} FROM tasks WHERE after_id = ? ORDER BY id DESC LIMIT 1", (task_id,)
+        )
+        return _from_row(row) if row is not None else None
+
+    def set_repeat(self, task_id: int, repeat: str | None) -> None:
+        self._db.execute("UPDATE tasks SET repeat = ? WHERE id = ?", (repeat, task_id))
 
     def update(
         self,

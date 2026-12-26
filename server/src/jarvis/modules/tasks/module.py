@@ -12,11 +12,15 @@ from jarvis.modules.tasks.models import (
     AddTaskArgs,
     EditTaskArgs,
     ListTasksArgs,
+    PhraseArgs,
     Priority,
     Task,
     TaskFilter,
     TaskIdArgs,
+    Understood,
 )
+from jarvis.modules.tasks.phrase import understand
+from jarvis.modules.tasks.repeat import Repeat, parse_repeat
 from jarvis.modules.tasks.repository import TaskRepository
 
 _IN_CONTEXT = 40  # tarefas que a IA vê sem precisar listar
@@ -49,6 +53,8 @@ def _line(task: Task, today: date) -> str:
     parts = [f"#{task.id} {'[x]' if task.done else '[ ]'} {task.title}"]
     if task.due_date and not task.done:
         parts.append(_when(task, today))
+    if task.repeat and not task.done:
+        parts.append(task.repeat)
     if task.priority is not Priority.medium:
         parts.append(_PRIORITY_LABEL[task.priority])
     return " · ".join(parts)
@@ -56,7 +62,8 @@ def _line(task: Task, today: date) -> str:
 
 def _summary(task: Task, verb: str, today: date | None = None) -> str:
     """Com `today`, mostra também o prazo, para a pessoa conferir se foi entendida."""
-    due = f" ({_when(task, today)})" if today and task.due_date else ""
+    when = ", ".join(filter(None, [_when(task, today), task.repeat])) if today else ""
+    due = f" ({when})" if when else ""
     return f"Tarefa #{task.id} {verb}: {task.title}{due}"
 
 
@@ -103,11 +110,55 @@ class TasksModule(Module):
         needs_ok=False,
     )
     def add(self, ctx: Context, args: AddTaskArgs) -> Response[Task]:
+        return self._add(ctx, args)
+
+    def _add(self, ctx: Context, args: AddTaskArgs) -> Response[Task]:
         day = args.due_date
-        if args.due_time and day is None:
-            day = self._day_for(ctx, args.due_time)
-        task = TaskRepository(ctx.db).add(args.title, day, args.priority, ctx.now, args.due_time)
+        repeat = parse_repeat(args.repeat, day or ctx.today) if args.repeat else None
+        if day is None and (args.due_time or repeat):
+            day = self._first_day(ctx, args.due_time, repeat)
+        task = TaskRepository(ctx.db).add(
+            args.title,
+            day,
+            args.priority,
+            ctx.now,
+            args.due_time,
+            repeat.label if repeat else None,
+        )
         return Response.success(_summary(task, "adicionada", ctx.today), task)
+
+    def _first_day(self, ctx: Context, due_time: str | None, repeat: Repeat | None) -> date:
+        start = self._day_for(ctx, due_time) if due_time else ctx.today
+        return repeat.first(start) if repeat else start
+
+    @action(
+        "entender",
+        "Mostra o que uma frase diz: título, dia, hora e repetição. Não grava nada",
+        args=PhraseArgs,
+        result=Understood,
+        text_arg="text",
+        needs_ok=False,
+        reads=True,
+        for_ai=False,
+    )
+    def entender(self, ctx: Context, args: PhraseArgs) -> Response[Understood]:
+        found = understand(args.text, ctx.local_now)
+        if found.due_date is None and (found.due_time or found.repeat):
+            repeat = parse_repeat(found.repeat, ctx.today) if found.repeat else None
+            found.due_date = self._first_day(ctx, found.due_time, repeat)
+        return Response.success(found.title, found)
+
+    @action(
+        "anotar",
+        "Adiciona uma tarefa a partir de uma frase, como “pagar o boleto sexta às 10h”",
+        args=PhraseArgs,
+        result=Task,
+        text_arg="text",
+        for_ai=False,
+    )
+    def anotar(self, ctx: Context, args: PhraseArgs) -> Response[Task]:
+        found = understand(args.text, ctx.local_now)
+        return self._add(ctx, AddTaskArgs(**found.model_dump()))
 
     @action(
         "listar",
@@ -134,20 +185,36 @@ class TasksModule(Module):
         task = self._get(ctx, args.id)
         if task.done:
             raise JarvisError(f"Tarefa #{task.id} já estava concluída.")
-        TaskRepository(ctx.db).set_done(task.id, ctx.now)
-        return Response.success(_summary(task, "concluída"), self._get(ctx, task.id))
+        repo = TaskRepository(ctx.db)
+        text = _summary(task, "concluída")
+        with ctx.db.transaction():
+            repo.set_done(task.id, ctx.now)
+            if task.repeat:
+                day = parse_repeat(task.repeat, ctx.today).next(task.due_date, ctx.today)
+                repo.add(
+                    task.title, day, task.priority, ctx.now, task.due_time, task.repeat, task.id
+                )
+                text += f". A próxima é {_due_label(day, ctx.today)}"
+        return Response.success(text, self._get(ctx, task.id))
 
     @action("reabrir", "Reabre uma tarefa concluída", args=TaskIdArgs, result=Task, text_arg="id")
     def reabrir(self, ctx: Context, args: TaskIdArgs) -> Response[Task]:
         task = self._get(ctx, args.id)
         if not task.done:
             raise JarvisError(f"Tarefa #{task.id} já está pendente.")
-        TaskRepository(ctx.db).set_done(task.id, None)
+        repo = TaskRepository(ctx.db)
+        with ctx.db.transaction():
+            repo.set_done(task.id, None)
+            following = repo.born_from(task.id)
+            if following and not following.done:
+                repo.remove(following.id)  # só uma cópia aberta por vez
+            elif following:
+                repo.set_repeat(task.id, None)  # a repetição já seguiu em frente sem esta
         return Response.success(_summary(task, "reaberta"), self._get(ctx, task.id))
 
     @action(
         "editar",
-        "Muda título, prazo, hora ou prioridade de uma tarefa",
+        "Muda título, prazo, hora, prioridade ou repetição de uma tarefa",
         args=EditTaskArgs,
         result=Task,
         text_arg="id",
@@ -156,7 +223,7 @@ class TasksModule(Module):
         task = self._get(ctx, args.id)
         changed = args.model_fields_set - {"id"}
         if not changed:
-            raise JarvisError("Nada para editar. Mande título, prazo, hora ou prioridade.")
+            raise JarvisError("Nada para editar. Mande o que muda, como título ou prazo.")
         if "title" in changed and args.title is None:
             raise JarvisError("Título não pode ficar vazio.")
         if "priority" in changed and args.priority is None:
@@ -167,7 +234,17 @@ class TasksModule(Module):
             if "due_date" in changed:
                 raise JarvisError("Uma hora precisa de um dia. Mande também o prazo.")
             day = self._day_for(ctx, at)
-        TaskRepository(ctx.db).update(
+        repeat = parse_repeat(args.repeat, day or ctx.today) if args.repeat else None
+        if repeat and (day is None or "due_date" not in changed):
+            fits = day is not None and repeat.first(day) == day
+            day = day if fits else self._first_day(ctx, at, repeat)
+            changed |= {"due_date"}
+        if day is None:
+            changed |= {"repeat"}  # sem dia não há o que repetir
+        repo = TaskRepository(ctx.db)
+        if "repeat" in changed:
+            repo.set_repeat(task.id, repeat.label if repeat else None)
+        repo.update(
             task.id,
             title=args.title,
             priority=args.priority,

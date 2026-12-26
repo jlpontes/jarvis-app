@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # Pasta dos backups. Vazio = <data_dir>/backups. No Docker aponta para uma pasta do Mac.
     backup_dir: Path | None = None
 
+    # Pasta em que a pessoa deixa arquivos para o Jarvis. Vazio = ~/Jarvis-entrada em produção.
+    inbox_dir: Path | None = None
+
     password: SecretStr | None = None
     api_token: SecretStr | None = None
     secret_key: SecretStr | None = None
@@ -77,6 +80,7 @@ class Settings(BaseSettings):
         "web_dir",
         "cpp_db_path",
         "backup_dir",
+        "inbox_dir",
         "mac_bin",
         "notifier_app",
         "voice_model",
@@ -112,6 +116,13 @@ class Settings(BaseSettings):
     @property
     def backups_path(self) -> Path:
         return self.backup_dir or self.data_dir / "backups"
+
+    @property
+    def inbox_path(self) -> Path:
+        if self.inbox_dir:
+            return self.inbox_dir
+        in_use = self.env is Environment.production
+        return Path.home() / "Jarvis-entrada" if in_use else self.data_dir / "entrada"
 
     @property
     def use_notices(self) -> bool:

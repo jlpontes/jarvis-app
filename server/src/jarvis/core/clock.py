@@ -46,6 +46,7 @@ _PATTERN = re.compile(
 @dataclass(frozen=True)
 class Clock:
     words: str
+    span: tuple[int, int]  # onde está na frase
     options: tuple[str, ...]  # "HH:MM"; a primeira é a mais provável
     moment: datetime | None = None  # só nas durações: o instante exato
 
@@ -61,7 +62,7 @@ def _duration(match: re.Match[str], now: datetime) -> Clock:
         if match["and_half"]:
             delta += timedelta(minutes=30) if hours else timedelta(seconds=30)
     moment = now + delta
-    return Clock(match[0].lower(), (f"{moment:%H:%M}",), moment)
+    return Clock(match[0].lower(), match.span(), (f"{moment:%H:%M}",), moment)
 
 
 def _options(hour: int, minute: int, period: str | None, now: datetime, dated: bool) -> list[str]:
@@ -107,4 +108,4 @@ def clocks_in(text: str, now: datetime, *, dated: bool = False) -> Iterator[Cloc
         if exact and found and not period:
             found = [f"{hour:02}:{minute:02}"]
         if found:
-            yield Clock(match[0].lower(), tuple(found))
+            yield Clock(match[0].lower(), match.span(), tuple(found))

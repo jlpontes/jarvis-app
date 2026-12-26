@@ -49,6 +49,7 @@ def _no_real_data_dirs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Mesmo que um teste esqueça, a pasta padrão de dados aponta para uma pasta temporária."""
     monkeypatch.setenv("JARVIS_DATA_DIR", str(tmp_path / "data-padrao"))
     monkeypatch.setenv("JARVIS_CPP_DB_PATH", str(tmp_path / "cpp-padrao" / "jarvis.db"))
+    monkeypatch.setenv("JARVIS_INBOX_DIR", str(tmp_path / "entrada"))
     monkeypatch.setenv("JARVIS_MAC_BIN", str(tmp_path / "nao-existe" / "jarvis-mac"))
     monkeypatch.setenv("JARVIS_VOICE_MODEL", str(tmp_path / "nao-existe" / "whisper.bin"))
     monkeypatch.setenv("JARVIS_NOTIFIER_APP", str(tmp_path / "nao-existe" / "Jarvis.app"))
@@ -66,8 +67,8 @@ def db(tmp_path: Path) -> Iterator[Database]:
 
 
 @pytest.fixture
-def registry(db: Database) -> ModuleRegistry:
-    registry = build_registry()
+def registry(db: Database, tmp_path: Path) -> ModuleRegistry:
+    registry = build_registry(inbox=tmp_path / "entrada")
     registry.init_all(db)
     return registry
 

@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from jarvis.assistant.clock import NUMBER_WORDS, clocks_in
+from jarvis.core.clock import NUMBER_WORDS, clocks_in
 from jarvis.core.text import plain
 from jarvis.modules.agenda.models import CreateArgs
 from jarvis.modules.finance.models import AddTransactionArgs

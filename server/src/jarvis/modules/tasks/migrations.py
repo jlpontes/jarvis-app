@@ -32,4 +32,10 @@ ALTER TABLE tasks ADD COLUMN due_time TEXT
 # Quando o prazo foi escolhido: marcar uma hora que já passou não é um aviso perdido.
 V3 = "ALTER TABLE tasks ADD COLUMN due_set_at TEXT;"
 
-ALL = [V1, V2, V3]  # versão N = ALL[N - 1]
+# A repetição, em português ("toda segunda"), e a tarefa concluída que deu origem a esta.
+V4 = """
+ALTER TABLE tasks ADD COLUMN repeat TEXT;
+ALTER TABLE tasks ADD COLUMN after_id INTEGER REFERENCES tasks (id) ON DELETE SET NULL;
+"""
+
+ALL = [V1, V2, V3, V4]  # versão N = ALL[N - 1]
