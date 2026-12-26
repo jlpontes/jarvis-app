@@ -8,6 +8,7 @@ from pydantic import SecretStr
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.cards.module import CardsModule
+from jarvis.modules.dayplan.module import DayPlanModule
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.inbox.module import InboxModule
 from jarvis.modules.investments.module import InvestmentsModule
@@ -40,6 +41,7 @@ def build_registry(
     registry.add(RoutineModule())
     registry.add(ReviewModule())
     registry.add(TrainingModule())
+    registry.add(DayPlanModule())
     registry.add(SearchModule())
     entrance = InboxModule(inbox, registry.dispatch)
     registry.add(entrance)

@@ -66,6 +66,11 @@ function Workouts({ data }: { data: Training }) {
       </div>
       <div>
         <h2 className={HEADING}>Últimos</h2>
+        {data.next_name && (
+          <p className="mb-3 text-sm text-muted-foreground">
+            Pelo seu ciclo, a próxima é <span className="font-medium text-foreground">{data.next_name}</span>.
+          </p>
+        )}
         <ul aria-label="Últimos treinos" className="divide-y rounded-[var(--radius)] border bg-card">
           {data.recent.map((session) => (
             <li key={session.id} className="flex items-baseline justify-between gap-3 px-4 py-3">

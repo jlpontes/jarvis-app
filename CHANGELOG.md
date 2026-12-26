@@ -2,6 +2,18 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.6 (2026-12-26)
+
+Plano do dia.
+
+- **Como encaixar o dia,** em Hoje: o Jarvis olha a agenda, a rotina e as tarefas e mostra em que hora livre
+  cabe cada coisa que falta. É só uma proposta: toque em Avisar para marcar a hora de uma tarefa. Também
+  pela Conversa: "organiza meu dia de amanhã".
+- **Próxima ficha:** se os seus treinos seguem um ciclo claro (A, B, C, A, B, C), ele diz qual é a próxima.
+- **Revisão de domingo mais curta:** um toque mantém o tema da semana, outro começa o texto com o que você
+  anotou no diário de aprendizado.
+- **Sugestão nova:** trazer o backup do GymApp quando ele passa de dez dias.
+
 ## 1.0.5 (2026-12-26)
 
 Entrada sem trabalho.

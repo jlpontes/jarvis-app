@@ -154,3 +154,16 @@ def test_import_again_keeps_what_the_person_corrected(dispatch: Dispatch) -> Non
         return sum(i.amount for i in items)
 
     assert (minutes("2026-11-13"), minutes("2026-11-16")) == (20, 60)
+
+
+def test_next_workout_shows_up_in_the_plan(dispatch: Dispatch) -> None:
+    days = [(2, "A"), (4, "B"), (9, "A"), (11, "B")]
+    data = backup(*(session(f"s{d}", d, workoutName=f"Ficha {n}") for d, n in days))
+    training = ok(dispatch, "treino", "importar", backup=data)
+    assert training.data.next_name == "Ficha A"
+    assert "a próxima é Ficha A" in ok(dispatch, "treino", "resumo").message
+    ok(dispatch, "rotina", "salvar_habito", name="Academia", unit="minutes")
+    ok(dispatch, "treino", "ligar_habito", habit_id=1)
+    items = [{"habit_id": 1, "target": 60, "min_target": 60}]
+    ok(dispatch, "rotina", "salvar_modo", id=1, name="Normal", items=items)
+    assert ok(dispatch, "plano", "dia").data.slots[0].note == "Ficha A"

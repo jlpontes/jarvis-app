@@ -34,6 +34,7 @@ class Offer:
     commands: list[Command] = field(default_factory=list[Command])
     undo: list[Command] = field(default_factory=list[Command])
     link: str | None = None  # em vez de fazer algo, abre a tela certa
+    again: int = 1  # aberta a tela e não resolvido, em quantos dias volta
 
 
 type Source = Callable[[Context], Iterator[Offer]]

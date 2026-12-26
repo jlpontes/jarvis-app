@@ -138,7 +138,7 @@ class ReviewModule(Module):
     ) -> Response[WeekReview]:
         repo = ReviewRepository(ctx.db)
         current, before = week(ctx, start), week(ctx, start - WEEK)
-        saved = repo.review(start)
+        saved, previous = repo.review(start), repo.review(start - WEEK)
         data = WeekReview(
             week=current,
             kept=sum(h.count for h in current.habits),
@@ -148,6 +148,7 @@ class ReviewModule(Module):
             learnings=LearningRepository(ctx.db).between(start, start + timedelta(days=6)),
             next_days=week(ctx, start + WEEK).days,
             next_events=events_between(ctx, start + WEEK, start + WEEK + timedelta(days=6)),
+            current_focus=previous.focus if previous else None,
             learned=saved.learned if saved else None,
             focus=saved.focus if saved else None,
             done_at=saved.done_at if saved else None,

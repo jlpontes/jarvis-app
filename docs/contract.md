@@ -273,6 +273,16 @@ Regras simples, sem IA, em `modules/suggestions/offers.py` (o dia) e `money.py` 
 | `desfazer` | `{key}` | `{left, can_undo}`; a sugestão só volta depois de 7 dias |
 | `dispensar` | `{key, forever? = false}` | `{left, can_undo}`; sem `forever`, volta depois de 7 dias |
 
+## Módulo `plano`
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `dia` | `{date? = hoje}` | `{date, slots, left}`; não grava nada |
+
+`Slot`: `{start, end, title, note, kind, id, proposed}`, com `kind` ∈ `event | routine | habit | task`.
+`proposed: true` é o que o Jarvis encaixou; `left` são os títulos que não couberam. Tarefas sem hora ocupam 30
+minutos, no máximo seis por dia. Um hábito em minutos entra inteiro ou, se não der, com ao menos o mínimo.
+
 ## Módulo `entrada`
 
 Uma pasta do computador (`JARVIS_INBOX_DIR`; em produção, `~/Jarvis-entrada`). Só arquivos comuns, sem atalhos

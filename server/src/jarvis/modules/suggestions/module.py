@@ -108,8 +108,8 @@ class SuggestionsModule(Module):
             raise JarvisError("Esta sugestão não vale mais.")
         repo = SuggestionRepository(ctx.db)
         if offer.link:
-            # Só abriu a tela. Resolvida lá, a sugestão some sozinha; senão, volta amanhã.
-            repo.answer(offer.key, "later", ctx.now, until=ctx.today + timedelta(days=1))
+            # Só abriu a tela. Resolvida lá, a sugestão some sozinha; senão, volta depois.
+            repo.answer(offer.key, "later", ctx.now, until=ctx.today + timedelta(days=offer.again))
             return self._result(ctx, "Aberto.")
         with ctx.db.transaction():
             message = self._run(ctx, offer.commands)

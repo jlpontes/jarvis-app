@@ -41,8 +41,9 @@ class WeekReview(BaseModel):
     learnings: list[Note]  # o que entrou no diário de aprendizado na semana
     next_days: list[DayDot]
     next_events: list[Event]
+    current_focus: str | None  # o tema desta semana, escolhido na revisão anterior
     learned: str | None
-    focus: str | None
+    focus: str | None  # o tema da semana seguinte
     done_at: datetime | None
 
 

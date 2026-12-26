@@ -75,6 +75,27 @@ test('tarefas: entende a frase, volta ao concluir e some ao desfazer', async ({ 
   await expect(done).toHaveCount(1)
 })
 
+test('plano do dia: mostra a proposta e marca a hora com um toque', async ({ page }) => {
+  await login(page)
+  await open(page, 'Tarefas')
+  const added = page.waitForResponse('**/api/tarefas/add')
+  await page.getByLabel('Nova tarefa').fill('podar a roseira hoje')
+  await page.keyboard.press('Enter')
+  const { id, title } = (await (await added).json()).data
+
+  // A proposta depende da hora em que o teste roda; aqui ela vem pronta.
+  const slot = { start: '10:00', end: '10:30', title, note: null, kind: 'task', id, proposed: true }
+  const data = { date: saoPauloDate(), slots: [slot], left: ['Lavar o carro'] }
+  await page.route('**/api/plano/dia', (route) => route.fulfill({ json: { ok: true, message: '', data } }))
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+
+  const plan = page.getByRole('region', { name: 'Plano de hoje' })
+  await plan.getByRole('button', { name: /Como encaixar o dia/ }).click()
+  await expect(plan).toContainText('Fica para outro dia: Lavar o carro')
+  await plan.getByRole('button', { name: 'Avisar às 10:00: Podar a roseira' }).click()
+  await expect(page.getByRole('button', { name: /Podar a roseira hoje 10:00/ })).toBeVisible()
+})
+
 test('conversa: registra um gasto direto e só apaga com o ok', async ({ page }) => {
   await login(page)
 

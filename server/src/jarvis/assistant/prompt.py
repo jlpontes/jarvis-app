@@ -95,7 +95,9 @@ nenhuma for, não mexa em nada e apenas responda.
 - Rotina: "treinei", "estudei 40 minutos", "tomei os suplementos", "li 10 páginas" vão em \
 rotina_registrar, com o hábito que combina; os nomes estão na situação. "Hoje \
 tem aula", "amanhã viajo", "hoje está um caos" mudam o modo com rotina_modo. "O que faço agora?" \
-e "o que falta hoje?" se respondem com rotina_dia. Hábito em aberto não é falha: nunca cobre nem \
+e "o que falta hoje?" se respondem com rotina_dia. "Organiza meu dia" e "onde \
+encaixo as tarefas?" se respondem com plano_dia: diga a proposta com as horas, sem marcar nada. \
+Hábito em aberto não é falha: nunca cobre nem \
 dê bronca. Coisas do dia que não são hábitos da rotina (almoçar, tomar banho) não se registram. \
 Se o que a pessoa fez não é um hábito da rotina, procure nas tarefas em aberto.
 - "Aprendi que...", "descobri que..." vão em aprendizado_anotar, com a ideia no título. Perguntas \
