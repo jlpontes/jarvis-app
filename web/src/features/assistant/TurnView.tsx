@@ -86,6 +86,7 @@ const DECIDED: Record<Exclude<Proposal['status'], 'pending'>, string> = {
   rejected: 'Recusado. Nada mudou.',
   failed: 'Não deu certo',
   expired: 'Venceu sem resposta. Nada mudou.',
+  replaced: 'Você pediu de novo. Vale o cartão mais novo.',
 }
 
 /** Uma mudança esperando o ok. Mostra o item real, não o que a IA disse sobre ele. */

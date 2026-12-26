@@ -91,7 +91,7 @@ export function SpendingPage() {
       {data && data.count > 0 && (
         <div className={cn('flex flex-col gap-8 transition-opacity', found.isPlaceholderData && 'opacity-60')}>
           <Total data={data} />
-          {data.places.length > 1 && <Places data={data} onPick={(name) => put('texto', name)} />}
+          {data.places.length > 1 && <Places data={data} onPick={(name) => put('texto', `"${name}"`)} />}
           <div>
             <h2 id="found-list" className={HEADING}>
               Lançamentos · {data.count}
@@ -148,7 +148,7 @@ function Total({ data }: { data: Spending }) {
   )
 }
 
-/** Tocar num lugar procura só por ele. */
+/** Tocar num lugar procura só por ele: as aspas deixam de fora os de nome parecido. */
 function Places({ data, onPick }: { data: Spending; onPick: (name: string) => void }) {
   return (
     <section aria-label="Onde mais">

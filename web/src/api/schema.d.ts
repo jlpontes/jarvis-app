@@ -1527,6 +1527,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rotina/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muda a meta de um hábito que já existe: quanto por dia e quantas vezes por semana. “Quero ler 20 páginas por dia”, “academia 4x por semana” */
+        post: operations["rotina_meta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rotina/arquivar_habito": {
         parameters: {
             query?: never;
@@ -3333,6 +3350,24 @@ export interface components {
              */
             monthly_cost?: (number | string) | null;
         };
+        /**
+         * GoalArgs
+         * @description Só os campos enviados mudam.
+         */
+        GoalArgs: {
+            /**
+             * Hábito
+             * @description O nome do hábito
+             */
+            habit: string;
+            /**
+             * Meta por dia
+             * @description Em minutos ou páginas
+             */
+            amount?: number | null;
+            /** Vezes por semana */
+            per_week?: number | null;
+        };
         /** Habit */
         Habit: {
             /** Id */
@@ -4024,10 +4059,9 @@ export interface components {
             own: number | string;
             /**
              * Aporte da empresa por mês
-             * @description Em reais
-             * @default 0
+             * @description Em reais. Vazio = não muda
              */
-            company: number | string;
+            company?: number | string | null;
             /** Dia do mês */
             day: number;
         };
@@ -4402,7 +4436,7 @@ export interface components {
          * ProposalStatus
          * @enum {string}
          */
-        ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired";
+        ProposalStatus: "pending" | "done" | "rejected" | "failed" | "expired" | "replaced";
         /** ReadAccountArgs */
         ReadAccountArgs: {
             /** Nome do arquivo */
@@ -9561,6 +9595,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RemindArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_RoutineConfig_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rotina_meta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalArgs"];
             };
         };
         responses: {
