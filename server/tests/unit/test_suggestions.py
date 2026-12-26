@@ -229,14 +229,26 @@ def test_reserve_and_investments_get_old(dispatch: Dispatch) -> None:
     assert [s.link for s in shown] == ["/investimentos", None]
     done = ok(dispatch, "sugestoes", "aceitar", key=shown[0].key, now=later)
     assert not done.data.can_undo and len(done.data.left) == 1
-    tomorrow = later + timedelta(days=1)
-    assert len(titles(dispatch, tomorrow)) == 2  # abriu e não conferiu: volta
+    assert len(titles(dispatch, later + timedelta(days=1))) == 1
+    assert len(titles(dispatch, later + timedelta(days=7))) == 2  # abriu e não conferiu: volta
     ok(dispatch, "sugestoes", "aceitar", key=shown[1].key, now=later)
     freedom = ok(dispatch, "planejamento", "panorama", now=later).data.freedom
     assert freedom.reserve_cents == 150000
     ok(dispatch, "sugestoes", "desfazer", key=shown[1].key, now=later)
     freedom = ok(dispatch, "planejamento", "panorama", now=later).data.freedom
     assert freedom.reserve_cents == 100000
+
+
+def test_old_training_backup(dispatch: Dispatch) -> None:
+    backup: dict[str, Any] = {
+        "version": 3,
+        "sessions": [],
+        "body": [],
+        "exportedAt": "2026-11-17T12:00:00.000Z",
+    }
+    ok(dispatch, "treino", "importar", backup=backup)
+    assert titles(dispatch, FIXED_NOW + timedelta(days=10)) == []
+    assert titles(dispatch, FIXED_NOW + timedelta(days=11)) == ["Seus treinos aqui estão velhos"]
 
 
 def test_close_the_day_at_once(dispatch: Dispatch) -> None:

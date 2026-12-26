@@ -265,6 +265,9 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: len(w.tasks) == 1 and w.tasks[0].repeat == "a cada 15 dias"),
     (["todo dia 10 me lembra de emitir a nota"],
      lambda w: w.task("nota", "2027-01-10") and w.tasks[0].repeat == "todo dia 10"),
+    # 1.0.6: plano do dia.
+    (["organiza meu dia de amanhã"], lambda w: w.quiet),
+    (["onde eu encaixo minhas tarefas hoje?"], lambda w: w.quiet),
     # 1.0.1: faturas do cartão.
     (["quanto já tenho de parcelas pra pagar em fevereiro?"],
      lambda w: w.quiet and "220" in w.reply),

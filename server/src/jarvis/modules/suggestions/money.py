@@ -26,12 +26,14 @@ from jarvis.modules.planning.module import INSTALLMENT
 from jarvis.modules.planning.plan import LATE, bills_in, day_in, month_of, shift
 from jarvis.modules.planning.repository import PlanningRepository
 from jarvis.modules.suggestions.offers import Offer
+from jarvis.modules.training.repository import TrainingRepository
 
 NEAR_DUE = timedelta(days=10)
 IN_A_ROW = 3  # meses seguidos até parecer conta fixa
 VARIES = 0.15
 SPREAD = 7  # dias entre o mais cedo e o mais tarde do mês
 OLD = timedelta(days=30)
+OLD_TRAINING = timedelta(days=10)
 # O arquivo da próxima fatura costuma sair uns 23 dias depois do último vencimento.
 NEXT_FILE = timedelta(days=23)
 GAVE_UP = timedelta(days=75)
@@ -190,6 +192,25 @@ def check_investments(ctx: Context) -> Iterator[Offer]:
             detail=f"Sem novidade há mais de um mês: {', '.join(old)}.",
             accept="Conferir",
             link="/investimentos",
+            again=7,
+        )
+
+
+def training_backup(ctx: Context) -> Iterator[Offer]:
+    """Quem trouxe os treinos uma vez quer vê-los em dia."""
+    exported = TrainingRepository(ctx.db).imported()[1]
+    if exported is None:
+        return
+    day = exported.astimezone(ctx.tz).date()
+    if OLD_TRAINING < ctx.today - day <= GAVE_UP:
+        yield Offer(
+            key=f"training:{day}",
+            title="Seus treinos aqui estão velhos",
+            detail=f"O último backup do GymApp é de {day:%d/%m}. Deixe um novo na pasta"
+            " Jarvis-entrada, ou traga por aqui.",
+            accept="Trazer",
+            link="/treino",
+            again=7,
         )
 
 
@@ -223,5 +244,6 @@ SOURCES = [
     new_statement,
     monthly,
     check_investments,
+    training_backup,
     reserve_from_investments,
 ]

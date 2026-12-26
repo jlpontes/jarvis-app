@@ -73,6 +73,7 @@ class Training(BaseModel):
     exported_at: datetime | None  # quando o GymApp gerou o arquivo
     total: int
     recent: list[TrainingSession]
+    next_name: str | None  # a próxima ficha, se os treinos seguem um ciclo claro
     weeks: list[TrainingWeek]  # as 8 últimas, da mais antiga para a atual
     weight_g: int | None
     weight_date: Date | None

@@ -1,5 +1,6 @@
 """Módulo "treino": lê o backup do GymApp e registra o hábito. Nunca escreve de volta."""
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 
 from pydantic import ValidationError
@@ -27,6 +28,9 @@ from jarvis.modules.training.repository import TrainingRepository
 
 WEEKS = 8
 MAX_MINUTES = 240  # um treino esquecido aberto não vira 9 horas de academia
+
+LOOK_BACK = 12  # treinos olhados para achar o ciclo das fichas
+STOPPED = timedelta(days=21)
 
 
 def _when(millis: float) -> datetime:
@@ -64,6 +68,26 @@ def _kg(grams: int) -> str:
     return f"{grams / 1000:.1f} kg".replace(".", ",")
 
 
+def next_name(names: Sequence[str]) -> str | None:
+    """A próxima ficha, se as últimas deram duas voltas iguais (A, B, C, A, B, C). `names` vai do
+    treino mais antigo ao mais novo."""
+    for size in range(2, len(names) // 2 + 1):
+        last = names[-size:]
+        if last == names[-2 * size : -size] and len(set(last)) > 1:
+            return last[0]
+    return None
+
+
+def next_workout(ctx: Context) -> tuple[int | None, str] | None:
+    """(hábito ligado ao treino, próxima ficha). None se não há um ciclo recente."""
+    repo = TrainingRepository(ctx.db)
+    recent = repo.recent(LOOK_BACK)
+    if not recent or ctx.today - recent[0].date > STOPPED:
+        return None
+    name = next_name([s.name for s in reversed(recent)])
+    return (repo.habit_id(), name) if name else None
+
+
 class TrainingModule(Module):
     name = "treino"
 
@@ -90,6 +114,7 @@ class TrainingModule(Module):
             exported_at=exported_at,
             total=repo.count(),
             recent=repo.recent(5),
+            next_name=following[1] if (following := next_workout(ctx)) else None,
             weeks=[
                 TrainingWeek(
                     start=start,
@@ -120,6 +145,8 @@ class TrainingModule(Module):
         lines += [
             f"- {s.date:%d/%m} {s.name}: {s.minutes} min, {s.sets} séries" for s in data.recent
         ]
+        if data.next_name:
+            lines.append(f"Pelo ciclo das fichas, a próxima é {data.next_name}.")
         counts = ", ".join(f"{w.start:%d/%m}: {w.sessions}" for w in data.weeks[-4:])
         lines.append(f"Treinos por semana (começo da semana): {counts}.")
         if data.weight_g and data.weight_date:
