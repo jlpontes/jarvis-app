@@ -79,6 +79,20 @@ def has_backup_for(backup_dir: Path, day: date) -> bool:
     )
 
 
+def _worth_keeping(backups: list[Path], keep: int) -> set[Path]:
+    """Os `keep` mais novos, o último de cada um dos `keep` dias mais novos e o de cada mês.
+
+    Só "os mais novos" não basta: cada instalação grava um, e um dia de muitas atualizações
+    apagaria as semanas anteriores.
+    """
+    if not backups:
+        return set()
+    start = len(DAILY_PREFIX)
+    by_day = {path.name[start : start + 10]: path for path in backups}  # o último do dia vence
+    by_month = {path.name[start : start + 7]: path for path in backups}
+    return {*backups[-keep:], *list(by_day.values())[-keep:], *by_month.values()}
+
+
 def backup(
     db_path: Path,
     backup_dir: Path,
@@ -86,7 +100,7 @@ def backup(
     keep: int = DEFAULT_KEEP,
     prefix: str = DAILY_PREFIX,
 ) -> BackupResult:
-    """Grava um backup consistente em `backup_dir` e apaga os mais antigos além de `keep`.
+    """Grava um backup consistente em `backup_dir` e apaga os que não valem mais (`_worth_keeping`).
 
     O arquivo é escrito com um nome temporário e só ganha o nome final depois de passar na
     verificação de integridade: um backup pela metade nunca parece um backup bom.
@@ -111,9 +125,11 @@ def backup(
     removed: list[Path] = []
     if prefix == DAILY_PREFIX:
         existing = list_backups(backup_dir)
-        for old in existing[: max(0, len(existing) - keep)]:
-            old.unlink()
-            removed.append(old)
+        kept = _worth_keeping(existing, keep)
+        for old in existing:
+            if old not in kept:
+                old.unlink()
+                removed.append(old)
     return BackupResult(path=final, removed=removed)
 
 

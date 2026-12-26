@@ -16,6 +16,7 @@ from pydantic import BaseModel, JsonValue
 from jarvis import __version__
 from jarvis.api.auth import Auth, AuthMethod
 from jarvis.api.errors import ApiError, install_error_handlers
+from jarvis.api.headers import SecurityHeaders
 from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn
@@ -188,6 +189,7 @@ def create_app(
             loop.stop()
 
     app = FastAPI(title="Jarvis", version=__version__, lifespan=lifespan)
+    app.add_middleware(SecurityHeaders)
     app.add_middleware(GZipMiddleware, minimum_size=1000)  # o celular baixa um terço
     auth = Auth(settings)
 

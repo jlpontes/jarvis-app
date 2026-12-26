@@ -43,17 +43,29 @@ def test_backup_is_consistent_while_the_db_is_open_in_wal(tmp_path: Path) -> Non
     assert result.path.stat().st_mode & 0o077 == 0  # ninguém além do dono lê
 
 
-def test_backup_keeps_only_the_newest(tmp_path: Path) -> None:
+def test_backup_keeps_days_and_months(tmp_path: Path) -> None:
     db_path = tmp_path / "jarvis.db"
     _make_db(db_path, ["a"])
     bk = tmp_path / "bk"
-    for day in range(16):
+    for day in range(40):  # 17/11 a 26/12
         backups.backup(db_path, bk, NOW + timedelta(days=day), keep=14)
-    kept = backups.list_backups(bk)
-    assert len(kept) == 14
-    assert kept[0].name.startswith("jarvis-2026-11-19-")  # os dois mais antigos saíram
-    assert backups.has_backup_for(bk, (NOW + timedelta(days=15)).date())
+    days = [p.name[7:17] for p in backups.list_backups(bk)]
+    # O último de novembro e os 14 dias mais novos.
+    assert days == ["2026-11-30", *(f"2026-12-{d}" for d in range(13, 27))]
     assert not backups.has_backup_for(bk, NOW.date())
+
+
+def test_a_day_of_many_installs_does_not_erase_the_past(tmp_path: Path) -> None:
+    db_path = tmp_path / "jarvis.db"
+    _make_db(db_path, ["a"])
+    bk = tmp_path / "bk"
+    for day in range(5):
+        backups.backup(db_path, bk, NOW + timedelta(days=day), keep=5)
+    for minute in range(1, 9):
+        backups.backup(db_path, bk, NOW + timedelta(days=4, minutes=minute), keep=5)
+    names = [p.name[7:17] for p in backups.list_backups(bk)]
+    assert sorted(set(names)) == [f"2026-11-{d}" for d in range(17, 22)]
+    assert names.count("2026-11-21") == 5
 
 
 def test_backup_of_missing_db_fails(tmp_path: Path) -> None:

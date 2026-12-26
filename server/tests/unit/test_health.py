@@ -47,3 +47,12 @@ def test_production_serves_frontend_with_spa_fallback(tmp_path: Path) -> None:
         assert "jarvis" in client.get("/tarefas", headers=html).text
         assert client.get("/api/nada", headers=html).status_code == 404
         assert client.get("/api/health").json()["status"] == "ok"
+
+
+def test_security_headers(tmp_path: Path) -> None:
+    with TestClient(create_app(make_settings(tmp_path))) as client:
+        api = client.get("/api/health").headers
+        assert "frame-ancestors 'none'" in api["content-security-policy"]
+        assert api["x-content-type-options"] == "nosniff"
+        assert api["cache-control"] == "no-store"
+        assert "content-security-policy" not in client.get("/docs").headers  # o Swagger usa um CDN
