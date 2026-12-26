@@ -1,13 +1,14 @@
 import { Plus } from 'lucide-react'
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { useFocusShortcut } from '@/lib/useFocusShortcut'
 import { useAddTask } from './useTasks'
 
-/** Caixa de captura. `/` ou ⌘K foca, Enter envia, Esc limpa. */
-export function QuickAdd() {
+type Props = { inputRef: RefObject<HTMLInputElement | null> }
+
+/** Caixa de captura. `/` foca, Enter envia, Esc limpa. */
+export function QuickAdd({ inputRef }: Props) {
   const [title, setTitle] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
   const add = useAddTask()
 
   useFocusShortcut(inputRef)

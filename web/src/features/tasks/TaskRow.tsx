@@ -62,7 +62,7 @@ export function TaskRow({ task, today, onToggle, onOpen }: Props) {
           <span
             className={cn(
               'shrink-0 text-xs tabular-nums text-muted-foreground',
-              overdue && 'font-medium text-destructive',
+              overdue && 'font-medium text-foreground',
             )}
           >
             {formatDue(task.due_date, today, task.due_time)}

@@ -5,6 +5,7 @@ import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatDue, todayISO } from '@/lib/dates'
+import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { NoteSheet } from './NoteSheet'
 import { useLibrary } from './useLearning'
@@ -13,6 +14,13 @@ export function LearningPage() {
   const [text, setText] = useState('')
   const [tag, setTag] = useState<string | null>(null)
   const [target, setTarget] = useState<Note | 'new' | null>(null)
+  const [asked, setAsked] = useState<number | null>(null)
+  useLinkRequest((params) => {
+    setText(params.get('texto') ?? '')
+    setTag(null)
+    setAsked(askedId(params))
+    if (params.has('novo')) setTarget('new')
+  })
   const library = useLibrary(useDeferredValue(text.trim()), tag)
   const data = library.data
 
@@ -70,7 +78,7 @@ export function LearningPage() {
           ) : (
             <ul aria-label="Anotações" className="divide-y rounded-[var(--radius)] border bg-card">
               {data.notes.map((note) => (
-                <NoteRow key={note.id} note={note} onEdit={() => setTarget(note)} />
+                <NoteRow key={note.id === asked ? `aberta-${note.id}` : note.id} note={note} open={note.id === asked} onEdit={() => setTarget(note)} />
               ))}
             </ul>
           )}
@@ -82,11 +90,11 @@ export function LearningPage() {
 }
 
 /** Fecha mostrando a ideia; abre mostrando o texto inteiro. */
-function NoteRow({ note, onEdit }: { note: Note; onEdit: () => void }) {
+function NoteRow({ note, open, onEdit }: { note: Note; open: boolean; onEdit: () => void }) {
   const details = [note.kind === 'guide' ? 'passo a passo' : null, ...note.tags, formatDue(note.date, todayISO())]
   return (
     <li>
-      <details className="group">
+      <details className="group" open={open}>
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium break-words">{note.title}</span>

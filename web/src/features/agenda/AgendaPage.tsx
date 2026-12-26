@@ -4,6 +4,7 @@ import type { Agenda, AgendaEvent } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { addDays, formatMoment, formatWeek, mondayOf, todayISO } from '@/lib/dates'
+import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { EventList } from './EventList'
 import { EventSheet } from './EventSheet'
@@ -13,7 +14,17 @@ export function AgendaPage() {
   const today = todayISO()
   const [monday, setMonday] = useState(mondayOf(today))
   const [target, setTarget] = useState<AgendaEvent | 'new' | null>(null)
+  const [asked, setAsked] = useState<{ id: number | null; day: string } | null>(null)
   const agenda = useAgenda(monday, 7)
+  useLinkRequest((params) => {
+    const day = params.get('dia') ?? ''
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      setMonday(mondayOf(day))
+      setAsked({ id: askedId(params), day })
+    }
+    if (params.has('novo')) setTarget('new')
+  })
+  const found = asked && agenda.data?.events.find((event) => event.id !== null && event.id === asked.id && event.date === asked.day)
 
   return (
     <section className="flex flex-col gap-6">
@@ -47,7 +58,13 @@ export function AgendaPage() {
           <Feeds feeds={agenda.data.feeds} />
         </>
       )}
-      <EventSheet target={target} onClose={() => setTarget(null)} />
+      <EventSheet
+        target={target ?? found ?? null}
+        onClose={() => {
+          setTarget(null)
+          setAsked(null)
+        }}
+      />
     </section>
   )
 }

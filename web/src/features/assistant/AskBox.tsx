@@ -11,7 +11,7 @@ type Props = { onSent?: () => void; disabled?: boolean }
 const VOICE_LABEL = { opening: 'Abrindo o microfone…', listening: 'Ouvindo…', transcribing: 'Entendendo…' }
 
 /**
- * A caixa para falar com o Jarvis. `/` ou ⌘K foca, Enter envia, Shift+Enter quebra a linha.
+ * A caixa para falar com o Jarvis. `/` foca, Enter envia, Shift+Enter quebra a linha.
  * Vazia, ela mostra o microfone (⌘J); a fala é enviada assim que a pessoa termina.
  */
 export function AskBox({ onSent, disabled = false }: Props) {

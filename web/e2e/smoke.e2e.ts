@@ -339,3 +339,43 @@ test('agenda: marca, repete, edita e aparece em Hoje', async ({ page }) => {
   await expect(page.getByText('Aula de cálculo').first()).toBeVisible()
   await expect(page.getByText('18:30–22:00').first()).toBeVisible()
 })
+
+test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', async ({ page }) => {
+  await login(page)
+  await open(page, 'Tarefas')
+  await page.getByLabel('Nova tarefa').fill('Levar o câmbio na oficina')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('checkbox', { name: 'Concluir “Levar o câmbio na oficina”' })).toBeEnabled()
+
+  // Ir para uma tela só com o teclado, sem acento.
+  await page.keyboard.press('ControlOrMeta+k')
+  const field = page.getByRole('combobox', { name: 'Procurar ou pedir' })
+  await expect(field).toBeFocused()
+  await field.fill('financas')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Finanças', level: 1 })).toBeVisible()
+
+  // Uma ação rápida abre o formulário; fechar não deixa rastro no endereço.
+  await page.getByRole('button', { name: 'Procurar' }).click()
+  await field.fill('lancar')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Novo lançamento' })).toBeVisible()
+  await expect(page).toHaveURL(/\/financas$/)
+  await page.keyboard.press('Escape')
+
+  // Achar a tarefa e abrir direto nela.
+  await page.keyboard.press('ControlOrMeta+k')
+  await field.fill('cambio')
+  await page.getByRole('option', { name: /Levar o câmbio/ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByLabel('Título')).toHaveValue('Levar o câmbio na oficina')
+  await page.keyboard.press('Escape')
+
+  // O que não é tela nem achado vai para o Jarvis.
+  await page.keyboard.press('ControlOrMeta+k')
+  await field.fill('gastei 32,50 no almoço')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/conversa$/)
+  await expect(page.getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
+})
