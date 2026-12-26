@@ -7,6 +7,7 @@ aplicado só mudou de lugar.
 import base64
 import binascii
 import re
+from collections import Counter
 from datetime import date, timedelta
 
 from jarvis.core.command import Response
@@ -28,7 +29,7 @@ from jarvis.modules.accounts.models import (
 )
 from jarvis.modules.accounts.reader import AccountFile, AccountRow, keys_of, read_account
 from jarvis.modules.accounts.repository import AccountsRepository, NewLine
-from jarvis.modules.accounts.sorting import describe, is_salary, is_yield, kind_of
+from jarvis.modules.accounts.sorting import describe, is_salary, is_yield, kind_of, says_who
 from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.module import category_for
@@ -41,7 +42,7 @@ from jarvis.modules.planning.repository import PlanningRepository
 MARGIN = timedelta(days=3)  # entre o dia em que a pessoa anotou e o do banco
 LONG_ID = 20  # um identificador deste tamanho é único de verdade
 # "Pão, dinheiro" e "Tênis, crédito" não saíram da conta.
-_ELSEWHERE = re.compile(r"\b(dinheiro|credito|cartao)\b")
+_ELSEWHERE = re.compile(r"(,|\bno|\bem)\s*(no |em )?(dinheiro|credito|cartao( de credito)?)$")
 
 
 def _open(args: ReadAccountArgs, today: date) -> AccountFile:
@@ -63,26 +64,34 @@ class _Matcher:
         self._bills = self._planning.bills()
         self._aliases = self._planning.aliases()
 
-    def find(self, row: AccountRow, description: str) -> Transaction | None:
+    def match(self, rows: list[tuple[int, AccountRow, str]]) -> dict[int, Transaction]:
+        """Pela posição da linha. Primeiro os de nome parecido, para uma linha não tomar o
+        lançamento que é da outra; depois os de mesmo valor; por fim as contas fixas."""
+        found: dict[int, Transaction] = {}
+        for find in (self._same_name, self._same_value, self._bill):
+            for index, row, description in rows:
+                if index not in found and (item := find(row, description)):
+                    self._taken.add(item.id)
+                    found[index] = item
+        return found
+
+    def _near(self, row: AccountRow) -> list[Transaction]:
         kind = Kind.income if row.cents > 0 else Kind.expense
-        near = [
+        return [
             t
             for t in self._money.near(kind, abs(row.cents), row.date, MARGIN)
             if t.id not in self._taken and not _ELSEWHERE.search(plain(t.description))
         ]
-        # Entre dois do mesmo valor, o de nome parecido; senão, o do dia mais perto.
-        near.sort(key=lambda t: not resembles(t.description, description))
-        found = near[0] if near else self._bill(kind, row, description)
-        if found is not None:
-            self._taken.add(found.id)
-        return found
 
-    def skip(self, transaction_id: int) -> None:
-        """O que este extrato acabou de criar não é "já lançado": dois cafés iguais são dois."""
-        self._taken.add(transaction_id)
+    def _same_name(self, row: AccountRow, description: str) -> Transaction | None:
+        return next((t for t in self._near(row) if resembles(t.description, description)), None)
 
-    def _bill(self, kind: Kind, row: AccountRow, description: str) -> Transaction | None:
+    def _same_value(self, row: AccountRow, _: str) -> Transaction | None:
+        return next(iter(self._near(row)), None)
+
+    def _bill(self, row: AccountRow, description: str) -> Transaction | None:
         """Uma conta fixa marcada como paga pelo valor esperado, quando o banco diz outro."""
+        kind = Kind.income if row.cents > 0 else Kind.expense
         mine = {
             bill.id
             for bill in self._bills
@@ -100,34 +109,80 @@ class _Matcher:
         return None
 
 
-def _lines(ctx: Context, read: AccountFile, account: str) -> list[AccountLine]:
-    repo, money = AccountsRepository(ctx.db), TransactionRepository(ctx.db)
+def _came(ctx: Context, read: AccountFile, account: str) -> set[int]:
+    """As linhas que já vieram, mesmo com outro nome de arquivo ou em outro formato."""
+    repo = AccountsRepository(ctx.db)
     keys, bank_ids = repo.seen(account)
-    learned, matcher = repo.learned(), _Matcher(ctx)
-    lines: list[AccountLine] = []
+    came: set[int] = set()
+    matched: set[str] = set()
     for index, (row, key) in enumerate(zip(read.rows, keys_of(read.rows), strict=True)):
-        description = describe(row.title, row.cents)
-        kind = learned.get((place_key(description), row.cents > 0)) or kind_of(row.title)
-        state, known = LineState.new, None
-        long_id = row.bank_id if row.bank_id and len(row.bank_id) >= LONG_ID else None
-        if key in keys or long_id in bank_ids:
-            state = LineState.imported
-        elif kind is LineKind.counts and (known := matcher.find(row, description)):
-            state = LineState.known
+        long_id = row.bank_id is not None and len(row.bank_id) >= LONG_ID
+        if key in keys or (long_id and (row.bank_id, row.cents) in bank_ids):
+            came.add(index)
+            matched.add(key)
+    days = [row.date for row in read.rows]
+    old = Counter(
+        (day, cents)
+        for name, key, day, cents in repo.amounts(min(days), max(days))
+        if not (name == account and key in matched)
+    )
+    spans = [(i.first_day, i.last_day) for i in repo.imports()]
+    covered = [
+        index
+        for index, row in enumerate(read.rows)
+        if index not in came and any(first <= row.date <= last for first, last in spans)
+    ]
+    twins: set[int] = set()
+    for index in covered:
+        same = (read.rows[index].date, read.rows[index].cents)
+        if old[same] > 0:
+            old[same] -= 1
+            twins.add(index)
+    # Uma coincidência acontece. Quase todas, nos dias que já tinham vindo, é o mesmo extrato.
+    return came | twins if len(twins) >= 2 and len(twins) * 2 > len(covered) else came
+
+
+def _lines(
+    ctx: Context, read: AccountFile, account: str, flip: set[int], apart: set[int]
+) -> tuple[list[AccountLine], dict[int, Transaction]]:
+    """As linhas com o que a pessoa trocou, e o lançamento que cada uma já tinha."""
+    came, learned = _came(ctx, read, account), AccountsRepository(ctx.db).learned()
+    names = [describe(row.title, row.cents) for row in read.rows]
+    kinds: list[LineKind] = []
+    for index, (row, name) in enumerate(zip(read.rows, names, strict=True)):
+        choice = learned.get((place_key(name), row.cents > 0)) if says_who(name) else None
+        kind = choice or kind_of(row.title)
+        if index in flip:
+            kind = LineKind.own if kind is LineKind.counts else LineKind.counts
+        kinds.append(kind)
+    known = _Matcher(ctx).match(
+        [
+            (index, row, names[index])
+            for index, row in enumerate(read.rows)
+            if index not in came and kinds[index] is LineKind.counts
+        ]
+    )
+    # "Não é o mesmo": a linha entra à parte, e o lançamento não passa para outra.
+    known = {index: item for index, item in known.items() if index not in apart}
+    money = TransactionRepository(ctx.db)
+    lines: list[AccountLine] = []
+    for index, row in enumerate(read.rows):
+        same = known.get(index)
+        state = LineState.known if same else LineState.new
         lines.append(
             AccountLine(
                 index=index,
                 date=row.date,
                 title=row.title,
-                description=description,
+                description=names[index],
                 amount_cents=row.cents,
-                kind=kind,
-                category=known.category if known else _category(money, row, description),
-                state=state,
-                known_as=known.description if known else None,
+                kind=kinds[index],
+                category=same.category if same else _category(money, row, names[index]),
+                state=LineState.imported if index in came else state,
+                known_as=same.description if same else None,
             )
         )
-    return lines
+    return lines, known
 
 
 def _category(money: TransactionRepository, row: AccountRow, description: str) -> str:
@@ -151,10 +206,8 @@ class AccountsModule(Module):
 
     @staticmethod
     def _known_account(ctx: Context, name: str) -> str:
-        """ "nubank" e "Nubank" são a mesma conta. Um arquivo sem nome é da última que veio."""
+        """ "nubank" e "Nubank" são a mesma conta."""
         accounts = [i.account for i in AccountsRepository(ctx.db).imports()]
-        if name == "Conta" and accounts:
-            return accounts[0]
         return next((a for a in accounts if plain(a) == plain(name)), name)
 
     @action(
@@ -183,12 +236,15 @@ class AccountsModule(Module):
     def ler(self, ctx: Context, args: ReadAccountArgs) -> Response[AccountPreview]:
         read = _open(args, ctx.today)
         account = self._known_account(ctx, read.account)
+        accounts = {i.account for i in AccountsRepository(ctx.db).imports()}
+        if account == "Conta" and len(accounts) == 1:  # o arquivo não diz de quem é: sugere
+            account = accounts.pop()
         days = [row.date for row in read.rows]
         data = AccountPreview(
             account=account,
             first_day=min(days),
             last_day=max(days),
-            lines=_lines(ctx, read, account),
+            lines=_lines(ctx, read, account, set(), set())[0],
             skipped=read.skipped,
         )
         return Response.success(f"{_plural(len(days), 'linha', 'linhas')}.", data)
@@ -205,24 +261,20 @@ class AccountsModule(Module):
         account = self._known_account(ctx, args.account)
         repo, flip = AccountsRepository(ctx.db), set(args.flip)
         with ctx.db.transaction():
-            lines = [li for li in _lines(ctx, read, account) if li.state is not LineState.imported]
+            every, known = _lines(ctx, read, account, flip, set(args.apart))
+            lines = [li for li in every if li.state is not LineState.imported]
             if not lines:
                 return Response.success("Nada de novo: tudo isto já estava aqui.", repo.imports())
             days, keys = [row.date for row in read.rows], keys_of(read.rows)
             import_id = repo.add_import(account, min(days), max(days), ctx.now)
-            matcher, created = _Matcher(ctx), 0
+            created = 0
             for line in lines:
-                row, flipped = read.rows[line.index], line.index in flip
-                kind = line.kind
-                if flipped:
-                    kind = LineKind.own if kind is LineKind.counts else LineKind.counts
-                found = matcher.find(row, line.description) if kind is LineKind.counts else None
+                row, found = read.rows[line.index], known.get(line.index)
                 transaction_id = found.id if found else None
                 if found:
                     PlanningRepository(ctx.db).disown(found.id)
-                elif kind is LineKind.counts:
+                elif line.kind is LineKind.counts:
                     transaction_id, created = self._transaction(ctx, line), created + 1
-                    matcher.skip(transaction_id)
                 repo.add_line(
                     import_id,
                     account,
@@ -234,8 +286,8 @@ class AccountsModule(Module):
                         description=line.description,
                         place=place_key(line.description),
                         cents=row.cents,
-                        kind=kind,
-                        chosen=flipped,
+                        kind=line.kind,
+                        chosen=line.index in flip,
                         transaction_id=transaction_id,
                         owned=found is None and transaction_id is not None,
                     ),

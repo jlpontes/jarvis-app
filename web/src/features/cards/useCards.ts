@@ -23,10 +23,10 @@ export async function toBase64(file: File): Promise<string> {
 }
 
 /** Lê o arquivo sem gravar nada. */
-export function usePreview(file: File | null) {
+export function usePreview(file: File | null, isCard = false) {
   return useQuery({
-    queryKey: ['fatura', file?.name, file?.size, file?.lastModified],
-    queryFn: file ? async () => (await call('/api/faturas/ler', { name: file.name, content: await toBase64(file) })).data : skipToken,
+    queryKey: ['fatura', file?.name, file?.size, file?.lastModified, isCard],
+    queryFn: file ? async () => (await call('/api/faturas/ler', { name: file.name, content: await toBase64(file), is_card: isCard })).data : skipToken,
     gcTime: 0, // o conteúdo da fatura não fica guardado na tela
     refetchOnWindowFocus: false,
   })

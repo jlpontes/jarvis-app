@@ -220,7 +220,7 @@ class CardsModule(Module):
         for_ai=False,
     )
     def ler(self, ctx: Context, args: ReadStatementArgs) -> Response[CardPreview]:
-        if is_account(_content(args)):
+        if not args.is_card and is_account(_content(args)):
             empty = CardPreview(
                 card="", due_date=None, items=[], spent_cents=0, repeated=[], skipped=[]
             )
@@ -321,7 +321,7 @@ class CardsModule(Module):
         for_ai=False,
     )
     def importar(self, ctx: Context, args: ImportStatementArgs) -> Response[CardsOverview]:
-        if is_account(_content(args)):
+        if not args.is_card and is_account(_content(args)):
             raise JarvisError("Isto é o extrato da conta, e não uma fatura de cartão.")
         read = _open_file(args, ctx.today)
         repo = CardsRepository(ctx.db)

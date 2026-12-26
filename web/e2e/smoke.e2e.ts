@@ -603,6 +603,9 @@ test('extrato: a conta corrente entra em Finanças sem repetir', async ({ page }
   await expect(preview.getByLabel('Conta', { exact: true })).toHaveValue('Nubank')
   await expect(preview).toContainText('R$ 81,30')
   await expect(preview.getByRole('list', { name: 'Fica de fora' })).toContainText('as compras vêm da fatura')
+  // Se ele errar o tipo do arquivo, dá para dizer qual é, e voltar.
+  await preview.getByRole('button', { name: /^Não é extrato/ }).click()
+  await page.getByRole('dialog', { name: 'Conferir a fatura' }).getByRole('button', { name: /^Não é fatura/ }).click()
   // Este Pix foi para outra conta da própria pessoa: não é gasto.
   await preview.getByRole('checkbox', { name: /Pix para Rui Modelo/ }).click()
   await expect(preview).toContainText('R$ 17,30')

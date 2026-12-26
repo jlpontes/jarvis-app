@@ -3323,6 +3323,11 @@ export interface components {
              * @description As que contam ao contrário do sugerido
              */
             flip?: number[];
+            /**
+             * Linhas à parte
+             * @description As que não são o lançamento reconhecido
+             */
+            apart?: number[];
         };
         /** ImportArgs */
         ImportArgs: {
@@ -3354,6 +3359,12 @@ export interface components {
              * @default false
              */
             remind: boolean;
+            /**
+             * É fatura
+             * @description A pessoa disse que é fatura, mesmo sem parecer
+             * @default false
+             */
+            is_card: boolean;
         };
         /** InboxContent */
         InboxContent: {
@@ -4225,6 +4236,12 @@ export interface components {
             card?: string | null;
             /** Vencimento */
             due_date?: string | null;
+            /**
+             * É fatura
+             * @description A pessoa disse que é fatura, mesmo sem parecer
+             * @default false
+             */
+            is_card: boolean;
         };
         /** RecallArgs */
         RecallArgs: {

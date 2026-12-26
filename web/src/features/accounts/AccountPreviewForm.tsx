@@ -31,24 +31,19 @@ const sum = (lines: AccountLine[]) => Math.abs(lines.reduce((total, line) => tot
 function Form({ file, data, onSaved }: Props & { data: AccountPreview }) {
   const [account, setAccount] = useState(data.account)
   const [flip, setFlip] = useState<ReadonlySet<number>>(new Set())
+  const [apart, setApart] = useState<ReadonlySet<number>>(new Set()) // "não é o mesmo lançamento"
   const save = useImportAccount()
 
   const fresh = data.lines.filter((line) => line.state === 'new')
   const known = data.lines.filter((line) => line.state === 'known')
   const before = data.lines.length - fresh.length - known.length
   const enters = (line: AccountLine) => (line.kind === 'counts') !== flip.has(line.index)
-  const entering = fresh.filter(enters)
-  const lists = { fresh, enters, onToggle: toggle }
-
-  function toggle(index: number) {
-    const next = new Set(flip)
-    if (!next.delete(index)) next.add(index)
-    setFlip(next)
-  }
+  const entering = [...fresh.filter(enters), ...known.filter((line) => apart.has(line.index))]
+  const lists = { fresh, enters, onToggle: (index: number) => setFlip(toggled(flip, index)) }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate({ file, account, flip: [...flip] }, { onSuccess: onSaved })
+    save.mutate({ file, account, flip: [...flip], apart: [...apart] }, { onSuccess: onSaved })
   }
 
   return (
@@ -92,16 +87,24 @@ function Form({ file, data, onSaved }: Props & { data: AccountPreview }) {
       {known.length > 0 && (
         <details className="rounded-[var(--radius)] border bg-card">
           <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Você já tinha lançado · {known.length}</summary>
-          <ul className="divide-y border-t">
+          <p className="px-4 pb-3 text-xs text-muted-foreground">Desmarque se não for o mesmo: aí a linha do banco entra também.</p>
+          <ul aria-label="Você já tinha lançado" className="divide-y border-t">
             {known.map((line) => (
-              <li key={line.index} className="flex items-baseline justify-between gap-3 px-4 py-2 text-sm">
-                <span className="min-w-0">
-                  <span className="block break-words">{line.known_as}</span>
-                  <span className="block text-xs break-words text-muted-foreground">
-                    {dayMonth(line.date)} · no banco: {line.description}
+              <li key={line.index}>
+                <Label className="flex min-h-12 items-center gap-3 px-4 py-2 text-sm leading-snug font-normal">
+                  <Checkbox
+                    checked={!apart.has(line.index)}
+                    onCheckedChange={() => setApart(toggled(apart, line.index))}
+                    className="size-5 shrink-0"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words">{line.known_as}</span>
+                    <span className="block text-xs break-words text-muted-foreground">
+                      {dayMonth(line.date)} · no banco: {line.description}
+                    </span>
                   </span>
-                </span>
-                <span className="shrink-0 tabular-nums">{formatCents(line.amount_cents)}</span>
+                  <span className="shrink-0 tabular-nums">{formatCents(line.amount_cents)}</span>
+                </Label>
               </li>
             ))}
           </ul>
@@ -109,6 +112,12 @@ function Form({ file, data, onSaved }: Props & { data: AccountPreview }) {
       )}
     </form>
   )
+}
+
+function toggled(set: ReadonlySet<number>, index: number): ReadonlySet<number> {
+  const next = new Set(set)
+  if (!next.delete(index)) next.add(index)
+  return next
 }
 
 function news(count: number): string {

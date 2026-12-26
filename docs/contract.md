@@ -237,8 +237,8 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 | Ação | Args | Devolve |
 |---|---|---|
 | `resumo` | `{month?, statement?}` (`month` = mês do vencimento; padrão: a mais nova) | faturas, a escolhida, próximos meses (previsão), parcelamentos e avisos |
-| `ler` | `{name, content, card?, due_date?}` | prévia, sem gravar nada; `account: true` = o arquivo é o extrato da conta: use `extrato.ler` |
-| `importar` | `{name, content, card, due_date, remind?}` | como `resumo`; repetir atualiza só a diferença |
+| `ler` | `{name, content, card?, due_date?, is_card?}` | prévia, sem gravar nada; `account: true` = o arquivo parece o extrato da conta: use `extrato.ler`, ou mande `is_card: true` se for mesmo fatura |
+| `importar` | `{name, content, card, due_date, remind?, is_card?}` | como `resumo`; repetir atualiza só a diferença |
 | `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
 | `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
 
@@ -254,14 +254,14 @@ O extrato da conta corrente, em CSV, XLSX ou OFX. `content` como em `faturas`. N
 |---|---|---|
 | `listar` | `{}` | `{id, account, first_day, last_day, imported_at, income_cents, expense_cents, count}[]` |
 | `ler` | `{name, content}` | `{account, first_day, last_day, lines, skipped}`, sem gravar nada |
-| `importar` | `{name, content, account, flip?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido |
+| `importar` | `{name, content, account, flip?, apart?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido; `apart` = os `known` que não são o mesmo lançamento |
 | `remover` | `{id}` | como `listar`; apaga só os lançamentos que o extrato criou |
 
 - `kind`: só `counts` entra em Finanças. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
-  contas da pessoa) ficam fora. Uma troca feita com `flip` vale para as próximas vezes, no mesmo lugar e sentido.
+  contas da pessoa) ficam fora. Uma troca feita com `flip` vale para as próximas vezes, no mesmo lugar e sentido, se a linha diz com quem foi.
 - `state`: `new`; `known` = a pessoa já tinha lançado (mesmo valor, até 3 dias de diferença, ou a conta fixa já paga), e a
   linha se liga a esse lançamento; `imported` = veio num extrato anterior dessa conta e não entra de novo, mesmo que o
-  lançamento tenha sido apagado.
+  lançamento tenha sido apagado. Vale também para o mesmo período com outro nome de arquivo ou em outro formato.
 - Linhas de saldo são ignoradas. O que ainda vai acontecer, ou não tem data que se entenda, vai para `skipped`.
 
 ## Módulo `investimentos`

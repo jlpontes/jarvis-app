@@ -156,6 +156,8 @@ def test_a_card_statement_is_not_an_account() -> None:
         ('Compra no debito: "No estabelecimento MERCADO BOM"', -1, "Mercado Bom"),
         ("Estorno - Compra no débito - LOJA AZUL", 1, "Estorno: Loja Azul"),
         ("Reembolso recebido pelo Pix - BIA SOUZA - •••.1", 1, "Estorno: Bia Souza"),
+        ("Pix - Enviado - 02/12 10:11 MARIA DA SILVA", -1, "Pix para Maria da Silva"),
+        ("Pix - Recebido - 02/12 10:11 BIA SOUZA", 1, "Pix de Bia Souza"),
         ("CONTA DE LUZ", -1, "Conta de Luz"),
     ],
 )  # fmt: skip
@@ -174,6 +176,16 @@ def test_names_people_recognize(title: str, cents: int, text: str) -> None:
         ("TED mesma titularidade", "own"),
         ("Pagamento de boleto efetuado - IMOBILIARIA", "counts"),
         ("Transferência enviada pelo Pix - Resende", "counts"),
+        ("PGTO FAT CARTAO C6", "card"),
+        ("GASTOS CARTAO DE CREDITO", "card"),
+        ("Pagto cartão crédito", "card"),
+        ("PAGTO ITAUCARD", "card"),
+        ("Pagamento de fatura - NU PAGAMENTOS SA", "card"),
+        ("DEB AUTOM FATURA VIVO", "counts"),
+        ("PAGAMENTO FATURA ENEL", "counts"),
+        ("PAG FATURA CLARO", "counts"),
+        ("ANUIDADE CARTAO DE CREDITO", "counts"),
+        ("Estorno pagamento de fatura", "counts"),
     ],
 )
 def test_what_does_not_count(title: str, kind: str) -> None:
@@ -268,6 +280,7 @@ def test_salary_and_yield_have_their_category(ok: Any) -> None:
     text = OFX.replace("PIX QRS PADARIA SOL 02/12", "RENDIMENTO PAGO CONTA").replace(
         "-45.90", "45.90"
     )
+    text = text.replace("DEBIT", "CREDIT")
     lines = ok("extrato", "ler", **sent(text, "extrato.ofx")).data.lines
     assert [li.category for li in lines] == ["salário", "rendimentos"]
 
@@ -291,3 +304,127 @@ def test_a_statement_pays_the_bill_of_the_month(ok: Any) -> None:
     ok("extrato", "importar", account="Nubank", **sent(text))
     (bill,) = ok("planejamento", "panorama", month="2026-12").data.bills
     assert bill.paid_cents == 150000
+
+
+# O que a revisão achou
+
+
+def balance(ok: Any, month: str = "2026-12") -> tuple[int, int]:
+    data = ok("financas", "resumo", month=month).data
+    return data.income_cents, data.expense_cents
+
+
+def test_the_same_file_under_another_name_does_not_double(ok: Any) -> None:
+    ok("extrato", "importar", account="Conta", **sent(NUBANK))
+    before = balance(ok)
+    ok(
+        "extrato",
+        "importar",
+        account="Outra",
+        **sent("Data;Histórico;Valor;Saldo\n20/12/2026;X;-1;1"),
+    )
+    for name in ("Conta", "Cópia", "Outra"):
+        assert "Nada de novo" in ok("extrato", "importar", account=name, **sent(NUBANK)).message
+    assert balance(ok) == (before[0], before[1] + 100)
+
+
+def test_another_format_of_the_same_days_does_not_double(ok: Any) -> None:
+    ok("extrato", "importar", account="Nubank", **sent(NUBANK))
+    rows = [line.split(",") for line in NUBANK.splitlines()[1:]]
+    items = [
+        f"<STMTTRN><DTPOSTED>{d[6:]}{d[3:5]}{d[:2]}<TRNAMT>{v}<FITID>{i}<MEMO>outro texto {i}"
+        for i, (d, v, *_) in enumerate([*rows, ("08/12/2026", "-9.00")])
+    ]
+    ofx = f"<OFX><BANKMSGSRSV1>{''.join(items)}</BANKMSGSRSV1></OFX>"
+    lines = ok("extrato", "ler", **sent(ofx, "x.ofx")).data.lines
+    assert [li.state for li in lines] == ["imported"] * 7 + ["new"]
+
+
+def test_two_accounts_on_the_same_days_are_both_kept(ok: Any) -> None:
+    ok("extrato", "importar", account="Nubank", **sent(NUBANK))
+    other = (
+        "Data;Histórico;Valor;Saldo\n03/12/2026;Café;-12,50;1\n04/12/2026;Luz;-90,00;1\n"
+        "05/12/2026;Gás;-30,00;1\n"
+    )
+    lines = ok("extrato", "ler", **sent(other)).data.lines
+    assert [li.state for li in lines] == ["new"] * 3
+
+
+BB = """Data;Lançamento;Detalhes;N° documento;Valor
+30/11/2026;Saldo Anterior;;;100,00
+01/12/2026;Recebimento de Proventos;;1;6.200,00
+02/12/2026;Pix - Enviado;02/12 10:11 MARIA DA SILVA;2;-80,00
+31/12/2026;S A L D O;;;6.220,00
+"""
+
+
+def test_a_statement_without_balance_or_id_columns() -> None:
+    assert rows(BB) == [
+        ("Recebimento de Proventos", 620000),
+        ("Pix - Enviado - 02/12 10:11 MARIA DA SILVA", -8000),
+    ]
+    itau = "Data;Lançamento;Valor\n01/12/2026;PIX TRANSF BIA01/12;-80,00\n"
+    itau += "02/12/2026;INT PAG TIT 109;-90,00\n" + ";;\n" * 10
+    assert is_account(itau.encode())
+    card = "Data;Descrição;Valor\n01/12/2026;Padaria;12,00\n02/12/2026;Cinema;30,00\n"
+    card += "02/12/2026;Pagamento de boleto - Loja Azul;50,00\n"
+    assert not is_account(card.encode())
+
+
+@pytest.mark.parametrize("header", ["Débito/Crédito", "Crédito/Débito", "Inf.", "", "D/C"])
+def test_every_way_to_say_debit(header: str) -> None:
+    text = f"Data;Histórico;Valor;{header};Saldo\n02/12/2026;Luz;80,00;D;1\n02/12/2026;X;9,00;C;1\n"
+    assert rows(text) == [("Luz", -8000), ("X", 900)]
+
+
+def test_ofx_that_only_says_debit_in_the_type() -> None:
+    assert rows(OFX.replace("-45.90", "45.90"), "x.ofx")[1][1] == -4590
+
+
+def test_dates_without_separators_and_unreadable_values() -> None:
+    text = "Data;Histórico;Crédito;Débito;Saldo\n20261220;Luz;;80,00 D;1\n20261221;Gás;;??;1\n"
+    read = read_account("x.csv", text.encode(), NOW.date())
+    assert [(r.date.day, r.cents) for r in read.rows] == [(20, -8000)]
+    assert read.skipped == ["Gás"]
+
+
+def test_a_choice_on_a_nameless_pix_is_not_learned(ok: Any) -> None:
+    text = "Data;Histórico;Valor;Saldo\n02/{m};PIX ENVIADO;-80,00;1\n03/{m};PIX ENVIADO;-9,00;1\n"
+    ok("extrato", "importar", account="B", flip=[0], **sent(text.replace("{m}", "11/2026")))
+    lines = ok("extrato", "ler", **sent(text.replace("{m}", "12/2026"))).data.lines
+    assert [li.kind for li in lines] == ["counts", "counts"]
+
+
+def test_a_refund_with_the_same_bank_id_still_counts(ok: Any) -> None:
+    ok("extrato", "importar", account="Nubank", **sent(NUBANK))
+    back = NUBANK.splitlines()[0] + "\n09/12/2026,80.00,6750a1b2-0001-4c4c-9d9d-000000000002,"
+    lines = ok("extrato", "ler", **sent(back + "Reembolso recebido pelo Pix - MARIA")).data.lines
+    assert [li.state for li in lines] == ["new"]
+
+
+def test_the_entry_goes_to_the_line_with_its_name(ok: Any) -> None:
+    ok("financas", "add", description="Padaria Modelo", amount=12.5, date="2026-12-03")
+    text = (
+        "Data;Histórico;Valor;Saldo\n01/12/2026;Pix enviado - Bia Souza;-12,50;1\n"
+        "03/12/2026;Compra no débito - PADARIA MODELO;-12,50;1\n"
+    )
+    lines = ok("extrato", "ler", **sent(text)).data.lines
+    assert [li.known_as for li in lines] == [None, "Padaria Modelo"]
+    # E a pessoa pode dizer que não é o mesmo.
+    ok("extrato", "importar", account="B", apart=[1], **sent(text))
+    assert len(month(ok)) == 3
+
+
+def test_a_bus_card_is_not_a_credit_card(ok: Any) -> None:
+    ok("financas", "add", description="Recarga do cartão de ônibus", amount=50, date="2026-12-02")
+    text = "Data;Histórico;Valor;Saldo\n02/12/2026;PIX ENVIADO TRANSPORTES;-50,00;1\n"
+    assert ok("extrato", "ler", **sent(text)).data.lines[0].state == "known"
+
+
+def test_the_person_can_say_it_is_a_card(ok: Any) -> None:
+    text = "Data;Descrição;Valor\n01/12/2026;Pix parcelado;12,00\n02/12/2026;Boleto Loja;30,00\n"
+    text += "03/12/2026;Boleto Sol;5,00\n"
+    assert ok("faturas", "ler", **sent(text)).data.account
+    assert len(ok("faturas", "ler", is_card=True, **sent(text)).data.items) == 3
+    ok("faturas", "importar", card="B", due_date="2027-01-06", is_card=True, **sent(text))
+    assert balance(ok)[1] == 4700

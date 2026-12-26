@@ -117,13 +117,15 @@ def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list
 
 
 def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]:
-    """(do bolso, da empresa, rendeu) no período. Um investimento cadastrado dentro dele fica de
-    fora: o saldo que ele já tinha não foi posto agora."""
+    """(do bolso, da empresa, rendeu) no período. Um investimento cadastrado dentro dele conta
+    a partir do dia seguinte: o saldo que ele já tinha não foi posto agora."""
     own = company = earned = 0
     for row in InvestmentRepository(ctx.db).all():
-        before, moves = _result(ctx, row, first - timedelta(days=1))
-        if not any(move.date < first for move in moves):
+        moves = _result(ctx, row, last)[1]
+        if not moves:
             continue
+        opened = min(move.date for move in moves)
+        before = _result(ctx, row, max(opened, first - timedelta(days=1)))[0]
         after = _result(ctx, row, last)[0]
         own += after.own - before.own
         company += after.company - before.company

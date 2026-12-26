@@ -21,8 +21,11 @@ type Props = {
 
 /** Mostra o que o arquivo tem antes de gravar. Quem diz se é fatura ou extrato é o arquivo. */
 export function PreviewSheet({ file, onClose, onSaved }: Props) {
-  const preview = usePreview(file)
-  const account = preview.data?.account
+  // Se o Jarvis errar o tipo do arquivo, a pessoa diz qual é. A escolha vale só para este arquivo.
+  const [said, setSaid] = useState<{ file: File; kind: 'card' | 'account' } | null>(null)
+  const kind = said?.file === file ? said?.kind : undefined
+  const preview = usePreview(file, kind === 'card')
+  const account = kind ? kind === 'account' : preview.data?.account
   return (
     <FormSheet
       open={file !== null}
@@ -30,17 +33,28 @@ export function PreviewSheet({ file, onClose, onSaved }: Props) {
       title={account ? 'Conferir o extrato' : 'Conferir a fatura'}
       description={file?.name ?? ''}
     >
-      {preview.isError && <ErrorState message={preview.error.message} onRetry={() => void preview.refetch()} />}
-      {preview.isPending && <LoadingRows label="Lendo o arquivo…" />}
+      {preview.isError && !account && <ErrorState message={preview.error.message} onRetry={() => void preview.refetch()} />}
+      {preview.isPending && !account && <LoadingRows label="Lendo o arquivo…" />}
       {file && account && <AccountPreviewForm file={file} onSaved={() => onSaved('account')} />}
-      {file && preview.data && !account && <PreviewForm file={file} data={preview.data} onSaved={onSaved} />}
+      {file && preview.data && !account && <PreviewForm file={file} data={preview.data} isCard={kind === 'card'} onSaved={onSaved} />}
+      {file && !preview.isPending && (
+        <button
+          type="button"
+          onClick={() => setSaid({ file, kind: account ? 'card' : 'account' })}
+          className="mt-4 min-h-11 self-start rounded-md text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {account ? 'Não é extrato: é a fatura do cartão' : 'Não é fatura: é o extrato da conta'}
+        </button>
+      )}
     </FormSheet>
   )
 }
 
 const OUTSIDE = new Set<CardItem['kind']>(['payment', 'previous', 'loan', 'aside'])
 
-function PreviewForm({ file, data, onSaved }: { file: File; data: CardPreview; onSaved: Props['onSaved'] }) {
+type FormProps = { file: File; data: CardPreview; isCard: boolean; onSaved: Props['onSaved'] }
+
+function PreviewForm({ file, data, isCard, onSaved }: FormProps) {
   const [card, setCard] = useState(data.card)
   const [due, setDue] = useState(data.due_date ?? '')
   const [remind, setRemind] = useState(true)
@@ -52,7 +66,7 @@ function PreviewForm({ file, data, onSaved }: { file: File; data: CardPreview; o
   const submit = (event: FormEvent) => {
     event.preventDefault()
     save.mutate(
-      { file, card, due_date: due, remind: remind && payable },
+      { file, card, due_date: due, remind: remind && payable, is_card: isCard },
       { onSuccess: ({ data: saved }) => onSaved(saved.current?.id ?? null) },
     )
   }

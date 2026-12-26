@@ -105,6 +105,14 @@ def test_the_opening_balance_is_not_an_investment_of_the_month(ok: Any) -> None:
     assert (data.month, data.invested_cents) == ("2027-01", 50000)
 
 
+def test_a_deposit_right_after_opening_counts(ok: Any) -> None:
+    ok("investimentos", "novo", name="CDB", kind="cdi", rate=100, balance=10000,
+       now=at("2026-12-05T10:00"))  # fmt: skip
+    ok("investimentos", "movimentar", investment="CDB", kind="own", amount=500,
+       now=at("2026-12-20T10:00"))  # fmt: skip
+    assert ok("mes", "resumo", now=at("2027-01-02T10:00")).data.invested_cents == 50000
+
+
 def test_the_offer_comes_in_the_first_days_and_only_with_something_to_show(ok: Any) -> None:
     def offers(day: str) -> list[Any]:
         found = ok("sugestoes", "listar", now=at(f"{day}T10:00")).data

@@ -22,6 +22,7 @@ MAX_ROWS = 5000
 MAX_UNZIPPED = 60_000_000  # um xlsx é um zip: um arquivo pequeno pode esconder um enorme
 
 SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+_COMPACT = re.compile(r"(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])")  # "20261220"
 ISO = re.compile(r"(20\d{2})[-_.](\d{2})[-_.](\d{2})")
 BRAZILIAN = re.compile(r"(?<!\d)(\d{1,2})[/\-.](\d{1,2})[/\-.](20\d{2}|\d{2})(?!\d)")
 _SHORT = re.compile(r"(\d{1,2})/(\d{1,2})")
@@ -122,8 +123,13 @@ def _from_ofx(data: bytes) -> list[Row]:
         day = re.sub(r"^(\d{4})(\d{2})(\d{2}).*", r"\1-\2-\3", _ofx_field(block, "DTPOSTED"))
         parts = [_ofx_field(block, "NAME"), _ofx_field(block, "MEMO")]
         title = " - ".join(dict.fromkeys(filter(None, parts)))
-        known = [] if card else [_ofx_field(block, "FITID")]
-        rows.append([day, title, _ofx_field(block, "TRNAMT"), *known])
+        value = _ofx_field(block, "TRNAMT")
+        if card:
+            rows.append([day, title, value])
+            continue
+        if _ofx_field(block, "TRNTYPE").upper() == "DEBIT" and value[:1].isdigit():
+            value = f"-{value}"  # há bancos que só dizem no tipo que o dinheiro saiu
+        rows.append([day, title, value, _ofx_field(block, "FITID")])
     return rows
 
 
@@ -167,6 +173,8 @@ def day_of(cell: Cell, until: date) -> date | None:
         return cell
     text = plain(text_of(cell))
     if match := ISO.match(text):
+        return make_day(int(match[1]), int(match[2]), int(match[3]))
+    if match := _COMPACT.fullmatch(text):
         return make_day(int(match[1]), int(match[2]), int(match[3]))
     if match := BRAZILIAN.match(text):
         return make_day(int(match[3]), int(match[2]), int(match[1]))

@@ -87,12 +87,28 @@ class AccountsRepository:
             ),
         )
 
-    def seen(self, account: str) -> tuple[set[str], set[str]]:
-        """(chaves, identificadores do banco) das linhas que já vieram desta conta."""
+    def seen(self, account: str) -> tuple[set[str], set[tuple[str, int]]]:
+        """(chaves, identificador do banco com o valor) das linhas que já vieram desta conta."""
         rows = self._db.query(
-            "SELECT line_key, bank_id FROM account_lines WHERE account = ?", (account,)
+            "SELECT line_key, bank_id, amount_cents FROM account_lines WHERE account = ?",
+            (account,),
         )
-        return {r["line_key"] for r in rows}, {r["bank_id"] for r in rows if r["bank_id"]}
+        return (
+            {r["line_key"] for r in rows},
+            {(r["bank_id"], r["amount_cents"]) for r in rows if r["bank_id"]},
+        )
+
+    def amounts(self, first: date, last: date) -> list[tuple[str, str, date, int]]:
+        """(conta, chave, dia, valor) de tudo o que já veio nesses dias, de qualquer conta."""
+        rows = self._db.query(
+            "SELECT account, line_key, date, amount_cents FROM account_lines"
+            " WHERE date BETWEEN ? AND ?",
+            (first.isoformat(), last.isoformat()),
+        )
+        return [
+            (r["account"], r["line_key"], date.fromisoformat(r["date"]), r["amount_cents"])
+            for r in rows
+        ]
 
     def learned(self) -> dict[tuple[str, bool], LineKind]:
         """O que a pessoa escolheu da última vez, por lugar e por sentido do dinheiro."""

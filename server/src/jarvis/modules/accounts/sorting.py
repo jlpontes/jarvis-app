@@ -7,8 +7,21 @@ from jarvis.modules.accounts.models import LineKind
 
 _YIELD = re.compile(r"\b(rend(imentos?)?|juros) (pago|sobre|da? conta|de aplic|poup|liquido)")
 _CARD = re.compile(
-    r"\b(pag(amento|to)?|debito|deb|liquidacao)\b.{0,20}\b(fatura|cartao de credito|cartao cred)\b"
-    r"|\bfatura (de |do )?(cartao|paga)\b"
+    r"\b(pag(amento|to)?|pgto|gastos?|debito|deb|liquidacao)\b.{0,24}"
+    r"(\bcartao (de )?cred(ito)?\b|\bitaucard\b|\bfat(ura)? (de |do )?cartao\b)"
+    r"|\bfatura (de |do )?cartao\b"
+)
+_BILL = re.compile(r"\bfat(ura)?\b(?P<whose>.*)$")
+# "Pagamento de fatura" sem dizer de quem, ou de um banco. "Fatura Vivo" é uma conta de verdade.
+_BANKISH = re.compile(
+    r"\b(de|da|do|paga|efetuad[oa]|pagamentos?|banco|cartao|nu|nubank|itau|inter|bradesco|santander"
+    r"|caixa|bb|c6|xp|neon|will|picpay|mercado pago|visa|master(card)?|elo|amex|sa|s a|ip|\d+)\b"
+)
+_FEE = re.compile(r"\b(anuidade|tarifa|iof|juros|seguro|multa)\b")
+_GENERIC = re.compile(
+    r"\b(pix|transf(erencia)?|ted|doc|tef|envi(ad[oa]|o)|recebid[oa]|recebimento|pag(amento|to)?|pgto"
+    r"|boleto|compra|debito|deb|credito|cred|qrs?|code|para|de|do|da|no|na|em|pelo|via|cartao|conta"
+    r"|titulos?|efetuad[oa]|autom(atico)?|deposito|saque|estorno|int)\b|[\W\d_]"
 )
 _SAVED = re.compile(
     r"\b(aplicacao|aplic|resgate|resg|rdb|cdb|lci|lca|poupanca|caixinhas?|cofrinho|tesouro direto"
@@ -22,7 +35,7 @@ _SALARY = re.compile(
 
 # "Transferência enviada pelo Pix - Fulano - •••.123", "PIX TRANSF FULANO 12/12", "Pix para Fulano"
 _PIX = re.compile(
-    r"^(?:transfer[êe]ncia|transf\.?|pix|ted|doc|tef)\b.*?"
+    r"^(?:transfer[êe]ncia|transf\.?|pix(?:\s*-\s*(?:enviad|recebid)[oa])?|ted|doc|tef)\b.*?"
     r"(?:\s*[-:]\s+|:\s*|\b(?:para|de)\s+|\b(?:transf|qrs|qr code|enviad[oa]|recebid[oa])\s+)"
     r"(?!pelo\b|pix\b|via\b|para\b|de\b)(?P<who>.+)$",
     re.IGNORECASE,
@@ -37,7 +50,8 @@ _BACK_START = re.compile(
     re.IGNORECASE,
 )
 _NOISE = re.compile(
-    r"^cp\s*:?\s*\d+\s*-?\s*|^no estabelecimento\s+|\s+\d{2}/\d{2}(/\d{2,4})?$|^\d{6,}\s*-?\s*",
+    r"^\d{2}/\d{2}(/\d{2,4})?(\s+\d{2}:\d{2})?\s+|\s+\d{2}/\d{2}(/\d{2,4})?$"
+    r"|^cp\s*:?\s*\d+\s*-?\s*|^no estabelecimento\s+|^\d{6,}\s*-?\s*",
     re.IGNORECASE,
 )
 
@@ -46,11 +60,25 @@ def kind_of(title: str) -> LineKind:
     text = plain(title)
     if _YIELD.search(text):
         return LineKind.counts
-    if _CARD.search(text) and not _BACK.search(text):
+    if _pays_card(text) and not _BACK.search(text):
         return LineKind.card
     if _OWN.search(text):
         return LineKind.own
     return LineKind.saved if _SAVED.search(text) else LineKind.counts
+
+
+def _pays_card(text: str) -> bool:
+    if _FEE.search(text):
+        return False
+    if _CARD.search(text):
+        return True
+    bill = _BILL.search(text)
+    return bill is not None and not re.sub(r"[\W_]", "", _BANKISH.sub("", bill["whose"]))
+
+
+def says_who(description: str) -> bool:
+    """ "Pix enviado" serve para muita gente: uma escolha feita nele não vale para o próximo."""
+    return bool(_GENERIC.sub("", plain(description)))
 
 
 def is_salary(title: str) -> bool:

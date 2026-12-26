@@ -17,19 +17,26 @@ from jarvis.modules.finance.tables import (
     text_of,
 )
 
-_TITLE = re.compile(r"descri|estabelecimento|titulo|lancamento|historico|detalhe|memo|favorecido")
-_ID = re.compile(r"identificador|fitid|id da transacao")
+_TITLE = re.compile(
+    r"descri|estabelecimento|titulo|lancamento|historico|detalhe|memo|favorecido|transaction_type"
+)
+_ID = re.compile(r"identificador|fitid|id da transacao|reference_id")
 _IN, _OUT = re.compile(r"credito|entradas?\b"), re.compile(r"debito|saidas?\b")
-_SIGN = re.compile(r"deb_?/?cred|d/c|c/d|natureza|tipo")
+_SIGN = re.compile(
+    r"deb(ito)?s?\s*[_/]\s*cred|cred(ito)?s?\s*[_/]\s*deb|entradas?\s*/\s*saida|deb_?cred"
+    r"|d/c|c/d|natureza|tipo|inf\.?$"
+)
 _MINUS, _PLUS = {"d", "debito", "saida", "deb"}, {"c", "credito", "entrada", "cred"}
 _AFTER = re.compile(r"\s*([CD])$", re.IGNORECASE)  # "1.500,00 D"
 _BALANCE = re.compile(r"^(saldo|sdo)\b|^s a l d o|\bsaldo (anterior|do dia|final|total)\b")
 _MOVES = re.compile(
-    r"\b(pix (enviado|recebido)|transferencia (enviada|recebida)|ted|boleto|deposito|salario)\b"
+    r"\bpix\W+(enviado|recebido|transf|qrs|qr code|des|rem)|\btransferencia (enviada|recebida)"
+    r"|\b(ted|boleto|deposito|salario|proventos|int pag|sispag|saque|compra no debito)\b"
 )
 OFTEN = 0.3  # a parte das linhas que fala em Pix, boleto... num extrato sem outras pistas
 _BANKS = {"nu": "Nubank", "nubank": "Nubank", "itau": "Itaú", "inter": "Inter"}
-_WORDS_OUT = {"extrato", "conta", "corrente", "lancamentos", "de", "da", "do", "a", "export", "ofx"}
+_WORDS_OUT = {"extrato", "conta", "corrente", "lancamentos", "de", "da", "do", "a", "ate", "export"}
+_FILE_WORDS = {"ofx", "csv", "xlsx", "copia", "meu", "minha", "statement", "account", "banco"}
 
 
 @dataclass(frozen=True)
@@ -56,6 +63,7 @@ class _Columns:
     debit: int | None
     sign: int | None
     bank_id: int | None
+    unnamed: tuple[int, ...]  # sem título: num banco, é onde fica o "C" ou "D"
     sure: bool  # só um extrato de conta tem colunas assim
 
 
@@ -67,13 +75,15 @@ def _columns(row: Row) -> _Columns | None:
     titles: list[int] = []
     balance = False
     for i, name in enumerate(names):
-        if name.startswith("data") or name == "date":
+        if name.startswith("data") or name == "date" or name.endswith("_date"):
             found.setdefault("day", i)
-        elif name.startswith("saldo"):
+        elif name.startswith("saldo") or name.endswith("_balance"):
             balance = True
         elif _ID.match(name):
             found.setdefault("id", i)
-        elif name.startswith(("valor", "amount", "quantia", "montante")):
+        elif name.startswith(("valor", "amount", "quantia", "montante")) or (
+            name.endswith("_amount")
+        ):
             found.setdefault("amount", i)
         elif _SIGN.match(name):
             found.setdefault("sign", i)
@@ -94,6 +104,7 @@ def _columns(row: Row) -> _Columns | None:
         debit=found.get("debit") if both else None,
         sign=found.get("sign"),
         bank_id=found.get("id"),
+        unnamed=tuple(i for i, name in enumerate(names) if not name),
         sure=balance or both or "id" in found,
     )
 
@@ -110,8 +121,14 @@ def is_account(data: bytes) -> bool:
             if found.sure:
                 return True
         elif columns is not None:
-            titles.append(plain(_title(row, columns)))
-    return bool(titles) and sum(map(bool, map(_MOVES.search, titles))) >= len(titles) * OFTEN
+            title = plain(_title(row, columns))
+            if _BALANCE.search(title):
+                return True  # fatura não tem saldo
+            if title:
+                titles.append(title)
+    moves = sum(bool(_MOVES.search(title)) for title in titles)
+    # Uma linha só não decide: "Pagamento de boleto" também aparece em fatura.
+    return moves >= max(len(titles) * OFTEN, min(2, len(titles)), 1)
 
 
 def _cell(row: Row, index: int | None) -> object:
@@ -124,16 +141,22 @@ def _title(row: Row, columns: _Columns) -> str:
     return " - ".join(dict.fromkeys(filter(None, parts)))[:300]
 
 
+def _value(cell: object) -> tuple[int | None, str]:
+    """(centavos, "c" ou "d" se estava escrito junto): "1.500,00 D"."""
+    if isinstance(cell, str) and (after := _AFTER.search(cell.strip())):
+        return signed_cents(cell.strip()[: after.start()]), after[1].lower()
+    return signed_cents(cell), ""
+
+
 def _cents(row: Row, columns: _Columns) -> int | None:
     if columns.amount is None:
-        came, went = (signed_cents(_cell(row, i)) for i in (columns.credit, columns.debit))
-        return abs(came) if came else -abs(went) if went else None
-    cell = _cell(row, columns.amount)
-    text = text_of(cell)
-    letter = plain(text_of(_cell(row, columns.sign)))
-    if isinstance(cell, str) and (after := _AFTER.search(text)):
-        cell, letter = text[: after.start()], after[1].lower()
-    cents = signed_cents(cell)
+        came, went = (_value(_cell(row, i))[0] for i in (columns.credit, columns.debit))
+        return abs(came) if came else -abs(went) if went else came if went is None else went
+    cents, letter = _value(_cell(row, columns.amount))
+    beside = (columns.sign,) if columns.sign is not None else columns.unnamed
+    for index in beside:
+        said = plain(text_of(_cell(row, index)))
+        letter = letter or (said if said in _MINUS | _PLUS else "")
     if cents and letter in _MINUS:
         return -abs(cents)
     return abs(cents) if cents and letter in _PLUS else cents
@@ -144,7 +167,7 @@ def _account_name(name: str) -> str:
     words = [
         word
         for word in re.findall(r"[^\W\d_]+", stem)
-        if plain(word) not in _WORDS_OUT and plain(word)[:3] not in SHORT_MONTHS
+        if plain(word) not in _WORDS_OUT | _FILE_WORDS and plain(word)[:3] not in SHORT_MONTHS
     ]
     bank = next((_BANKS[plain(w)] for w in words if plain(w) in _BANKS), None)
     return bank or " ".join(words[:2])[:40] or "Conta"
@@ -160,7 +183,11 @@ def read_account(name: str, data: bytes, today: date) -> AccountFile:
         if columns is None:
             continue
         title, cents = _title(row, columns), _cents(row, columns)
-        if not title or not cents or _BALANCE.search(plain(title)):
+        if not title or cents == 0 or _BALANCE.search(plain(title)):
+            continue
+        if cents is None:
+            if day_of(_cell(row, columns.day), today) is not None:  # não é rodapé
+                result.skipped.append(title)
             continue
         day = day_of(_cell(row, columns.day), today)
         if day is None or day > today:  # agendado: ainda não aconteceu

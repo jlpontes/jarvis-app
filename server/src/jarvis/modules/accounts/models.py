@@ -79,6 +79,10 @@ class ImportAccountArgs(ReadAccountArgs):
         list[int],
         Field(title="Linhas trocadas", description="As que contam ao contrário do sugerido"),
     ] = Field(default_factory=list[int], max_length=5000)
+    apart: Annotated[
+        list[int],
+        Field(title="Linhas à parte", description="As que não são o lançamento reconhecido"),
+    ] = Field(default_factory=list[int], max_length=5000)
 
 
 class ImportIdArgs(_Args):
