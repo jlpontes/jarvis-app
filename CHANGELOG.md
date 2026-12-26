@@ -10,6 +10,7 @@ A fatura avisa o que mudou.
   quanto e o que isso dá em um ano.
 - **Cobrança repetida?** O mesmo lugar, o mesmo valor e o mesmo dia, a partir de R$ 15: vale conferir. Se o estorno já
   veio, ele não avisa.
+- O gráfico de seis meses só aparece quando há algum lançamento.
 
 ## 1.0.21 (2026-12-26)
 
