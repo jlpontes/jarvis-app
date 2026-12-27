@@ -24,3 +24,4 @@ a conta recomeça a cada saldo informado, e a tela diz o que é estimativa.
 - Os feriados bancários nacionais são calculados em código; um feriado novo exige uma atualização.
 - O imposto de renda é estimado pela tabela regressiva, do dinheiro mais antigo para o mais novo. O IOF
   dos primeiros 30 dias e o imposto da previdência não são calculados.
+- Desde a 1.0.32, o mesmo serviço traz a inflação (IPCA em 12 meses, série 13522), uma vez por mês. O pedido não leva data nenhuma.

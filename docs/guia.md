@@ -10,7 +10,7 @@ Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, con
 | Para | Diga |
 |---|---|
 | Renda | "meu salário é 5200 e cai todo dia 5" |
-| Salário bruto | "meu bruto é 8 mil, 40 horas por semana", para ver os descontos e as horas extras em **Finanças → Salário** |
+| Salário bruto | "meu bruto é 8 mil, 40 horas por semana", ou **Finanças → Lançar → Receita → Configurar**, com os descontos e as horas extras |
 | Contas | "pago 1200 de aluguel dia 10 e 95 de celular dia 15" |
 | Aulas | "tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho" |
 | Hábitos | "quero ir na academia 3 vezes por semana", "quero começar a correr 2x por semana" |
@@ -41,7 +41,7 @@ Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deix
 - "quanto gastei com farmácia este ano?" e "como foi meu mês?"
 - "posso comprar um fone de 350?" e "quanto vai sobrar esse mês?"
 - "quanto vou receber de salário este mês?"
-- "quanto tenho investido?"
+- "quanto tenho investido?", "quanto meus investimentos rendem por mês?" e "meu CDB tá ganhando da inflação?"
 - "o que eu anotei sobre git?"
 
 ## O que ele não faz
