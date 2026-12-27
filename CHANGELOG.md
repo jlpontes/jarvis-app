@@ -2,7 +2,7 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
-## 1.0.30 (2026-12-26)
+## 1.0.30 (2026-12-27)
 
 A fatura mostra quanto você tem a pagar.
 
