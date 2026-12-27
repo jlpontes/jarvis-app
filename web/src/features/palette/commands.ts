@@ -1,4 +1,5 @@
 import {
+  Banknote,
   BookOpen,
   Brain,
   CalendarDays,
@@ -47,6 +48,7 @@ export const PAGES: Command[] = [
   { label: 'Faturas', to: '/faturas', icon: CreditCard, words: 'cartao parcelas importar csv excel nubank' },
   { label: 'Extratos', to: '/extrato', icon: Landmark, words: 'conta corrente banco pix ofx csv importar' },
   { label: 'Investimentos', to: '/investimentos', icon: TrendingUp, words: 'cdi cdb previdencia rendimento aporte reserva' },
+  { label: 'Salário', to: '/salario', icon: Banknote, words: 'bruto liquido holerite hora extra inss imposto horas' },
   { label: 'Agenda', to: '/agenda', icon: CalendarDays, words: 'calendario compromissos aulas' },
   { label: 'Aprendizado', to: '/aprendizado', icon: BookOpen, words: 'diario notas estudo passo' },
   { label: 'Memória', to: '/memoria', icon: Brain, words: 'lembrar guardar sobre mim fatos' },

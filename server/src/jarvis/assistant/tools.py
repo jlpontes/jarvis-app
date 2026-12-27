@@ -124,6 +124,8 @@ CARD_TITLES = {
     "planejamento.atualizar_liberdade": "Atualiza a meta de liberdade",
     "planejamento.nova_conta": "Cadastra uma conta ou receita fixa",
     "planejamento.pagar_conta": "Marca uma conta fixa como paga",
+    "salario.definir": "Guarda o salário bruto e os descontos",
+    "salario.mes": "Anota as horas ou o valor real do salário",
     "rotina.corrigir": "Corrige o registro de um hábito",
     "rotina.lembrar": "Muda o aviso de um hábito",
     "rotina.meta": "Muda a meta de um hábito",

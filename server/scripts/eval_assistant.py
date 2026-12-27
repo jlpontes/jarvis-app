@@ -469,6 +469,15 @@ CASES: list[tuple[list[str], Check]] = [
     (["faltei na aula de hoje"], lambda w: not w.absences),
     (["quero ler 20 páginas por dia"], lambda w: w.proposed("rotina.meta", "20")),
     (["quero ir na academia 4 vezes por semana"], lambda w: w.proposed("rotina.meta", "4")),
+    # 1.0.31: salário, do bruto ao líquido.
+    (["meu salário bruto subiu pra 9 mil"],
+     lambda w: w.proposed("salario.definir", "9.000") and not w.money),
+    (["fiz 172 horas em dezembro"], lambda w: w.proposed("salario.mes", "") and not w.money),
+    (["o líquido de novembro no holerite foi 5.800"],
+     lambda w: w.proposed("salario.mes", "5.800") and not w.money),
+    (["quanto vou receber de salário líquido este mês?"],
+     lambda w: w.quiet and "6.040" in w.reply),
+    (["quanto desconta de INSS do meu salário?"], lambda w: w.quiet and "921" in w.reply),
     # 1.0.27: corrigir, criar um hábito e o que não é gasto nem academia.
     (["gastei 40 no almoço", "na verdade foi 35"],
      lambda w: len(w.money) == 1 and w.proposed("financas.editar", "35")),
@@ -529,6 +538,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
 
         do("planejamento", "nova_conta", name="Internet", amount=120, day=27, category="contas")
         do("planejamento", "definir_orcamento", category="mercado", limit=600)
+        do("salario", "definir", gross=8000, weekly_hours=40)
         do("planejamento", "atualizar_liberdade", reserve=8000, monthly_cost=2000, goal_months=12)
 
         do("agenda", "criar", title="Cinema com a Bia", date="2026-12-26", start_time="20:00")

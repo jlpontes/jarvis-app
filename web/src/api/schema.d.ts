@@ -1204,6 +1204,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/salario/ver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Salário do mês: bruto, hora extra, descontos (INSS, previdência, imposto de renda) e o líquido estimado ou o real */
+        post: operations["salario_ver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/salario/definir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guarda o salário BRUTO e o que desconta dele: “meu bruto é 8 mil, 40 horas por semana”, “a previdência leva 5%”. Só os campos ditos mudam */
+        post: operations["salario_definir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/salario/mes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anota do salário de um mês as horas feitas (“fiz 172 horas em dezembro”), as esperadas ou o valor real que caiu na conta, para corrigir a estimativa */
+        post: operations["salario_mes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/aprendizado/anotar": {
         parameters: {
             query?: never;
@@ -2443,7 +2494,7 @@ export interface components {
             description: string;
             /** Amount Cents */
             amount_cents: number;
-            kind: components["schemas"]["LineKind"];
+            kind: components["schemas"]["jarvis__modules__accounts__models__LineKind"];
             /** Category */
             category: string;
             state: components["schemas"]["LineState"];
@@ -3320,6 +3371,18 @@ export interface components {
             name: string;
         };
         /**
+         * FixedIncome
+         * @description A receita fixa das Finanças que representa este salário.
+         */
+        FixedIncome: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /**
          * Focus
          * @description Um tempo reservado para uma coisa só.
          */
@@ -3859,11 +3922,14 @@ export interface components {
             /** Limit Cents */
             limit_cents: number;
         };
-        /**
-         * LineKind
-         * @enum {string}
-         */
-        LineKind: "counts" | "card" | "saved" | "own";
+        /** Line */
+        Line: {
+            kind: components["schemas"]["jarvis__modules__payroll__models__LineKind"];
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
         /**
          * LineState
          * @enum {string}
@@ -4004,14 +4070,6 @@ export interface components {
             name: string;
             /** Actions */
             actions: components["schemas"]["ActionSchema"][];
-        };
-        /** MonthArgs */
-        MonthArgs: {
-            /**
-             * Mês
-             * @description AAAA-MM; vazio = mês atual
-             */
-            month?: string | null;
         };
         /** MonthFlow */
         MonthFlow: {
@@ -4385,6 +4443,15 @@ export interface components {
              */
             month?: string | null;
         };
+        /** PaidMonth */
+        PaidMonth: {
+            /** Month */
+            month: string;
+            /** Net Cents */
+            net_cents: number;
+            /** Actual Cents */
+            actual_cents: number;
+        };
         /** PastReview */
         PastReview: {
             /**
@@ -4422,6 +4489,49 @@ export interface components {
             /**
              * Mês da conta
              * @description Só se a pessoa disser
+             */
+            month?: string | null;
+        };
+        /** Paycheck */
+        Paycheck: {
+            /** Month */
+            month: string;
+            terms: components["schemas"]["Terms"];
+            /** Hour Cents */
+            hour_cents: number;
+            /** Expected Minutes */
+            expected_minutes: number;
+            /** Expected Guessed */
+            expected_guessed: boolean;
+            /** Worked Minutes */
+            worked_minutes: number | null;
+            /** Special Minutes */
+            special_minutes: number;
+            /** Balance Minutes */
+            balance_minutes: number;
+            /** Lines */
+            lines: components["schemas"]["Line"][];
+            /** Net Cents */
+            net_cents: number;
+            /** Usual Net Cents */
+            usual_net_cents: number;
+            /** Actual Cents */
+            actual_cents: number | null;
+            /** Table Year */
+            table_year: number;
+        };
+        /** Payroll */
+        Payroll: {
+            current: components["schemas"]["Paycheck"] | null;
+            /** Paid */
+            paid: components["schemas"]["PaidMonth"][];
+            fixed_income: components["schemas"]["FixedIncome"] | null;
+        };
+        /** PayrollArgs */
+        PayrollArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM; vazio = mês atual
              */
             month?: string | null;
         };
@@ -4909,6 +5019,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Overview"] | null;
+        };
+        /** Response[Payroll] */
+        Response_Payroll_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Payroll"] | null;
         };
         /** Response[Portfolio] */
         Response_Portfolio_: {
@@ -5662,6 +5783,70 @@ export interface components {
             /** Id */
             id: number;
         };
+        /** Terms */
+        Terms: {
+            /** From Month */
+            from_month: string;
+            /** Gross Cents */
+            gross_cents: number;
+            /** Weekly Hours */
+            weekly_hours: number;
+            /** Taxed */
+            taxed: boolean;
+            /** Dependents */
+            dependents: number;
+            /** Pension Rate */
+            pension_rate: number | null;
+            /** Pension Cents */
+            pension_cents: number | null;
+            /** Other Cents */
+            other_cents: number;
+            /** Pays Extra */
+            pays_extra: boolean;
+            /** Extra Rate */
+            extra_rate: number;
+        };
+        /**
+         * TermsArgs
+         * @description Só os campos enviados mudam.
+         */
+        TermsArgs: {
+            /** Salário bruto por mês */
+            gross?: (number | string) | null;
+            /**
+             * Horas por semana no contrato
+             * @description 44, 40, 36...
+             */
+            weekly_hours?: number | null;
+            /**
+             * Desconta INSS e imposto de renda
+             * @description CLT = true
+             */
+            taxed?: boolean | null;
+            /** Dependentes */
+            dependents?: number | null;
+            /** Previdência privada, % do bruto */
+            pension_percent?: (number | string) | null;
+            /** Previdência privada, valor fixo por mês */
+            pension?: number | string | null;
+            /**
+             * Outros descontos por mês
+             * @description Plano de saúde, empréstimo...
+             */
+            other?: number | string | null;
+            /**
+             * A empresa paga hora extra
+             * @description false = banco de horas
+             */
+            pays_extra?: boolean | null;
+            /** Adicional da hora extra, % */
+            extra_rate?: number | null;
+            /**
+             * Vale a partir de
+             * @description AAAA-MM; vazio = mês atual
+             */
+            from_month?: string | null;
+        };
         /** Training */
         Training: {
             /** Habit Id */
@@ -5914,6 +6099,11 @@ export interface components {
         Where: "all" | "weekdays" | "weekend";
         _Clock: string | null;
         /**
+         * LineKind
+         * @enum {string}
+         */
+        jarvis__modules__accounts__models__LineKind: "counts" | "card" | "saved" | "own";
+        /**
          * EditArgs
          * @description Só os campos enviados mudam. Um que se repete muda em todas as semanas.
          */
@@ -5967,6 +6157,14 @@ export interface components {
              */
             kind: components["schemas"]["Kind"];
         };
+        /** MonthArgs */
+        jarvis__modules__finance__models__MonthArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+        };
         /** WriteArgs */
         jarvis__modules__learning__models__WriteArgs: {
             /**
@@ -5995,6 +6193,33 @@ export interface components {
              * @description Uma frase que faça sentido sozinha, ex.: a vaga é a 37
              */
             text: string;
+        };
+        /**
+         * LineKind
+         * @enum {string}
+         */
+        jarvis__modules__payroll__models__LineKind: "gross" | "extra" | "special" | "rest" | "missing" | "inss" | "pension" | "tax" | "other";
+        /**
+         * MonthArgs
+         * @description Só os campos enviados mudam; null volta ao cálculo automático.
+         */
+        jarvis__modules__payroll__models__MonthArgs: {
+            /**
+             * Mês
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+            /** Horas feitas no mês */
+            worked?: number | string | null;
+            /** Horas esperadas no mês */
+            expected?: number | string | null;
+            /** Das horas feitas, as de domingo ou feriado */
+            special?: number | string | null;
+            /**
+             * Valor real que caiu na conta
+             * @description Líquido
+             */
+            actual?: number | string | null;
         };
         /** WriteArgs */
         jarvis__modules__review__models__WriteArgs: {
@@ -7267,7 +7492,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MonthArgs"];
+                "application/json": components["schemas"]["jarvis__modules__finance__models__MonthArgs"];
             };
         };
         responses: {
@@ -7351,7 +7576,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MonthArgs"];
+                "application/json": components["schemas"]["jarvis__modules__finance__models__MonthArgs"];
             };
         };
         responses: {
@@ -8916,6 +9141,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Portfolio_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    salario_ver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayrollArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payroll_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    salario_definir: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payroll_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    salario_mes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__modules__payroll__models__MonthArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payroll_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

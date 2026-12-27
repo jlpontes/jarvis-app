@@ -23,6 +23,7 @@ const pages = {
   ReviewPage: () => import('@/features/review/ReviewPage').then((m) => m.ReviewPage),
   RoutinePage: () => import('@/features/routine/RoutinePage').then((m) => m.RoutinePage),
   RoutineSettingsPage: () => import('@/features/routine/RoutineSettingsPage').then((m) => m.RoutineSettingsPage),
+  SalaryPage: () => import('@/features/payroll/SalaryPage').then((m) => m.SalaryPage),
   SetupPage: () => import('@/features/setup/SetupPage').then((m) => m.SetupPage),
   TasksPage: () => import('@/features/tasks/TasksPage').then((m) => m.TasksPage),
   TrainingPage: () => import('@/features/training/TrainingPage').then((m) => m.TrainingPage),
@@ -41,6 +42,7 @@ const MemoryPage = load(pages.MemoryPage)
 const ReviewPage = load(pages.ReviewPage)
 const RoutinePage = load(pages.RoutinePage)
 const RoutineSettingsPage = load(pages.RoutineSettingsPage)
+const SalaryPage = load(pages.SalaryPage)
 const SetupPage = load(pages.SetupPage)
 const TasksPage = load(pages.TasksPage)
 const TrainingPage = load(pages.TrainingPage)
@@ -95,6 +97,7 @@ export default function App() {
               <Route path="/financas" element={<FinancePage />} />
               <Route path="/faturas" element={<CardsPage />} />
               <Route path="/extrato" element={<AccountsPage />} />
+              <Route path="/salario" element={<SalaryPage />} />
               <Route path="/investimentos" element={<InvestmentsPage />} />
               <Route path="*" element={<Navigate to="/hoje" replace />} />
             </Route>

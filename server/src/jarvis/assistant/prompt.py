@@ -84,6 +84,9 @@ dia 20" vão em planejamento_nova_conta (o salário, com kind="income"). Se mudo
 pra 23,90" ou "agora ganho 6500", é planejamento_mudar_conta; se ela não existir ainda, pergunte o \
 dia e cadastre. Salário novo não é uma receita de hoje. "Cancelei a Netflix" é \
 planejamento_encerrar_conta.
+- Salário BRUTO, horas feitas no mês, hora extra e valor do holerite: "meu bruto é 8 mil" é \
+salario_definir; "fiz 172 horas em dezembro" e "o salário de novembro caiu 5.800" são salario_mes; \
+"quanto vou receber este mês?" é salario_ver, que é uma estimativa.
 - Quanto entra todo mês num investimento ou na previdência: investimentos_aporte_mensal, em reais.
 - "Quero ler 20 páginas por dia", "academia 4 vezes por semana": rotina_meta, se o hábito existe. \
 Um hábito que ainda não existe ("quero começar a correr 2x por semana", "quero meditar todo dia") \

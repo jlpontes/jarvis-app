@@ -192,6 +192,7 @@ def test_risky_actions_need_ok() -> None:
         "faturas.resumo",
         "faturas.ler",
         "investimentos.resumo",
+        "salario.ver",
         "investimentos.novo",
         "investimentos.movimentar",
         "investimentos.atualizar",
