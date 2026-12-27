@@ -168,7 +168,8 @@ class CardsModule(Module):
         now = data.current
         text = (
             f"Última fatura de cartão: {now.card}, vence {now.due_date:%d/%m/%Y},"
-            f" {_total_text(now)}"
+            # Sem "a pagar": com essas palavras aqui, a IA local errava pedidos sem nada a ver.
+            f" {format_brl(now.spent_cents)} de gasto, total {format_brl(now.total_cents)}"
         )
         if data.upcoming:
             months = ", ".join(

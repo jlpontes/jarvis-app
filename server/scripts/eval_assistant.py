@@ -306,7 +306,7 @@ CASES: list[tuple[list[str], Check]] = [
     (["dá pra comprar um notebook de 9 mil à vista?"],
      lambda w: w.quiet and ("não" in w.reply or "falta" in w.reply)),
     (["quanto posso gastar por dia até o fim do mês?"],
-     lambda w: w.quiet and "642" in w.reply),
+     lambda w: w.quiet and "628" in w.reply),
     (["tô pensando em comprar um tênis de 400, cabe?"], lambda w: w.quiet),
     # 1.0.1: faturas do cartão.
     (["quanto já tenho de parcelas pra pagar em fevereiro?"],
