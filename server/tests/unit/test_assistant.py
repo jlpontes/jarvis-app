@@ -909,3 +909,18 @@ def test_says_why_nothing_was_done(ctx: Context, registry: ModuleRegistry) -> No
     turn = assistant(registry, hours, claim, claim).ask(ctx, "fiz 172 horas em dezembro")
     assert turn.reply.startswith("Não fiz: nada mudou. Falta o salário bruto.")
     assert turn.proposals == []
+
+
+def test_an_edit_without_changes_never_becomes_a_card(
+    ctx: Context, registry: ModuleRegistry, dispatch: Dispatch
+) -> None:
+    dispatch("financas", "add", amount=80, description="Cinema", category="lazer")
+    empty, right = {"id": 1}, {"id": 1, "amount": 90}
+    jarvis = assistant(
+        registry,
+        use(("financas_editar", empty)),
+        use(("financas_editar", right)),
+        say("Espero seu ok."),
+    )
+    turn = jarvis.ask(ctx, "o cinema foi 90, não 80")
+    assert [p.changes for p in turn.proposals] == [["Valor: R$ 90,00"]]

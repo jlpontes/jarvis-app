@@ -333,6 +333,11 @@ class Assistant:
                 "content": f"Erro: {doubt}. Se nenhum hábito da situação combina, não registre"
                 " nada: diga isso e pergunte se ela quer criar o hábito.",
             }
+        if info.name == "editar" and args.model_fields_set == {"id"}:  # seria um cartão vazio
+            return {
+                **result,
+                "content": "Erro: faltou dizer o que muda. Chame de novo com o id e o campo novo.",
+            }
         if info.needs_ok or doubt:
             module = self._registry.get(module_name)
             try:

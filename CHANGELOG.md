@@ -14,6 +14,7 @@ Salário: do bruto ao líquido.
 - **Com um toque, o líquido vira a receita fixa** que a previsão das Finanças usa.
 - **Também pela conversa:** "meu bruto é 8 mil, 40 horas por semana", "fiz 172 horas em dezembro", "quanto vou receber este mês?".
 - **O cartão da conversa mostra porcentagem como porcentagem:** 5% de previdência ou 110% do CDI apareciam como dinheiro.
+- **A conversa não mostra mais um cartão de edição vazio**, que daria erro ao aprovar.
 - **Quando algo não dá certo, a resposta diz o motivo** ("Falta o salário bruto"), em vez de só pedir outra frase.
 
 ## 1.0.30 (2026-12-27)
