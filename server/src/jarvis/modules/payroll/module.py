@@ -4,6 +4,7 @@ A conta é uma estimativa: quem manda é o holerite. Nada aqui vira lançamento 
 """
 
 from dataclasses import replace
+from decimal import Decimal
 from typing import Any
 
 from jarvis.core.command import Response
@@ -13,9 +14,12 @@ from jarvis.core.module import Context, Module, action
 from jarvis.core.text import plain
 from jarvis.modules.finance.models import Kind
 from jarvis.modules.finance.money import format_brl, to_cents
+from jarvis.modules.investments.models import InvestmentKind
+from jarvis.modules.investments.repository import InvestmentRepository
 from jarvis.modules.payroll import migrations
 from jarvis.modules.payroll.models import (
     FixedIncome,
+    IncomeArgs,
     Line,
     LineKind,
     MonthArgs,
@@ -23,6 +27,7 @@ from jarvis.modules.payroll.models import (
     Paycheck,
     Payroll,
     PayrollArgs,
+    PensionPlan,
     Terms,
     TermsArgs,
     minutes_of,
@@ -36,8 +41,10 @@ from jarvis.modules.payroll.rules import (
     inss,
     table_for,
 )
+from jarvis.modules.planning.models import EditBillArgs, NewBillArgs
+from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.planning.plan import month_of
-from jarvis.modules.planning.repository import PlanningRepository
+from jarvis.modules.planning.repository import BillRow, PlanningRepository
 
 
 def _clock(minutes: int) -> str:
@@ -229,14 +236,45 @@ class PayrollModule(Module):
                 paid.append(
                     PaidMonth(month=row.month, net_cents=net, actual_cents=row.actual_cents)
                 )
-        incomes = [b for b in PlanningRepository(ctx.db).bills() if b.kind is Kind.income]
-        fixed = next((b for b in incomes if "salario" in plain(b.name)), None)
+        fixed = PayrollModule._income(ctx)
         return Payroll(
             current=paycheck(terms, repo.month(month)) if terms else None,
             paid=paid,
-            fixed_income=FixedIncome(id=fixed.id, name=fixed.name, amount_cents=fixed.amount_cents)
+            fixed_income=FixedIncome(
+                id=fixed.id,
+                name=fixed.name,
+                amount_cents=fixed.amount_cents,
+                category=fixed.category,
+                day=fixed.day,
+            )
             if fixed
             else None,
+            pension_plan=PayrollModule._pension_plan(ctx),
+        )
+
+    @staticmethod
+    def _income(ctx: Context) -> BillRow | None:
+        """A receita ligada a este salário; sem ligação, a que tem "salário" no nome."""
+        incomes = [b for b in PlanningRepository(ctx.db).bills() if b.kind is Kind.income]
+        linked = PayrollRepository(ctx.db).income_bill()
+        return next((b for b in incomes if b.id == linked), None) or next(
+            (b for b in incomes if "salario" in plain(b.name)), None
+        )
+
+    @staticmethod
+    def _pension_plan(ctx: Context) -> PensionPlan | None:
+        repo = InvestmentRepository(ctx.db)
+        pensions = [row for row in repo.all() if row.kind is InvestmentKind.pension]
+        if len(pensions) != 1:
+            return None
+        plans = repo.plans().get(pensions[0].id)
+        now = plans[-1] if plans else None
+        return PensionPlan(
+            id=pensions[0].id,
+            name=pensions[0].name,
+            own_cents=now.own_cents if now else 0,
+            company_cents=now.company_cents if now else 0,
+            day=now.day if now else None,
         )
 
     def _done(self, ctx: Context, month: str) -> Response[Payroll]:
@@ -273,6 +311,54 @@ class PayrollModule(Module):
         repo = PayrollRepository(ctx.db)
         repo.save_terms(self._merged(args, repo.terms_for(month), month))
         return self._done(ctx, month)
+
+    @action(
+        "simular",
+        "Calcula o líquido de um salário bruto sem guardar nada",
+        args=TermsArgs,
+        result=Paycheck,
+        needs_ok=False,
+        reads=True,
+        for_ai=False,
+    )
+    def simular(self, ctx: Context, args: TermsArgs) -> Response[Paycheck]:
+        month = args.from_month or month_of(ctx.today)
+        data = paycheck(self._merged(args, None, month), MonthRow(month))
+        return Response.success(f"{format_brl(data.net_cents)} líquidos, estimados.", data)
+
+    @action(
+        "receita",
+        "Cadastra o salário como receita fixa: guarda o bruto e os descontos e usa o líquido",
+        args=IncomeArgs,
+        result=Payroll,
+        for_ai=False,
+    )
+    def receita(self, ctx: Context, args: IncomeArgs) -> Response[Payroll]:
+        month = month_of(ctx.today)
+        repo, planning = PayrollRepository(ctx.db), PlanningModule()
+        with ctx.db.transaction():  # o salário e a receita, ou nenhum dos dois
+            start = args.from_month or month
+            repo.save_terms(self._merged(args, repo.terms_for(start), start))
+            net = paycheck(self._need_terms(repo, month), MonthRow(month)).usual_net_cents
+            if net <= 0:
+                raise JarvisError("Os descontos passam do salário bruto. Confira os valores.")
+            values = NewBillArgs(
+                name=args.name,
+                amount=Decimal(net) / 100,
+                day=args.day,
+                kind=Kind.income,
+                category=args.category,
+            )
+            if args.bill:
+                planning.editar_conta(ctx, EditBillArgs(id=args.bill, **values.model_dump()))
+                repo.link_income(args.bill)
+            else:
+                known = {b.id for b in PlanningRepository(ctx.db).bills()}
+                planning.nova_conta(ctx, values)
+                bills = PlanningRepository(ctx.db).bills()
+                repo.link_income(next(b.id for b in bills if b.id not in known))
+        text = f"Receita fixa: {args.name}, {format_brl(net)} líquidos, todo dia {args.day}."
+        return Response.success(text, self._payroll(ctx, month))
 
     @action(
         "mes",

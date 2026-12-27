@@ -137,3 +137,16 @@ class InvestmentRepository:
                 " ON CONFLICT (date) DO UPDATE SET rate = excluded.rate",
                 (day.isoformat(), rate),
             )
+
+    # --- Inflação ---
+
+    def inflation(self) -> tuple[date, int] | None:
+        """O mês mais novo publicado, pelo primeiro dia dele."""
+        row = self._db.query_one("SELECT * FROM inflation_rates ORDER BY month DESC LIMIT 1")
+        return (date.fromisoformat(f"{row['month']}-01"), row["rate"]) if row else None
+
+    def put_inflation(self, month: date, rate: int) -> None:
+        self._db.execute(
+            "INSERT OR REPLACE INTO inflation_rates (month, rate) VALUES (?, ?)",
+            (f"{month:%Y-%m}", rate),
+        )

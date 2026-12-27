@@ -193,7 +193,13 @@ def test_new_goals_do_not_rewrite_the_past(routine: Routine) -> None:
 def test_mode_range_limits(routine: Routine) -> None:
     assert "depois do primeiro" in routine.error("modo", mode="Viagem", until="2026-11-01")
     assert "demais" in routine.error("modo", mode="Viagem", until="2027-11-01")
-    assert "Normal, Aula" in routine.error("modo", mode="férias")
+    assert "Normal, Aula" in routine.error("modo", mode="retiro")
+
+
+def test_a_vacation_uses_the_travel_mode_unless_there_is_one(routine: Routine) -> None:
+    assert "Viagem" in routine.ok("modo", mode="Férias").message
+    routine.ok("salvar_modo", name="Férias", items=[])
+    assert "Férias" in routine.ok("modo", mode="férias").message
 
 
 # --- Semana e Norte ---

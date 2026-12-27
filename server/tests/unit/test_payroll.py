@@ -140,6 +140,57 @@ def test_finds_the_fixed_income(dispatch: Dispatch) -> None:
     assert data.fixed_income is not None and data.fixed_income.amount_cents == 5000_00
 
 
+def test_simulating_saves_nothing(dispatch: Dispatch) -> None:
+    response = dispatch("salario", "simular", gross=8000, weekly_hours=40, pension_percent=5)
+    assert response.ok and response.data is not None
+    assert response.data.net_cents == 5750_64
+    assert ok(dispatch, "ver").current is None
+
+
+def test_the_salary_becomes_an_income_with_any_name(dispatch: Dispatch) -> None:
+    sent = {"gross": 8000, "weekly_hours": 40, "day": 5, "name": "Meu trabalho"}
+    first = ok(dispatch, "receita", **sent)
+    assert first.fixed_income is not None
+    assert first.fixed_income.name == "Meu trabalho" and first.fixed_income.day == 5
+    assert first.fixed_income.amount_cents == now(first).usual_net_cents
+    # Corrigir muda a mesma receita, e o que não foi dito fica como estava.
+    fixed = first.fixed_income.id
+    again = ok(dispatch, "receita", gross=9000, day=6, name="Meu trabalho", bill=fixed)
+    assert again.fixed_income is not None and again.fixed_income.id == fixed
+    assert again.fixed_income.amount_cents > first.fixed_income.amount_cents
+    assert now(again).terms.weekly_hours == 40
+    bills = dispatch("planejamento", "panorama", month="2026-12").data
+    assert bills is not None and len(bills.bills) == 1
+
+
+def test_a_refused_income_saves_neither_part(dispatch: Dispatch) -> None:
+    dispatch("planejamento", "nova_conta", name="Bolsa", amount=500, day=5, kind="income")
+    same = dispatch("salario", "receita", gross=8000, weekly_hours=40, day=5, name="Bolsa")
+    assert not same.ok and "Já existe" in same.message
+    low = dispatch("salario", "receita", gross=1000, weekly_hours=40, day=5, other=5000)
+    assert not low.ok and "passam do salário" in low.message
+    assert ok(dispatch, "ver").current is None
+
+
+def test_a_raise_from_next_month_keeps_the_income_of_today(dispatch: Dispatch) -> None:
+    before = ok(dispatch, "receita", gross=8000, weekly_hours=40, day=5)
+    assert before.fixed_income is not None
+    later = ok(
+        dispatch, "receita", gross=9000, day=5, bill=before.fixed_income.id, from_month="2026-12"
+    )
+    assert later.fixed_income == before.fixed_income
+
+
+def test_shows_the_pension_deposit_beside_the_payslip(dispatch: Dispatch) -> None:
+    assert ok(dispatch, "ver").pension_plan is None
+    dispatch("investimentos", "novo", name="Previdência", kind="pension", balance=1000)
+    plan = ok(dispatch, "ver").pension_plan
+    assert plan is not None and (plan.own_cents, plan.day) == (0, None)
+    dispatch("investimentos", "aporte_automatico", id=plan.id, own=300, company=200, day=5)
+    plan = ok(dispatch, "ver").pension_plan
+    assert plan is not None and (plan.own_cents, plan.company_cents, plan.day) == (30000, 20000, 5)
+
+
 @pytest.mark.parametrize(
     ("action", "args", "said"),
     [

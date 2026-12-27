@@ -6,8 +6,9 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
-from jarvis.modules.finance.models import Amount, Month
+from jarvis.modules.finance.models import Amount, CategoryOrGuess, Month
 from jarvis.modules.investments.models import MoneyOrZero, Percent
+from jarvis.modules.planning.models import Day, Name
 
 _HOURS = re.compile(
     r"\s*(\d{1,3})(?:(?:[.,](\d{1,2}))|\s*[h:]\s*(\d{1,2})?(?:\s*min)?)?\s*(?:h(?:oras?)?)?\s*"
@@ -81,6 +82,18 @@ class FixedIncome(BaseModel):
     id: int
     name: str
     amount_cents: int
+    category: str
+    day: int
+
+
+class PensionPlan(BaseModel):
+    """O aporte automático da previdência nos Investimentos, para bater com o holerite."""
+
+    id: int
+    name: str
+    own_cents: int  # 0 = sem aporte cadastrado
+    company_cents: int
+    day: int | None
 
 
 class Paycheck(BaseModel):
@@ -103,6 +116,7 @@ class Payroll(BaseModel):
     current: Paycheck | None  # None = falta informar o salário bruto
     paid: list[PaidMonth]  # os meses com valor real, do mais novo para o mais antigo
     fixed_income: FixedIncome | None
+    pension_plan: PensionPlan | None  # None = nenhuma previdência cadastrada, ou mais de uma
 
 
 class _Args(BaseModel):
@@ -149,6 +163,15 @@ class TermsArgs(_Args):
         if self.pension_percent and self.pension:
             raise ValueError("Informe a previdência em % ou em valor fixo, e não os dois.")
         return self
+
+
+class IncomeArgs(TermsArgs):
+    """O salário e a receita fixa dele, de uma vez."""
+
+    day: Day
+    name: Name = "Salário"
+    category: CategoryOrGuess = None
+    bill: Annotated[int | None, Field(title="Receita fixa que já existe", gt=0)] = None
 
 
 class MonthArgs(_Args):

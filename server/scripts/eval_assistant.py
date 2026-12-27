@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -28,6 +28,7 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.modules import build_registry
+from jarvis.modules.investments.repository import InvestmentRepository
 
 NOW = datetime(2026, 12, 25, 22, 0, tzinfo=UTC)
 TZ = ZoneInfo("America/Sao_Paulo")
@@ -478,6 +479,11 @@ CASES: list[tuple[list[str], Check]] = [
     (["quanto vou receber de salário líquido este mês?"],
      lambda w: w.quiet and "6.040" in w.reply),
     (["quanto desconta de INSS do meu salário?"], lambda w: w.quiet and "921" in w.reply),
+    # 1.0.32: a análise dos juros. O CDB rende R$ 11,80 por mês, e 7,66% ao ano acima da inflação.
+    (["quanto meus investimentos rendem por mês?"], lambda w: w.quiet and "11,80" in w.reply),
+    (["meu cdb tá ganhando da inflação?"], lambda w: w.quiet and "7,6" in w.reply),
+    (["quanto de juros por ano meu cdb paga?"],
+     lambda w: w.quiet and ("15,11" in w.reply or "12,85" in w.reply)),
     # 1.0.27: corrigir, criar um hábito e o que não é gasto nem academia.
     (["gastei 40 no almoço", "na verdade foi 35"],
      lambda w: len(w.money) == 1 and w.proposed("financas.editar", "35")),
@@ -569,6 +575,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         launched = max(m.id for m in do("financas", "listar", month="2026-11"))
 
         do("investimentos", "definir_cdi", rate=13.65)
+        InvestmentRepository(db).put_inflation(date(2026, 11, 1), 482)
         do("investimentos", "novo", name="CDB Azul", rate=110, balance=1000)
         do("investimentos", "novo", name="Previdência", kind="pension", balance=5000)
 

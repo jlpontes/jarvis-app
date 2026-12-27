@@ -42,8 +42,13 @@ from jarvis.modules.investments.models import (
     Plan,
     Portfolio,
     RemoveMoveArgs,
+    YieldItem,
+    YieldMonth,
+    YieldReport,
 )
 from jarvis.modules.investments.repository import InvestmentRepository, InvestmentRow
+from jarvis.modules.investments.yields import report
+from jarvis.modules.planning.plan import day_in, month_of, shift
 
 log = logging.getLogger(__name__)
 
@@ -51,6 +56,10 @@ SHOWN_MOVES = 12
 RETRY = timedelta(hours=1)
 # O Banco Central entrega no máximo 10 anos por pedido.
 OLDEST = timedelta(days=3600)
+# O IPCA de um mês sai perto do dia 10 do seguinte.
+INFLATION_AGE = timedelta(days=70)
+INFLATION_RETRY = timedelta(hours=12)
+SHOWN_MONTHS = 6
 
 
 def percent(rate: int) -> str:
@@ -97,7 +106,11 @@ def portfolio_text(data: Portfolio) -> str:
         f" ({format_brl(data.pension_cents)} em previdência)."
         f" Rendimento até hoje: {format_brl(data.earned_cents)}."
     ]
-    lines += [f"- {_line(i)}" for i in data.investments]
+    for item in data.investments:
+        growth = annual_growth(item.kind, item.rate, item.real_rate, data.cdi)
+        # Pronta, para a IA não multiplicar 110% por 13,65% de cabeça: juros compostos dão mais.
+        yearly = f"; rende {percent(round(growth * 10_000))} ao ano hoje" if growth else ""
+        lines.append(f"- {_line(item)}{yearly}")
     if data.cdi is None:
         lines.append("Falta a taxa do CDI para estimar o rendimento.")
     else:
@@ -107,6 +120,38 @@ def portfolio_text(data: Portfolio) -> str:
         for p in data.projections
     )
     lines.append(f"PROJEÇÃO com a taxa e os aportes de hoje, sem imposto: {ahead}.")
+    return "\n".join(lines)
+
+
+def _yield_line(item: YieldItem) -> str:
+    if item.yearly is None:
+        return f"{item.name}: falta a taxa, ou dois saldos reais, para analisar os juros"
+    text = f"{item.name}: rende {percent(item.yearly)} ao ano"
+    if item.month_cents is not None:
+        text += f", cerca de {format_brl(item.month_cents)} por mês"
+    if item.yearly_net is not None and item.taxed:
+        text += f"; {percent(item.yearly_net)} já sem o imposto de quem espera 2 anos"
+    if item.above_inflation is not None:
+        side = "acima" if item.above_inflation >= 0 else "abaixo"
+        text += f"; {percent(abs(item.above_inflation))} ao ano {side} da inflação"
+    if item.year_gap_cents:
+        side = "a mais" if item.year_gap_cents > 0 else "a menos"
+        text += f"; {format_brl(abs(item.year_gap_cents))} {side} por ano que 100% do CDI"
+    return text
+
+
+def yield_text(data: YieldReport) -> str:
+    if not data.items:
+        return "Nenhum investimento cadastrado. Cadastre em Finanças → Investimentos."
+    lines = [f"Juros, ESTIMATIVA na taxa de hoje: {format_brl(data.month_cents)} por mês."]
+    lines += [f"- {_yield_line(item)}" for item in data.items]
+    past = [f"{m.month[5:]}/{m.month[:4]} {format_brl(m.earned_cents)}" for m in data.months]
+    if past:
+        lines.append(f"Rendeu em cada mês (o último ainda não acabou): {', '.join(past)}.")
+    if data.cdi is not None:
+        lines.append(f"CDI: {percent(data.cdi)} ao ano.")
+    if data.inflation is not None:
+        lines.append(f"Inflação (IPCA) em 12 meses: {percent(data.inflation)}.")
     return "\n".join(lines)
 
 
@@ -150,9 +195,15 @@ _MOVE_NAMES = {
 class InvestmentsModule(Module):
     name = "investimentos"
 
-    def __init__(self, fetch: cdi.Fetch = cdi.fetch) -> None:
+    def __init__(
+        self,
+        fetch: cdi.Fetch = cdi.fetch,
+        fetch_inflation: cdi.FetchInflation = cdi.fetch_inflation,
+    ) -> None:
         self._fetch = fetch
+        self._fetch_inflation = fetch_inflation
         self._last_try: datetime | None = None
+        self._last_inflation: datetime | None = None
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):
@@ -161,10 +212,29 @@ class InvestmentsModule(Module):
     # --- CDI ---
 
     def sync(self, ctx: Context) -> None:
-        """Busca o que falta do CDI, e só se houver investimento. Sem rede, tenta depois."""
+        """Busca o que falta do CDI e da inflação, e só se houver investimento."""
         repo = InvestmentRepository(ctx.db)
-        if not repo.all():
+        if repo.all():
+            self._sync_cdi(ctx, repo)
+            self._sync_inflation(ctx, repo)
+
+    def _sync_inflation(self, ctx: Context, repo: InvestmentRepository) -> None:
+        known = repo.inflation()
+        if known is not None and ctx.today - known[0] < INFLATION_AGE:
             return
+        if self._last_inflation is not None and ctx.now - self._last_inflation < INFLATION_RETRY:
+            return
+        self._last_inflation = ctx.now
+        try:
+            found = self._fetch_inflation()
+        except JarvisError as exc:
+            log.warning("Inflação: %s", exc.message)
+            return
+        if found is not None:
+            repo.put_inflation(*found)
+
+    def _sync_cdi(self, ctx: Context, repo: InvestmentRepository) -> None:
+        """Sem rede, tenta depois."""
         yesterday = ctx.today - timedelta(days=1)
         while not cdi.is_business_day(yesterday):
             yesterday -= timedelta(days=1)
@@ -349,6 +419,40 @@ class InvestmentsModule(Module):
     def resumo(self, ctx: Context, args: NoArgs) -> Response[Portfolio]:
         data = self.portfolio(ctx)
         return Response.success(portfolio_text(data), data)
+
+    @staticmethod
+    def _months(ctx: Context) -> list[YieldMonth]:
+        """Desde o mês do primeiro cadastro, no máximo os últimos `SHOWN_MONTHS`."""
+        repo = InvestmentRepository(ctx.db)
+        balances = [
+            m.date for moves in repo.moves().values() for m in moves if m.kind is MoveKind.balance
+        ]
+        if not balances:
+            return []
+        now = month_of(ctx.today)
+        month = max(month_of(min(balances)), shift(now, 1 - SHOWN_MONTHS))
+        found: list[YieldMonth] = []
+        while month <= now:
+            first, last = day_in(month, 1), min(day_in(month, 31), ctx.today)
+            earned = moved_between(ctx, first, last)[2]
+            found.append(YieldMonth(month=month, earned_cents=earned))
+            month = shift(month, 1)
+        return found
+
+    @action(
+        "juros",
+        "Análise do rendimento dos INVESTIMENTOS: quanto renderam em cada mês, quanto rendem por"
+        " mês hoje, e se ganham do CDI e da inflação",
+        args=NoArgs,
+        result=YieldReport,
+        needs_ok=False,
+        reads=True,
+    )
+    def juros(self, ctx: Context, args: NoArgs) -> Response[YieldReport]:
+        repo = InvestmentRepository(ctx.db)
+        items = self.portfolio(ctx).investments
+        data = report(items, self._months(ctx), Cdi(repo.rates()), repo.inflation())
+        return Response.success(yield_text(data), data)
 
     # --- Mudanças ---
 

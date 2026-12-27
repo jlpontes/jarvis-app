@@ -30,9 +30,12 @@ from jarvis.modules.investments.models import (
     Move,
     MoveKind,
     NewInvestmentArgs,
+    NoArgs,
     Plan,
+    YieldReport,
 )
 from jarvis.modules.investments.module import InvestmentsModule, percent
+from jarvis.modules.investments.repository import InvestmentRepository
 from tests.conftest import FIXED_NOW, Dispatch
 
 CDI = InvestmentKind.cdi
@@ -66,6 +69,11 @@ def test_banks_close_on_weekends_and_national_holidays() -> None:
 def test_reads_the_central_bank_answer() -> None:
     body = b'[{"data":"22/12/2026","valor":"13.65"},{"data":"23/12/2026","valor":"0"}]'
     assert parse(body) == {date(2026, 12, 22): 1365}
+
+
+def test_inflation_may_be_negative() -> None:
+    body = b'[{"data": "01/08/2026", "valor": "-0.10"}]'
+    assert parse(body) == {} and parse(body, lowest=-100) == {date(2026, 8, 1): -10}
 
 
 def test_the_rate_of_each_day() -> None:
@@ -277,7 +285,14 @@ def test_investing_is_not_spending(dispatch: Dispatch) -> None:
 class Bank:
     def __init__(self) -> None:
         self.asked: list[tuple[date, date]] = []
+        self.inflation_asked = 0
         self.fails = False
+
+    def inflation(self) -> tuple[date, int] | None:
+        self.inflation_asked += 1
+        if self.fails:
+            raise JarvisError("Sem resposta do Banco Central.")
+        return date(2026, 10, 1), 463
 
     def __call__(self, start: date, end: date) -> dict[date, int]:
         self.asked.append((start, end))
@@ -290,7 +305,7 @@ class Bank:
 @pytest.fixture
 def bank(db: Database) -> Iterator[tuple[Bank, InvestmentsModule]]:
     bank = Bank()
-    module = InvestmentsModule(bank)
+    module = InvestmentsModule(bank, bank.inflation)
     module.init(db)
     yield bank, module
 
@@ -322,6 +337,70 @@ def test_asks_the_bank_only_for_what_is_missing(
     assert server.asked[1:] == [(date(2026, 10, 5), date(2026, 11, 17))]
     sync(FIXED_NOW + timedelta(days=1))
     assert server.asked[-1] == (date(2026, 11, 17), date(2026, 11, 18))
+    # A inflação é mensal: falhou, tentou no dia seguinte, e só pede outra quando ela envelhece.
+    assert server.inflation_asked == 2
+    sync(FIXED_NOW + timedelta(days=20))
+    assert server.inflation_asked == 2
+    sync(FIXED_NOW + timedelta(days=40))
+    assert server.inflation_asked == 3
+
+
+# --- Os juros ---
+
+
+def juros(dispatch: Dispatch) -> tuple[YieldReport, str]:
+    response = ok(dispatch, "juros")
+    return response.data, response.message
+
+
+def test_yields_beside_the_cdi_and_the_inflation(dispatch: Dispatch, db: Database) -> None:
+    ok(dispatch, "definir_cdi", rate="13,65")
+    InvestmentRepository(db).put_inflation(date(2026, 10, 1), 482)
+    ok(dispatch, "novo", name="CDB", kind="fixed", rate=12, balance=2000)
+    ok(dispatch, "novo", name="LCI", kind="fixed", rate=12, balance=2000, taxed=False)
+    ok(dispatch, "novo", name="Previdência", kind="pension", rate=100, balance=1000)
+    ok(dispatch, "novo", name="Fundo", kind="other", balance=1000)
+    data, text = juros(dispatch)
+    cdb, lci, pension, fund = data.items
+    # 12% ao ano são 0,9489% ao mês; com 15% de imposto, 10,2%; (1,102 / 1,0482) - 1 = 5,13%.
+    assert (cdb.yearly, cdb.month_cents, cdb.yearly_net, cdb.above_inflation) == (
+        1200, 18_98, 1020, 513,
+    )  # fmt: skip
+    # Um CDB de 100% do CDI fica com 11,6025%: o de 12% rende R$ 28,05 a menos por ano.
+    assert cdb.year_gap_cents == -28_05
+    # A isenta com a mesma taxa ganha dele: (12% - 11,6025%) de R$ 2.000.
+    assert (lci.yearly_net, lci.year_gap_cents) == (1200, 7_95)
+    # O imposto da previdência depende do plano: nada é suposto.
+    assert (pension.yearly, pension.yearly_net, pension.year_gap_cents) == (1365, None, 0)
+    assert (fund.yearly, fund.month_cents) == (None, None)
+    assert data.month_cents == 18_98 * 2 + (pension.month_cents or 0)
+    summary = ok(dispatch, "resumo").message
+    assert summary.count("rende 12% ao ano hoje") == 2 and "rende 13,65% ao ano hoje" in summary
+    assert "R$ 28,05 a menos por ano que 100% do CDI" in text and "Fundo: falta a taxa" in text
+
+
+def test_yields_month_by_month(db: Database, settings: Settings) -> None:
+    module = InvestmentsModule()
+    module.init(db)
+
+    def at(days: int) -> Context:
+        return Context.create(db, settings.zone, later(days))
+
+    assert module.juros(at(0), NoArgs()).data == YieldReport(
+        items=[], month_cents=0, months=[], cdi=None, inflation=None, inflation_month=None
+    )
+    # Já valia mais do que foi posto: esse ganho é de antes, e não de novembro.
+    new = NewInvestmentArgs.model_validate(
+        {"name": "CDB", "kind": "other", "balance": 1100, "invested": 1000}
+    )
+    module.novo(at(0), new)
+    update = InvestmentUpdateArgs.model_validate({"investment": "CDB", "balance": 1130})
+    module.atualizar(at(20), update)
+    data = module.juros(at(20), NoArgs()).data
+    assert data is not None
+    assert [(m.month, m.earned_cents) for m in data.months] == [("2026-11", 0), ("2026-12", 30_00)]
+    later_on = module.juros(at(300), NoArgs()).data
+    assert later_on is not None and len(later_on.months) == 6
 
 
 def test_percent_text() -> None:
