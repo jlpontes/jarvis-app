@@ -28,13 +28,14 @@ from jarvis.assistant.models import ProposalStatus
 from jarvis.assistant.prompt import system_prompt
 from jarvis.assistant.service import NOTHING_DONE, WAITING, WAITING_REST, Assistant
 from jarvis.assistant.store import ConversationStore
-from jarvis.assistant.tools import CARD_TITLES, card_title, tool_map, tool_schema
+from jarvis.assistant.tools import CARD_TITLES, card_title, describe_changes, tool_map, tool_schema
 from jarvis.core.config import Settings
 from jarvis.core.database import Database
 from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
+from jarvis.modules.investments.models import CdiArgs, EditInvestmentArgs
 from jarvis.modules.planning.models import PayBillArgs
 from jarvis.modules.routine.models import CheckinArgs
 from jarvis.modules.tasks.models import AddTaskArgs
@@ -889,3 +890,22 @@ def test_an_uncited_habit_is_asked_about_first(
     assert not given_up.ask(ctx, "corri 5km").proposals
     sure = assistant(registry, wrong, wrong, say("Falta o seu ok."))
     assert len(sure.ask(ctx, "corri 5km").proposals) == 1
+
+
+def test_a_percent_on_the_card_is_not_money(ctx: Context, registry: ModuleRegistry) -> None:
+    salary = {"gross": 8000, "weekly_hours": 40, "pension_percent": 5.5, "other": 150}
+    jarvis = assistant(registry, use(("salario_definir", salary)), say("Espero seu ok."))
+    changes = jarvis.ask(ctx, "meu bruto é 8 mil, 40 horas, 5,5% de previdência").proposals[0]
+    assert "Previdência privada, % do bruto: 5,5%" in changes.changes
+    assert "Outros descontos por mês: R$ 150,00" in changes.changes
+    assert describe_changes(CdiArgs.model_validate({"rate": 14.9})) == ["CDI por ano: 14,9%"]
+    edit = EditInvestmentArgs.model_validate({"id": 1, "name": "CDB", "rate": 110})
+    assert "Taxa: 110%" in describe_changes(edit)
+
+
+def test_says_why_nothing_was_done(ctx: Context, registry: ModuleRegistry) -> None:
+    hours = use(("salario_mes", {"worked": 172}))
+    claim = say("Pronto, anotei as horas.")
+    turn = assistant(registry, hours, claim, claim).ask(ctx, "fiz 172 horas em dezembro")
+    assert turn.reply.startswith("Não fiz: nada mudou. Falta o salário bruto.")
+    assert turn.proposals == []
