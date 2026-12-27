@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { usePlanning } from '@/features/finance/usePlanning'
+import { useInvest } from '@/features/investments/useInvestments'
 import { addMonths, formatMonth, todayISO } from '@/lib/dates'
 import { centsToInput, formatCents } from '@/lib/money'
 import { formatHours, hoursToInput } from './hours'
@@ -58,6 +59,7 @@ export function SalaryPage() {
           <MonthForm key={savedKey(check)} check={check} />
           <Lines check={check} />
           <InFinances check={check} fixed={data.fixed_income} />
+          <Pension check={check} plan={data.pension_plan} payday={data.fixed_income?.day ?? null} />
           <Block title="O combinado">
             <div className="flex items-center justify-between gap-3 rounded-[var(--radius)] border bg-card p-4 text-sm">
               <span className="min-w-0 tabular-nums">
@@ -214,6 +216,39 @@ function InFinances({ check, fixed }: { check: Paycheck; fixed: Payroll['fixed_i
               Criar a receita fixa
             </Button>
           </form>
+        )}
+      </div>
+    </Block>
+  )
+}
+
+/** O que o holerite desconta para a previdência é o que devia entrar nela: sem isso, os juros saem errados. */
+function Pension({ check, plan, payday }: { check: Paycheck; plan: Payroll['pension_plan']; payday: number | null }) {
+  const save = useInvest('/api/investimentos/aporte_automatico')
+  const cents = -(check.lines.find((line) => line.kind === 'pension')?.amount_cents ?? 0)
+  const day = plan?.day ?? payday
+  if (cents === 0 || plan?.own_cents === cents) return null
+  return (
+    <Block title="Na previdência">
+      <div className="flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4 text-sm">
+        <p className="tabular-nums">
+          O salário leva {formatCents(cents)} por mês para a previdência.{' '}
+          {plan === null && 'Cadastre ela nos Investimentos para acompanhar os juros.'}
+          {plan && (plan.own_cents > 0 ? `Em “${plan.name}”, o aporte seu está em ${formatCents(plan.own_cents)}.` : `“${plan.name}” ainda não tem aporte automático.`)}
+        </p>
+        {plan && day ? (
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={save.isPending}
+            onClick={() => save.mutate({ id: plan.id, own: centsToInput(cents), company: plan.company_cents ? centsToInput(plan.company_cents) : '0', day })}
+          >
+            Usar {formatCents(cents)}, todo dia {day}
+          </Button>
+        ) : (
+          <Button asChild variant="outline" className="h-11">
+            <Link to="/investimentos">Abrir Investimentos</Link>
+          </Button>
         )}
       </div>
     </Block>

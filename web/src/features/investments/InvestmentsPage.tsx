@@ -14,6 +14,7 @@ import { InvestmentForm } from './InvestmentForm'
 import { InvestmentSheet } from './InvestmentSheet'
 import { rateToInput, termsOf } from './terms'
 import { useInvest, useInvestments } from './useInvestments'
+import { Yields } from './Yields'
 
 const HEADING = 'mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
 
@@ -56,6 +57,7 @@ export function InvestmentsPage() {
               </li>
             ))}
           </ul>
+          <Yields />
           <Projections data={data} />
           <UseAsReserve cents={data.total_cents - data.pension_cents} />
         </>
@@ -186,7 +188,7 @@ function Projections({ data }: { data: Portfolio }) {
           ))}
         </ul>
         <p className="text-xs text-muted-foreground tabular-nums">
-          Se a taxa de hoje{monthly > 0 && ` e os aportes de ${formatCents(monthly)} por mês`} continuarem iguais. Sem descontar imposto nem inflação.
+          Se a taxa de hoje {monthly > 0 ? `e os aportes de ${formatCents(monthly)} por mês continuarem iguais` : 'continuar igual'}. Sem descontar imposto nem inflação.
         </p>
       </div>
     </div>

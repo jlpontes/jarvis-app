@@ -1034,6 +1034,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investimentos/juros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Análise do rendimento dos INVESTIMENTOS: quanto renderam em cada mês, quanto rendem por mês hoje, e se ganham do CDI e da inflação */
+        post: operations["investimentos_juros"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/investimentos/novo": {
         parameters: {
             query?: never;
@@ -1232,6 +1249,40 @@ export interface paths {
         put?: never;
         /** Guarda o salário BRUTO e o que desconta dele: “meu bruto é 8 mil, 40 horas por semana”, “a previdência leva 5%”. Só os campos ditos mudam */
         post: operations["salario_definir"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/salario/simular": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Calcula o líquido de um salário bruto sem guardar nada */
+        post: operations["salario_simular"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/salario/receita": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastra o salário como receita fixa: guarda o bruto e os descontos e usa o líquido */
+        post: operations["salario_receita"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3381,6 +3432,10 @@ export interface components {
             name: string;
             /** Amount Cents */
             amount_cents: number;
+            /** Category */
+            category: string;
+            /** Day */
+            day: number;
         };
         /**
          * Focus
@@ -3712,6 +3767,61 @@ export interface components {
              * Format: date-time
              */
             arrived_at: string;
+        };
+        /**
+         * IncomeArgs
+         * @description O salário e a receita fixa dele, de uma vez.
+         */
+        IncomeArgs: {
+            /** Salário bruto por mês */
+            gross?: (number | string) | null;
+            /**
+             * Horas por semana no contrato
+             * @description 44, 40, 36...
+             */
+            weekly_hours?: number | null;
+            /**
+             * Desconta INSS e imposto de renda
+             * @description CLT = true
+             */
+            taxed?: boolean | null;
+            /** Dependentes */
+            dependents?: number | null;
+            /** Previdência privada, % do bruto */
+            pension_percent?: (number | string) | null;
+            /** Previdência privada, valor fixo por mês */
+            pension?: number | string | null;
+            /**
+             * Outros descontos por mês
+             * @description Plano de saúde, empréstimo...
+             */
+            other?: number | string | null;
+            /**
+             * A empresa paga hora extra
+             * @description false = banco de horas
+             */
+            pays_extra?: boolean | null;
+            /** Adicional da hora extra, % */
+            extra_rate?: number | null;
+            /**
+             * Vale a partir de
+             * @description AAAA-MM; vazio = mês atual
+             */
+            from_month?: string | null;
+            /** Dia do vencimento */
+            day: number;
+            /**
+             * Nome da conta
+             * @default Salário
+             */
+            name: string;
+            /**
+             * Categoria
+             * @description Vazio = o Jarvis escolhe pelo nome do lugar
+             */
+            category?: string | null;
+            /** Receita fixa que já existe */
+            bill?: number | null;
         };
         /** Insight */
         Insight: {
@@ -4526,6 +4636,7 @@ export interface components {
             /** Paid */
             paid: components["schemas"]["PaidMonth"][];
             fixed_income: components["schemas"]["FixedIncome"] | null;
+            pension_plan: components["schemas"]["PensionPlan"] | null;
         };
         /** PayrollArgs */
         PayrollArgs: {
@@ -4534,6 +4645,22 @@ export interface components {
              * @description AAAA-MM; vazio = mês atual
              */
             month?: string | null;
+        };
+        /**
+         * PensionPlan
+         * @description O aporte automático da previdência nos Investimentos, para bater com o holerite.
+         */
+        PensionPlan: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Own Cents */
+            own_cents: number;
+            /** Company Cents */
+            company_cents: number;
+            /** Day */
+            day: number | null;
         };
         /** PhraseArgs */
         PhraseArgs: {
@@ -5020,6 +5147,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Overview"] | null;
         };
+        /** Response[Paycheck] */
+        Response_Paycheck_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Paycheck"] | null;
+        };
         /** Response[Payroll] */
         Response_Payroll_: {
             /**
@@ -5195,6 +5333,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Week"] | null;
+        };
+        /** Response[YieldReport] */
+        Response_YieldReport_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["YieldReport"] | null;
         };
         /** Response[list[AccountImport]] */
         Response_list_AccountImport__: {
@@ -6097,6 +6246,51 @@ export interface components {
          * @enum {string}
          */
         Where: "all" | "weekdays" | "weekend";
+        /**
+         * YieldItem
+         * @description Os juros de um investimento na taxa de HOJE. Taxas por ano, em centésimos de por cento.
+         */
+        YieldItem: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["InvestmentKind"];
+            /** Taxed */
+            taxed: boolean;
+            /** Yearly */
+            yearly: number | null;
+            /** Yearly Net */
+            yearly_net: number | null;
+            /** Above Inflation */
+            above_inflation: number | null;
+            /** Month Cents */
+            month_cents: number | null;
+            /** Year Gap Cents */
+            year_gap_cents: number | null;
+        };
+        /** YieldMonth */
+        YieldMonth: {
+            /** Month */
+            month: string;
+            /** Earned Cents */
+            earned_cents: number;
+        };
+        /** YieldReport */
+        YieldReport: {
+            /** Items */
+            items: components["schemas"]["YieldItem"][];
+            /** Month Cents */
+            month_cents: number;
+            /** Months */
+            months: components["schemas"]["YieldMonth"][];
+            /** Cdi */
+            cdi: number | null;
+            /** Inflation */
+            inflation: number | null;
+            /** Inflation Month */
+            inflation_month: string | null;
+        };
         _Clock: string | null;
         /**
          * LineKind
@@ -8743,6 +8937,48 @@ export interface operations {
             };
         };
     };
+    investimentos_juros: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_YieldReport_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     investimentos_novo: {
         parameters: {
             query?: never;
@@ -9215,6 +9451,90 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TermsArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payroll_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    salario_simular: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Paycheck_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    salario_receita: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomeArgs"];
             };
         };
         responses: {

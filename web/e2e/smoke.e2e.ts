@@ -712,6 +712,11 @@ test('investimentos: cadastra, põe a empresa na previdência e corrige com o sa
   await page.getByRole('button', { name: 'Salvar o aporte' }).click()
   await expect(list.getByRole('button', { name: /Previdência/ })).toContainText('Entram R$ 600,00 todo dia 5, R$ 300,00 da empresa')
   await expect(page.getByRole('list', { name: 'Projeção' }).getByRole('listitem')).toHaveCount(3)
+  // Os juros: 110% de um CDI de 13,65% dão 15,11% ao ano, ou 12,85% depois do imposto.
+  const yields = page.getByRole('region', { name: 'Juros' })
+  await expect(yields).toContainText('R$ 11,80 por mês')
+  await expect(yields).toContainText('15,11% ao ano, 12,85% já sem o imposto')
+  await expect(yields).toContainText('a mais por ano que um CDB de 100% do CDI')
 
   // O saldo real corrige, e a previdência fica fora da meta de liberdade.
   await list.getByRole('button', { name: /CDB Azul/ }).click()
@@ -969,4 +974,40 @@ test('salário: do bruto ao líquido, com horas extras e o valor real', async ({
   await expect(page.getByRole('dialog')).toBeHidden()
   await page.getByRole('button', { name: /^Usar R\$ .* na previsão$/ }).click()
   await expect(page.getByRole('region', { name: 'Nas Finanças' })).toHaveCount(0)
+})
+
+test('receita: o salário é configurado no cadastro e continua sendo uma só', async ({ page }) => {
+  await login(page)
+  await open(page, 'Finanças')
+  const sheet = page.getByRole('dialog')
+  const fromReceita = async (gross: string, net: string) => {
+    await page.getByRole('button', { name: 'Lançar' }).click()
+    await sheet.getByRole('radio', { name: 'Receita' }).click()
+    await sheet.getByRole('button', { name: 'Configurar' }).click()
+    await sheet.getByLabel('Salário bruto (R$)').fill(gross)
+    await sheet.getByLabel('Horas por semana').selectOption('40')
+    await sheet.getByLabel('Quantos %').fill('5')
+    await sheet.getByLabel('Dia do mês').fill('5')
+    await expect(sheet.getByText(net)).toBeVisible() // o líquido, antes de salvar
+    await sheet.getByRole('button', { name: 'Salvar' }).click()
+    await expect(sheet).toBeHidden()
+  }
+  const incomes = async () => {
+    const next = saoPauloDate(-32).slice(0, 7) // no mês que vem ela já vale, qualquer que seja o dia
+    const answer = await page.request.post('/api/planejamento/panorama', { data: { month: next } })
+    return (await answer.json()).data.bills.filter((b: { kind: string }) => b.kind === 'income').map((b: { amount_cents: number }) => b.amount_cents)
+  }
+  await fromReceita('8.000,00', 'R$ 5.750,64')
+  expect(await incomes()).toEqual([575064])
+  await fromReceita('2.000,00', 'R$ 1.744,31')
+  expect(await incomes()).toEqual([174431])
+
+  // Na conta fixa, o mesmo formulário abre com o que está guardado; desmarcado, vale o valor digitado.
+  await page.getByRole('button', { name: 'Nova conta fixa' }).click()
+  await sheet.getByLabel('Tipo').selectOption('income')
+  await sheet.getByLabel('É meu salário: calcular do bruto').click()
+  await expect(sheet.getByLabel('Salário bruto (R$)')).toHaveValue('2000,00')
+  await expect(sheet.getByText(/Você já tem a receita “Salário”/)).toBeVisible()
+  await sheet.getByLabel('É meu salário: calcular do bruto').click()
+  await expect(sheet.getByLabel('Valor (R$)')).toBeVisible()
 })

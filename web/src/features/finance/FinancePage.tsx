@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import type { Bill, MonthSummary, Overview } from '@/api/client'
+import type { MonthSummary, Overview } from '@/api/client'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { clearWaiting, waitingFile } from '@/features/cards/incoming'
@@ -14,7 +14,7 @@ import { listed } from '@/lib/text'
 import { askedId, useLinkRequest } from '@/lib/useLinkRequest'
 import { cn } from '@/lib/utils'
 import { Bills } from './Bills'
-import { BillSheet } from './BillSheet'
+import { BillSheet, type BillTarget } from './BillSheet'
 import { BudgetSheet } from './BudgetSheet'
 import { CategoryBars } from './CategoryBars'
 import { FreedomCard } from './FreedomCard'
@@ -40,7 +40,7 @@ export function FinancePage() {
   const following = useOverview(addMonths(month, 1))
   const present = new Set(overview.data?.bills.map((b) => b.id))
   const starting = overview.data ? (following.data?.bills ?? []).filter((b) => !present.has(b.id)) : []
-  const [bill, setBill] = useState<Bill | 'new' | null>(null)
+  const [bill, setBill] = useState<BillTarget>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [asked, setAsked] = useState<number | null>(null)
   useLinkRequest((params) => {
@@ -159,6 +159,10 @@ export function FinancePage() {
           setTarget(null)
           setAsked(null)
           setPhoto(null)
+        }}
+        onSalary={() => {
+          setTarget(null)
+          setBill('salary')
         }}
       />
     </section>
