@@ -41,4 +41,12 @@ CREATE TABLE cdi_rates (
 );
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+V2 = """
+-- IPCA acumulado em 12 meses, em centésimos de por cento, do Banco Central. Pode ser negativo.
+CREATE TABLE inflation_rates (
+    month TEXT    PRIMARY KEY,
+    rate  INTEGER NOT NULL CHECK (typeof(rate) = 'integer')
+);
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

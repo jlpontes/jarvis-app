@@ -27,9 +27,9 @@ import { useAddTransaction, useCategories, useEditTransaction, useRemoveTransact
 /** `null` = fechado, 'new' = lançamento novo, ou o lançamento em edição. */
 export type SheetTarget = Transaction | 'new' | null
 
-type Props = { target: SheetTarget; photo?: File | null; onClose: () => void }
+type Props = { target: SheetTarget; photo?: File | null; onClose: () => void; onSalary?: () => void }
 
-export function TransactionSheet({ target, photo = null, onClose }: Props) {
+export function TransactionSheet({ target, photo = null, onClose, onSalary }: Props) {
   const desktop = useMediaQuery('(min-width: 768px)')
   return (
     <Sheet open={target !== null} onOpenChange={(open) => !open && onClose()}>
@@ -44,14 +44,16 @@ export function TransactionSheet({ target, photo = null, onClose }: Props) {
           <SheetDescription className="sr-only">Valor, descrição, categoria e data.</SheetDescription>
         </SheetHeader>
         {target && (
-          <TransactionForm key={target === 'new' ? 'new' : target.id} item={target === 'new' ? null : target} photo={photo} onClose={onClose} />
+          <TransactionForm key={target === 'new' ? 'new' : target.id} item={target === 'new' ? null : target} photo={photo} onClose={onClose} onSalary={onSalary} />
         )}
       </SheetContent>
     </Sheet>
   )
 }
 
-function TransactionForm({ item, photo, onClose }: { item: Transaction | null; photo: File | null; onClose: () => void }) {
+type FormProps = { item: Transaction | null; photo: File | null; onClose: () => void; onSalary?: () => void }
+
+function TransactionForm({ item, photo, onClose, onSalary }: FormProps) {
   const [kind, setKind] = useState<TransactionKind>(item?.kind ?? 'expense')
   const [amount, setAmount] = useState(item ? centsToInput(item.amount_cents) : '')
   const [description, setDescription] = useState(item?.description ?? '')
@@ -110,6 +112,17 @@ function TransactionForm({ item, photo, onClose }: { item: Transaction | null; p
           Receita
         </ToggleGroupItem>
       </ToggleGroup>
+      {!item && kind === 'income' && onSalary && (
+        <div className="flex items-center justify-between gap-3 rounded-[var(--radius)] border p-3 text-sm">
+          <span>
+            É o salário de todo mês?
+            <span className="mt-0.5 block text-xs text-muted-foreground">O Jarvis calcula o líquido do bruto, com horas e descontos.</span>
+          </span>
+          <Button type="button" variant="outline" className="h-11 shrink-0" onClick={onSalary}>
+            Configurar
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="tx-amount">Valor (R$)</Label>

@@ -11,6 +11,16 @@ export function useInvestments() {
   })
 }
 
+const yieldsKey = ['financas', 'juros'] as const
+
+/** Quanto rende por mês, ao lado do CDI e da inflação. */
+export function useYields() {
+  return useQuery({
+    queryKey: yieldsKey,
+    queryFn: async () => (await call('/api/investimentos/juros', {})).data,
+  })
+}
+
 type Path =
   | '/api/investimentos/novo'
   | '/api/investimentos/movimentar'
@@ -29,6 +39,8 @@ export function useInvest<P extends Path>(path: P) {
     mutationFn: async (args: ActionArgs<P>) => (await call(path, args)) as { message: string; data: Portfolio },
     onSuccess: ({ message, data }) => {
       queryClient.setQueryData(investmentsKey, data)
+      void queryClient.invalidateQueries({ queryKey: yieldsKey })
+      void queryClient.invalidateQueries({ queryKey: ['financas', 'salario'] }) // o aporte da previdência aparece lá
       toast({ message })
     },
     onError: (error) => toast({ message: error.message, tone: 'error', durationMs: 8000 }),

@@ -2,7 +2,7 @@
 
 Um assistente pessoal que mora no seu computador. Ele junta rotina, tarefas, agenda, dinheiro, treino e
 o que você aprende, e conversa com você por texto ou voz. A IA roda no próprio Mac: nada do que você
-escreve ou fala sai dele. A única consulta automática à internet é a taxa do CDI, no Banco Central.
+escreve ou fala sai dele. A única consulta automática à internet é a do CDI e da inflação, no Banco Central.
 
 | Momento | O que o Jarvis faz |
 |---|---|
@@ -189,7 +189,7 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_NOTICES` | ligado em produção | avisar sozinho na hora marcada |
 | `JARVIS_COOKIE_SECURE` | ligado em produção | `false` só para abrir em http://localhost |
 | `JARVIS_INBOX_DIR` | `~/Jarvis-entrada` em produção | pasta em que você deixa faturas, extratos e backups do GymApp |
-| `JARVIS_CDI` | ligado em produção | `false` = não buscar o CDI no Banco Central |
+| `JARVIS_CDI` | ligado em produção | `false` = não buscar o CDI e a inflação no Banco Central |
 | `JARVIS_CPP_DB_PATH` | `~/.jarvis/jarvis.db` | origem do `import-cpp-tasks` |
 
 No Jarvis instalado, a configuração fica em `~/.jarvis-app/production.env`. No Docker, em

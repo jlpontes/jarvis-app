@@ -26,4 +26,12 @@ CREATE TABLE payroll_months (
 );
 """
 
-ALL = [V1]  # versão N = ALL[N - 1]
+V2 = """
+-- Qual receita fixa das Finanças é este salário, seja qual for o nome dela.
+CREATE TABLE payroll_income (
+    id      INTEGER PRIMARY KEY CHECK (id = 1),
+    bill_id INTEGER NOT NULL
+);
+"""
+
+ALL = [V1, V2]  # versão N = ALL[N - 1]

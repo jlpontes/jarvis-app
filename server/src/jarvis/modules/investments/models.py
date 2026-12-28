@@ -92,6 +92,34 @@ class Portfolio(BaseModel):
     projections: list[Projection]
 
 
+class YieldItem(BaseModel):
+    """Os juros de um investimento na taxa de HOJE. Taxas por ano, em centésimos de por cento."""
+
+    id: int
+    name: str
+    kind: InvestmentKind
+    taxed: bool
+    yearly: int | None  # None = falta a taxa
+    yearly_net: int | None  # sem o imposto de quem espera 2 anos; None = não calculo
+    above_inflation: int | None  # o ganho real, com o imposto quando ele é conhecido
+    month_cents: int | None  # quanto rende num mês, antes do imposto
+    year_gap_cents: int | None  # a mais (ou a menos) por ano que 100% do CDI
+
+
+class YieldMonth(BaseModel):
+    month: str
+    earned_cents: int
+
+
+class YieldReport(BaseModel):
+    items: list[YieldItem]
+    month_cents: int  # ESTIMATIVA, somando os que têm taxa
+    months: list[YieldMonth]  # quanto rendeu em cada mês, do mais antigo para o atual
+    cdi: int | None
+    inflation: int | None  # IPCA dos últimos 12 meses
+    inflation_month: str | None
+
+
 _PERCENT = re.compile(
     r"\s*(\d{1,4}(?:[.,]\d{1,2})?)\s*%?\s*(?:do cdi|a\.?\s?a\.?|ao ano)?\s*", re.I
 )

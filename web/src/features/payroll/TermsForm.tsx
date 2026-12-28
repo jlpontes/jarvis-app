@@ -1,60 +1,57 @@
-import { useState, type FormEvent } from 'react'
+import { useDeferredValue, useState, type FormEvent } from 'react'
 import type { PayrollTerms } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { centsToInput } from '@/lib/money'
-import { useSaveTerms } from './usePayroll'
+import { formatCents } from '@/lib/money'
+import { argsOf, draftOf, isReady, type TermsDraft } from './terms'
+import { usePreview, useSaveTerms } from './usePayroll'
 
 const WEEKS = [44, 40, 36, 30, 20]
-const rateToInput = (rate: number) => String(rate / 100).replace('.', ',')
 
 type Props = { terms: PayrollTerms | null; month: string; onDone: () => void }
 
 /** O que está no contrato e no holerite. Mudar vale do mês escolhido em diante. */
 export function TermsForm({ terms, month, onDone }: Props) {
-  const [gross, setGross] = useState(terms ? centsToInput(terms.gross_cents) : '')
-  const [weekly, setWeekly] = useState(terms ? String(terms.weekly_hours) : '')
-  const [taxed, setTaxed] = useState(terms?.taxed ?? true)
-  const [dependents, setDependents] = useState(String(terms?.dependents ?? 0))
-  const [byRate, setByRate] = useState(!terms?.pension_cents)
-  const [pension, setPension] = useState(terms?.pension_rate ? rateToInput(terms.pension_rate) : terms?.pension_cents ? centsToInput(terms.pension_cents) : '')
-  const [other, setOther] = useState(terms?.other_cents ? centsToInput(terms.other_cents) : '')
-  const [paysExtra, setPaysExtra] = useState(terms?.pays_extra ?? true)
-  const [extraRate, setExtraRate] = useState(String(terms?.extra_rate ?? 50))
+  const [draft, setDraft] = useState(() => draftOf(terms))
   const [from, setFrom] = useState(month)
   const save = useSaveTerms()
-  const weeks = terms && !WEEKS.includes(terms.weekly_hours) ? [terms.weekly_hours, ...WEEKS] : WEEKS
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    const rate = byRate && pension.trim() !== '' && !/^[0.,]+$/.test(pension.trim())
-    save.mutate(
-      {
-        gross,
-        weekly_hours: Number(weekly),
-        taxed,
-        dependents: Number(dependents) || 0,
-        // Vazio ou zero: sem previdência.
-        ...(rate ? { pension_percent: pension } : { pension: byRate ? '0' : pension.trim() || '0' }),
-        other: other.trim() || '0',
-        pays_extra: paysExtra,
-        extra_rate: Number(extraRate) || 0,
-        from_month: from,
-      },
-      { onSuccess: onDone },
-    )
+    save.mutate({ ...argsOf(draft), from_month: from }, { onSuccess: onDone })
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
+      <TermsFields draft={draft} onChange={setDraft} />
+      <div className="flex min-w-0 flex-col gap-2">
+        <Label htmlFor="pay-from">Vale a partir de</Label>
+        <Input id="pay-from" type="month" required value={from} onChange={(e) => setFrom(e.target.value)} className="h-11 tabular-nums" />
+      </div>
+      <Button type="submit" className="h-11" disabled={save.isPending || !isReady(draft) || !from}>
+        Salvar
+      </Button>
+    </form>
+  )
+}
+
+type FieldsProps = { draft: TermsDraft; onChange: (draft: TermsDraft) => void }
+
+/** Os campos do salário, para quem já tem um formulário em volta. */
+export function TermsFields({ draft, onChange }: FieldsProps) {
+  const set = <K extends keyof TermsDraft>(key: K) => (value: TermsDraft[K]) => onChange({ ...draft, [key]: value })
+  const known = Number(draft.weekly)
+  const weeks = known && !WEEKS.includes(known) ? [known, ...WEEKS] : WEEKS
+  return (
+    <>
       <div className="grid grid-cols-2 gap-3">
-        <Field id="pay-gross" label="Salário bruto (R$)" value={gross} onChange={setGross} required />
+        <Field id="pay-gross" label="Salário bruto (R$)" value={draft.gross} onChange={set('gross')} required />
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="pay-weekly">Horas por semana</Label>
-          <Select id="pay-weekly" required value={weekly} onChange={(e) => setWeekly(e.target.value)}>
+          <Select id="pay-weekly" required value={draft.weekly} onChange={(e) => set('weekly')(e.target.value)}>
             <option value="" disabled>
               Escolha
             </option>
@@ -66,32 +63,56 @@ export function TermsForm({ terms, month, onDone }: Props) {
           </Select>
         </div>
       </div>
-      <Check checked={taxed} onChange={setTaxed} label="Desconta INSS e imposto de renda" hint="É o caso de quem tem carteira assinada." />
+      <Check checked={draft.taxed} onChange={set('taxed')} label="Desconta INSS e imposto de renda" hint="É o caso de quem tem carteira assinada." />
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="pay-pension-kind">Previdência privada</Label>
-          <Select id="pay-pension-kind" value={byRate ? 'rate' : 'cents'} onChange={(e) => setByRate(e.target.value === 'rate')}>
+          <Select id="pay-pension-kind" value={draft.byRate ? 'rate' : 'cents'} onChange={(e) => set('byRate')(e.target.value === 'rate')}>
             <option value="rate">% do bruto</option>
             <option value="cents">Valor fixo</option>
           </Select>
         </div>
-        <Field id="pay-pension" label={byRate ? 'Quantos %' : 'Quanto (R$)'} value={pension} onChange={setPension} placeholder="nenhuma" />
-        <Field id="pay-other" label="Outros descontos (R$)" value={other} onChange={setOther} placeholder="nenhum" />
-        <Field id="pay-dependents" label="Dependentes" value={dependents} onChange={setDependents} />
+        <Field id="pay-pension" label={draft.byRate ? 'Quantos %' : 'Quanto (R$)'} value={draft.pension} onChange={set('pension')} placeholder="nenhuma" />
+        <Field id="pay-other" label="Outros descontos (R$)" value={draft.other} onChange={set('other')} placeholder="nenhum" />
+        <Field id="pay-dependents" label="Dependentes" value={draft.dependents} onChange={set('dependents')} />
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">Em outros descontos entram plano de saúde, vale ou a parcela de um empréstimo no salário.</p>
-      <Check checked={paysExtra} onChange={setPaysExtra} label="A empresa paga hora extra" hint="Desmarque se é banco de horas: o saldo aparece, e o salário não muda." />
-      <div className="grid grid-cols-2 gap-3">
-        {paysExtra && <Field id="pay-extra" label="Adicional da extra (%)" value={extraRate} onChange={setExtraRate} />}
-        <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="pay-from">Vale a partir de</Label>
-          <Input id="pay-from" type="month" required value={from} onChange={(e) => setFrom(e.target.value)} className="h-11 tabular-nums" />
-        </div>
-      </div>
-      <Button type="submit" className="h-11" disabled={save.isPending || !gross.trim() || !weekly || !from}>
-        Salvar
-      </Button>
-    </form>
+      <Check
+        checked={draft.paysExtra}
+        onChange={set('paysExtra')}
+        label="A empresa paga hora extra"
+        hint="Desmarque se é banco de horas: o saldo aparece, e o salário não muda."
+      />
+      {draft.paysExtra && <Field id="pay-extra" label="Adicional da extra (%)" value={draft.extraRate} onChange={set('extraRate')} />}
+    </>
+  )
+}
+
+/** Quanto deve cair na conta, calculado enquanto a pessoa digita. Nada é guardado. */
+export function NetPreview({ draft }: { draft: TermsDraft }) {
+  const preview = usePreview(useDeferredValue(draft))
+  if (!isReady(draft)) return <p className="text-sm text-muted-foreground">Com o bruto e as horas, o Jarvis calcula quanto cai na conta.</p>
+  const check = preview.data
+  return (
+    <div aria-live="polite" className="rounded-[var(--radius)] border bg-card p-4 text-sm">
+      {preview.isError && <p className="text-muted-foreground">{preview.error.message}</p>}
+      {check && !preview.isError && (
+        <>
+          <p className="text-xs text-muted-foreground">Deve cair na conta, num mês sem extras</p>
+          <p className="text-xl font-semibold tracking-tight tabular-nums">{formatCents(check.net_cents)}</p>
+          <ul className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground tabular-nums">
+            {check.lines
+              .filter((line) => line.amount_cents < 0)
+              .map((line) => (
+                <li key={line.kind} className="flex justify-between gap-3">
+                  <span>{line.name}</span>
+                  <span>{formatCents(line.amount_cents)}</span>
+                </li>
+              ))}
+          </ul>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -115,7 +136,7 @@ export function Field({ id, label, value, onChange, placeholder, required }: Fie
   )
 }
 
-function Check({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint: string }) {
+export function Check({ checked, onChange, label, hint }: { checked: boolean; onChange: (value: boolean) => void; label: string; hint: string }) {
   return (
     <Label className="flex min-h-11 items-center gap-3 font-normal">
       <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} className="size-5" />

@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.32 (2026-12-27)
+
+O salário no cadastro de receita, e a análise dos juros.
+
+- **Salário configurável ao cadastrar uma receita.** Em Lançar → Receita → Configurar, ou em Nova conta fixa → Receita: bruto, horas,
+  previdência e descontos, com o líquido calculado enquanto você digita. Também nos Primeiros passos.
+- **Um salário só.** Configurar de novo atualiza a receita que já existe, qualquer que seja o nome dela.
+- **Juros dos investimentos:** quanto cada um rende por mês, a taxa por ano já sem o imposto, quanto fica acima da inflação e a diferença
+  para 100% do CDI. E quanto tudo rendeu em cada um dos últimos 6 meses.
+- **Previdência ligada ao salário:** se o desconto do holerite não bate com o aporte cadastrado, um toque acerta.
+- **"Semana que vem tô de férias"** usa sempre o modo Viagem, ou o seu modo Férias, se você criar um.
+- **Também pela conversa:** "quanto meus investimentos rendem por mês?", "meu CDB tá ganhando da inflação?".
+
 ## 1.0.31 (2026-12-27)
 
 Salário: do bruto ao líquido.

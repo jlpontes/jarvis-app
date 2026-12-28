@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BillSheet } from '@/features/finance/BillSheet'
 import { usePlanning, useOverview } from '@/features/finance/usePlanning'
 import { addMonths, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
@@ -10,7 +11,16 @@ import { plain } from '@/lib/text'
 const COMMON = ['Aluguel', 'Internet', 'Luz', 'Celular', 'Faculdade', 'Academia', 'Condomínio', 'Streaming']
 
 export function IncomeStep({ onDone }: { onDone: () => void }) {
-  return <BillFields name="Salário" kind="income" amountLabel="Quanto cai na conta (R$)" onSaved={onDone} />
+  const [salary, setSalary] = useState(false)
+  return (
+    <div className="flex flex-col gap-3">
+      <BillFields name="Salário" kind="income" amountLabel="Quanto cai na conta (R$)" onSaved={onDone} />
+      <Button type="button" variant="outline" className="h-11 self-start" onClick={() => setSalary(true)}>
+        Calcular do salário bruto
+      </Button>
+      <BillSheet target={salary ? 'salary' : null} onClose={() => setSalary(false)} onSaved={onDone} />
+    </div>
+  )
 }
 
 /** Uma conta por vez; as que já existem ficam à vista. */

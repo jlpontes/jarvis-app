@@ -72,6 +72,19 @@ def pick[T: (Habit, Mode)](options: Iterable[T], text: str, kind: str) -> T:
     raise JarvisError(f'Não achei {kind} "{text}". Os que existem: {names}.')
 
 
+# O que se diz → o modo que vem de fábrica. Um modo da pessoa com esse nome vale mais.
+_ALIKE = {"ferias": "viagem", "de ferias": "viagem"}
+
+
+def pick_mode(modes: Iterable[Mode], text: str) -> Mode:
+    modes = list(modes)
+    alike = _ALIKE.get(plain(text).strip())
+    names = [plain(mode.name) for mode in modes]
+    if alike in names and not any("ferias" in name for name in names):
+        return modes[names.index(alike)]
+    return pick(modes, text, "o modo")
+
+
 def _amount_text(amount: int, unit: Unit | None) -> str:
     if unit is Unit.minutes:
         return f"{amount} min"
@@ -362,7 +375,7 @@ class RoutineModule(Module):
         days = _range(ctx, args)
         with ctx.db.transaction():
             repo = RoutineRepository(ctx.db)
-            mode = pick(repo.modes(), args.mode, "o modo")
+            mode = pick_mode(repo.modes(), args.mode)
             for day in days:
                 repo.choose(day, mode.id)
             self._refresh_goals(ctx, days)

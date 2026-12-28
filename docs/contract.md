@@ -266,9 +266,15 @@ Do bruto ao líquido. Tudo é estimativa, menos `actual_cents`; nada vira lança
 
 | Ação | Args | Devolve |
 |---|---|---|
-| `ver` | `{month?}` | `{current, paid, fixed_income}`; `current: null` = falta informar o bruto |
+| `ver` | `{month?}` | `{current, paid, fixed_income, pension_plan}`; `current: null` = falta informar o bruto |
 | `definir` | `{gross?, weekly_hours?, taxed?, dependents?, pension_percent? ou pension?, other?, pays_extra?, extra_rate?, from_month?}` | como `ver`; só os campos enviados mudam, e valem desse mês em diante. Na primeira vez, `gross` e `weekly_hours` são obrigatórios |
 | `mes` | `{month?, worked?, expected?, special?, actual?}` | como `ver`; `null` volta ao cálculo automático |
+
+| `simular` | como `definir`, com `gross` e `weekly_hours` | o mês calculado, sem guardar nada |
+| `receita` | como `definir`, mais `{day, name? = "Salário", category?, bill?}` | como `ver`; guarda o salário e cria a receita fixa com o líquido, ou atualiza a `bill`. Não é ferramenta da IA |
+
+`fixed_income` é a receita ligada por `receita`; sem ligação, a que tem "salário" no nome. `pension_plan` é o aporte automático da
+previdência, quando há exatamente uma.
 
 Horas entram como `168`, `"168:30"`, `"168h30"` ou `"168,5"`. `special` são as de domingo ou feriado, dentro das feitas. `table_year` é o
 ano das tabelas de INSS e imposto usadas.
@@ -310,6 +316,11 @@ aceita o nome, parte dele ou o número. Todas devolvem a carteira, como `resumo`
 | `aporte_automatico` | `{id, own, company? = 0, day}` | vale daqui para a frente; zero nos dois desliga |
 | `remover_movimento`, `remover` | `{id}` | |
 | `definir_cdi` | `{rate}` | para quando o Banco Central não responde |
+| `juros` | `{}` | devolve `{items, month_cents, months, cdi, inflation, inflation_month}`, sem mudar nada |
+
+Em `juros`, as taxas são por ano, em centésimos de por cento, e tudo é estimativa na taxa de hoje. `yearly_net` tira 15% de imposto (mais de
+2 anos) e é `null` na previdência, que depende do plano. `year_gap_cents` compara com 100% do CDI, também sem o imposto. `months` é o que
+rendeu em cada mês; um saldo real corrige o mês em que foi informado.
 
 `estimated` diz se parte do valor é estimativa; `real_rate` é quanto do CDI rendeu entre os saldos
 informados; `net_cents` desconta o imposto de renda, sem IOF. Investir não cria lançamento em `financas`.

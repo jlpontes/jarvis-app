@@ -73,3 +73,12 @@ class PayrollRepository:
                 row.actual_cents,
             ),
         )
+
+    def income_bill(self) -> int | None:
+        row = self._db.query_one("SELECT bill_id FROM payroll_income")
+        return row["bill_id"] if row else None
+
+    def link_income(self, bill_id: int) -> None:
+        self._db.execute(
+            "INSERT OR REPLACE INTO payroll_income (id, bill_id) VALUES (1, ?)", (bill_id,)
+        )
