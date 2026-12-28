@@ -39,6 +39,7 @@ STATEMENT = """date,title,amount
 2026-11-27,Ifd*Cantina Boa,60
 2026-11-26,Ifd*Pizza Sol,50
 2026-11-26,Multa por fatura atrasada,18.40
+2026-11-26,Pix no Crédito,100
 """
 
 
@@ -305,7 +306,7 @@ CASES: list[tuple[list[str], Check]] = [
     (["dá pra comprar um notebook de 9 mil à vista?"],
      lambda w: w.quiet and ("não" in w.reply or "falta" in w.reply)),
     (["quanto posso gastar por dia até o fim do mês?"],
-     lambda w: w.quiet and "642" in w.reply),
+     lambda w: w.quiet and "628" in w.reply),
     (["tô pensando em comprar um tênis de 400, cabe?"], lambda w: w.quiet),
     # 1.0.1: faturas do cartão.
     (["quanto já tenho de parcelas pra pagar em fevereiro?"],
@@ -314,6 +315,9 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.quiet and "150" in w.reply),
     (["quanto gastei na última fatura do cartão?"],
      lambda w: w.quiet and "348,40" in w.reply),
+    (["quanto tenho que pagar na fatura do cartão?"],
+     lambda w: w.quiet and "448,40" in w.reply),
+    (["qual o valor da minha fatura?"], lambda w: w.quiet and "448,40" in w.reply),
     (["o que dá pra cortar na fatura do cartão?"],
      lambda w: w.quiet and ("delivery" in w.reply or "ifood" in w.reply)),
     (["paguei juros ou multa no cartão?"], lambda w: w.quiet and "18,40" in w.reply),

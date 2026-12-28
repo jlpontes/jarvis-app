@@ -9,6 +9,7 @@ from datetime import date
 from statistics import median
 
 from jarvis.modules.cards.models import (
+    CardItem,
     Insight,
     InsightGroup,
     InstallmentPlan,
@@ -24,6 +25,7 @@ from jarvis.modules.cards.sorting import (
     SPENDING,
     is_delivery,
     is_late_fee,
+    is_still_owed,
 )
 from jarvis.modules.finance.models import DEFAULT_CATEGORY, CategoryTotal
 from jarvis.modules.finance.money import format_brl
@@ -42,6 +44,26 @@ type Items = Sequence[StoredItem]
 
 def spent(items: Iterable[StoredItem]) -> int:
     return sum(i.amount_cents for i in items if i.kind in SPENDING)
+
+
+def billed(items: Iterable[CardItem]) -> int:
+    """O que esta fatura cobra: o gasto e também o dinheiro adiantado. O pagamento que aparece nela
+    é o da fatura anterior."""
+    return sum(i.amount_cents for i in items if i.kind not in (ItemKind.payment, ItemKind.previous))
+
+
+def pending(items: Items) -> int:
+    """O que ficou da fatura anterior. "Valor pendente" já vem sem o que foi pago; "saldo anterior"
+    é a fatura inteira, e o pagamento desconta dela."""
+    previous = [i for i in items if i.kind is ItemKind.previous]
+    owed = sum(i.amount_cents for i in previous if is_still_owed(i))
+    whole = sum(i.amount_cents for i in previous if not is_still_owed(i))
+    paid = -sum(i.amount_cents for i in items if i.kind is ItemKind.payment)
+    return max(0, owed) + max(0, whole - paid)
+
+
+def total_of(statement: StoredStatement, items: Items) -> int:
+    return billed(items) if statement.total_cents is None else statement.total_cents
 
 
 def by_category(items: Items) -> dict[str, int]:
@@ -82,6 +104,9 @@ def describe(statement: StoredStatement, items: Items) -> Statement:
         card=statement.card,
         due_date=statement.due_date,
         spent_cents=spent(items),
+        total_cents=total_of(statement, items),
+        counted_cents=billed(items),
+        pending_cents=pending(items),
         first_day=min(i.date for i in items),
         last_day=max(i.date for i in items),
         fees_cents=total(ItemKind.fee),
@@ -178,7 +203,7 @@ def _debt(items: Items) -> Insight | None:
     return Insight(
         group=InsightGroup.attention,
         title=f"{format_brl(previous + loans)} não são compras deste mês",
-        detail=f"{' e '.join(parts)}. Fica fora do gasto, mas pesa na fatura e pode ter juros.",
+        detail=f"{' e '.join(parts)}. Não é gasto, mas também se paga, e pode ter juros.",
         amount_cents=previous + loans,
     )
 

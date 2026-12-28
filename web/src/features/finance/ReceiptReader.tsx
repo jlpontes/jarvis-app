@@ -1,9 +1,11 @@
 import { Camera } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import type { Receipt } from '@/api/client'
 import { Button } from '@/components/ui/button'
+import { ACCEPTED, handOver } from '@/features/cards/incoming'
 import { useAssistant } from '@/features/assistant/useAssistant'
-import type { Photo } from '@/lib/photo'
+import { isPhoto, type Photo } from '@/lib/photo'
 import { cn } from '@/lib/utils'
 import { useReceipt } from './useReceipt'
 
@@ -24,6 +26,7 @@ export function ReceiptReader({ file, onRead }: Props) {
   const enabled = useAssistant().data?.enabled === true
   const [photo, setPhoto] = useState<Photo | null>(null)
   const [large, setLarge] = useState(false)
+  const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const started = useRef<File | null>(null)
   const { mutate, isPending, error, data } = useReceipt(setPhoto)
@@ -62,18 +65,21 @@ export function ReceiptReader({ file, onRead }: Props) {
       )}
       <Button type="button" variant="outline" className="h-11 gap-2" disabled={isPending} onClick={() => input.current?.click()}>
         <Camera className="size-[18px]" aria-hidden />
-        {photo ? 'Trocar a foto' : 'Ler de um comprovante'}
+        {photo ? 'Trocar a foto' : 'Ler de um comprovante ou fatura'}
       </Button>
       <input
         ref={input}
         type="file"
-        accept="image/*"
-        aria-label="Foto do comprovante"
+        accept={`${ACCEPTED},image/*`}
+        aria-label="Arquivo do comprovante ou da fatura"
         className="hidden"
         onChange={(event) => {
           const chosen = event.target.files?.[0]
           event.target.value = '' // a mesma foto pode ser escolhida de novo
-          if (chosen) mutate(chosen, { onSuccess: onRead })
+          if (!chosen) return
+          if (isPhoto(chosen)) return mutate(chosen, { onSuccess: onRead })
+          handOver(chosen) // uma planilha é fatura ou extrato: quem confere é a outra tela
+          void navigate('/faturas')
         }}
       />
     </div>

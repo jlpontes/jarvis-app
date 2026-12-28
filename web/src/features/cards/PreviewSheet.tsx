@@ -84,9 +84,10 @@ function PreviewForm({ file, data, isCard, onSaved }: FormProps) {
         </div>
       </div>
       <div className="rounded-[var(--radius)] border bg-card p-4">
-        <p className="text-xs text-muted-foreground">Gasto nesta fatura</p>
-        <p className="text-xl font-semibold tracking-tight tabular-nums">{formatCents(data.spent_cents)}</p>
+        <p className="text-xs text-muted-foreground">A pagar nesta fatura</p>
+        <p className="text-xl font-semibold tracking-tight tabular-nums">{formatCents(data.total_cents)}</p>
         <p className="mt-1 text-xs text-muted-foreground">
+          {data.total_cents !== data.spent_cents && `${formatCents(data.spent_cents)} são gasto. `}
           {spending.length === 1 ? '1 linha entra' : `${spending.length} linhas entram`} em Finanças. O que você já tinha lançado não se repete.
         </p>
       </div>

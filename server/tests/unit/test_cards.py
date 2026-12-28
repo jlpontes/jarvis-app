@@ -507,3 +507,54 @@ def test_the_same_charge_twice_on_a_day(dispatch: Dispatch) -> None:
     found = [i for i in bring(dispatch, text).insights if "repetida" in i.title]
     assert [i.title for i in found] == ["Cobrança repetida? R$ 50,00"]
     assert found[0].detail.startswith("2 de R$ 50,00 em Loja Azul, 10/11.")
+
+
+# --- Quanto pagar ---
+
+
+def test_what_there_is_to_pay_includes_the_money_advanced(dispatch: Dispatch) -> None:
+    preview = ok(dispatch, "faturas", "ler", name="Nubank_2026-12-06.csv", content=b64(NUBANK)).data
+    assert preview.total_cents == SPENT + 100_00
+    data = bring(dispatch)
+    now = data.current
+    assert now is not None
+    assert (now.spent_cents, now.total_cents, now.counted_cents) == (
+        SPENT, SPENT + 100_00, SPENT + 100_00,
+    )  # fmt: skip
+    assert now.pending_cents == 300_00  # já sem o que foi pago
+    assert data.statements[0].total_cents == SPENT + 100_00
+    said = ok(dispatch, "faturas", "resumo").message
+    assert "R$ 1.262,50 a pagar, com R$ 1.162,50 de gasto" in said
+    assert "R$ 300,00 pendentes do mês anterior" in said
+
+
+@pytest.mark.parametrize(("paid", "pending"), [("2.000,00", 0), ("1.500,00", 500_00)])
+def test_the_whole_previous_balance_is_paid_by_the_payment(
+    dispatch: Dispatch, paid: str, pending: int
+) -> None:
+    text = (
+        'date,title,amount\n2026-11-14,Loja Azul,"50,00"\n2026-11-08,Saldo anterior,"2.000,00"\n'
+        f'2026-11-09,Pagamento recebido,"- {paid}"\n'
+    )
+    now = bring(dispatch, text).current
+    assert now is not None
+    assert (now.total_cents, now.pending_cents) == (50_00, pending)
+
+
+def test_the_total_can_be_what_the_bank_shows(dispatch: Dispatch) -> None:
+    now = bring(dispatch).current
+    assert now is not None
+    before = money(dispatch)
+    fixed = ok(dispatch, "faturas", "corrigir_total", id=now.id, amount="1.262,57").data
+    assert fixed.current.total_cents == fixed.statements[0].total_cents == 1262_57
+    assert (fixed.current.counted_cents, fixed.current.spent_cents) == (1262_50, SPENT)
+    assert money(dispatch) == before
+    # O mesmo arquivo de novo não perde a correção; um arquivo que cresceu, sim.
+    again = bring(dispatch).current
+    assert again is not None and again.total_cents == 1262_57
+    grown = bring(dispatch, NUBANK + '2026-11-15,Padaria Sol,"10,00"\n').current
+    assert grown is not None and grown.total_cents == 1272_50
+    ok(dispatch, "faturas", "corrigir_total", id=now.id, amount="1.300,00")
+    back = ok(dispatch, "faturas", "corrigir_total", id=now.id, amount=None).data
+    assert back.current.total_cents == 1272_50
+    assert not dispatch("faturas", "corrigir_total", id=999, amount="10").ok

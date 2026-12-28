@@ -538,7 +538,7 @@ test('comprovante: a foto preenche o lançamento e só entra ao salvar', async (
   await page.getByRole('button', { name: 'Lançar' }).click()
   await expect(sheet.getByRole('img')).toHaveCount(0)
   await sheet.getByLabel('Descrição').fill('Café da manhã')
-  await sheet.getByLabel('Foto do comprovante').setInputFiles(photo)
+  await sheet.getByLabel('Arquivo do comprovante ou da fatura').setInputFiles(photo)
   await expect(sheet.getByRole('status')).toContainText('Já existe um lançamento assim: “Padaria do Sol”.')
   // O que a pessoa já tinha escrito fica; o resto vem da foto.
   await expect(sheet.getByLabel('Descrição')).toHaveValue('Café da manhã')
@@ -594,6 +594,7 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
     `${day},Loja Azul - Parcela 1/3,"50,00"`,
     `${day},Quitanda Sol,"12,50"`,
     `${day},Multa por fatura atrasada,"8,00"`,
+    `${day},Pix no Crédito,"30,00"`,
     `${day},Pagamento recebido,"- 1.300,00"`,
   ].join('\n')
   const statement = { name: 'Banco_2030-01-06.csv', mimeType: 'text/csv', buffer: Buffer.from(file) }
@@ -603,10 +604,17 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   const preview = page.getByRole('dialog', { name: 'Conferir a fatura' })
   await expect(preview.getByLabel('Cartão')).toHaveValue('Banco')
   await expect(preview.getByLabel('Vencimento', { exact: true })).toHaveValue('2030-01-06')
-  await expect(preview).toContainText('R$ 70,50')
+  await expect(preview).toContainText('R$ 100,50') // a pagar
+  await expect(preview).toContainText('R$ 70,50 são gasto')
   await preview.getByRole('button', { name: 'Gravar a fatura' }).click()
   await expect(preview).toBeHidden()
 
+  await expect(page.getByText('R$ 100,50', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Corrigir total' }).click()
+  await page.getByLabel('Total (R$)').fill('100,57')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByText('R$ 100,57', { exact: true })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Vale atenção' })).toContainText('Atraso custou R$ 8,00')
   const next = page.getByRole('list', { name: 'Próximas faturas' }).getByRole('listitem')
   await expect(next).toHaveCount(2)
@@ -620,6 +628,13 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   await open(page, 'Finanças')
   await expect(page.getByRole('button', { name: /Quitanda Sol/ })).toContainText('feira')
   await expect(page.getByRole('link', { name: /Faturas do cartão/ })).toContainText('R$ 50,00 em parcelas')
+
+  // Pelo Lançar também dá para trazer a fatura.
+  await page.getByRole('button', { name: 'Lançar' }).click()
+  await page.getByLabel('Arquivo do comprovante ou da fatura').setInputFiles(statement)
+  await expect(preview.getByLabel('Cartão')).toHaveValue('Banco')
+  await page.keyboard.press('Escape')
+  await open(page, 'Finanças')
 
   // O lembrete de pagar, e o erro claro para o arquivo errado.
   await page.getByRole('link', { name: /Faturas do cartão/ }).click()

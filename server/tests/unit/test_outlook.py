@@ -204,3 +204,13 @@ def test_a_month_without_its_statement_is_not_cheap(dispatch: Dispatch) -> None:
     # O que falta do mês, dividido pelos dias que faltam: 4000 menos os 2700 de costume, mais a
     # parte desses 2700 que ainda é dos 14 dias que vêm.
     assert said.data.daily_cents == (130000 + 126000) // 14
+
+
+def test_money_advanced_on_the_card_has_to_be_paid(dispatch: Dispatch) -> None:
+    salary(dispatch)
+    file = "date,title,amount\n2026-11-14,Loja Azul,100\n2026-11-12,Limite convertido - 1/2,400\n"
+    ok(dispatch, "faturas", "importar", name="f.csv", card="Nubank", due_date="2026-12-06",
+       content=base64.b64encode(file.encode()).decode())  # fmt: skip
+    data = look(dispatch).data
+    assert [m.installments_cents for m in data.months] == [40000, 40000, 0]
+    assert data.months[0].left_cents == 250000

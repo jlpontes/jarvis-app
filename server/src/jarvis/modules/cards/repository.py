@@ -42,6 +42,7 @@ def _statement(row: sqlite3.Row) -> StoredStatement:
         card=row["card"],
         due_date=date.fromisoformat(row["due_date"]),
         imported_at=datetime.fromisoformat(row["imported_at"]),
+        total_cents=row["total_cents"],
     )
 
 
@@ -64,6 +65,11 @@ class CardsRepository:
         )
         assert row is not None
         return int(row["id"])
+
+    def set_total(self, statement_id: int, cents: int | None) -> None:
+        self._db.execute(
+            "UPDATE card_statements SET total_cents = ? WHERE id = ?", (cents, statement_id)
+        )
 
     def remove_statement(self, statement_id: int) -> None:
         self._db.execute("DELETE FROM card_statements WHERE id = ?", (statement_id,))

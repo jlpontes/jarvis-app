@@ -13,6 +13,7 @@ import { useLinkRequest } from '@/lib/useLinkRequest'
 import { ACCEPTED, clearWaiting, waitingFile } from './incoming'
 import { PlaceSheet } from './PlaceSheet'
 import { PreviewSheet } from './PreviewSheet'
+import { TotalSheet } from './TotalSheet'
 import { useCards, useRemoveStatement } from './useCards'
 import { useInboxFile } from './useInboxFile'
 
@@ -96,7 +97,7 @@ function Overview({ data, current, onChoose }: OverviewProps) {
         <Select aria-label="Fatura" value={current.id} onChange={(e) => onChoose(Number(e.target.value))}>
           {data.statements.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.card}, vence {fullDay(s.due_date)} · {formatCents(s.spent_cents)}
+              {s.card}, vence {fullDay(s.due_date)} · {formatCents(s.total_cents)}
             </option>
           ))}
         </Select>
@@ -125,34 +126,47 @@ function Overview({ data, current, onChoose }: OverviewProps) {
 }
 
 function Totals({ current }: { current: Statement }) {
-  const outside = [
-    { label: 'Do mês anterior', cents: current.previous_cents },
+  const [fixing, setFixing] = useState(false)
+  const parts = [
+    { label: 'Seu gasto', cents: current.spent_cents },
     { label: 'Dinheiro adiantado', cents: current.loan_cents },
     { label: 'Não é gasto seu', cents: current.aside_cents },
-    { label: 'Pagamentos', cents: -current.paid_cents },
+    { label: 'Diferença para o banco', cents: current.total_cents - current.counted_cents },
   ].filter((row) => row.cents !== 0)
   return (
     <div className="rounded-[var(--radius)] border bg-card p-4">
       <p className="text-xs text-muted-foreground">
         {current.card} · vence {fullDay(current.due_date)}
       </p>
-      <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatCents(current.spent_cents)}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatCents(current.total_cents)}</p>
+        <button type="button" onClick={() => setFixing(true)} className="-my-2 min-h-11 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline">
+          Corrigir total
+        </button>
+      </div>
       <p className="text-xs text-muted-foreground">
-        de gasto, com compras de {dayMonth(current.first_day)} a {dayMonth(current.last_day)}
+        a pagar, com compras de {dayMonth(current.first_day)} a {dayMonth(current.last_day)}
       </p>
-      {outside.length > 0 && (
+      {parts.length > 1 && (
         <>
-          <dl aria-label="Fora do gasto" className="mt-3 flex flex-col gap-1 border-t pt-3 text-sm">
-            {outside.map(({ label, cents }) => (
+          <dl aria-label="O que forma o total" className="mt-3 flex flex-col gap-1 border-t pt-3 text-sm">
+            {parts.map(({ label, cents }) => (
               <div key={label} className="flex justify-between gap-3 text-muted-foreground">
                 <dt>{label}</dt>
                 <dd className="tabular-nums">{formatCents(cents)}</dd>
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-xs text-muted-foreground">Isto não conta como gasto. O valor a pagar é o que aparece no app do banco.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Em Finanças entra só o seu gasto.</p>
         </>
       )}
+      {current.pending_cents > 0 && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          O arquivo também traz {formatCents(current.pending_cents)} do mês anterior, que não estão no total. Se ainda não pagou, são{' '}
+          {formatCents(current.total_cents + current.pending_cents)} ao todo.
+        </p>
+      )}
+      <TotalSheet statement={fixing ? current : null} onClose={() => setFixing(false)} />
     </div>
   )
 }
