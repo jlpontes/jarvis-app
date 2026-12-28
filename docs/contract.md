@@ -260,6 +260,19 @@ nos próximos meses, e o estorno acompanha o lugar.
 `total_cents` é o que há para pagar: tudo menos `previous` e `payment`, ou o valor de `corrigir_total`. `counted_cents` é sempre a
 soma do arquivo, e `pending_cents` é o que ele diz que ficou do mês anterior, fora do total.
 
+## Módulo `salario`
+
+Do bruto ao líquido. Tudo é estimativa, menos `actual_cents`; nada vira lançamento.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `ver` | `{month?}` | `{current, paid, fixed_income}`; `current: null` = falta informar o bruto |
+| `definir` | `{gross?, weekly_hours?, taxed?, dependents?, pension_percent? ou pension?, other?, pays_extra?, extra_rate?, from_month?}` | como `ver`; só os campos enviados mudam, e valem desse mês em diante. Na primeira vez, `gross` e `weekly_hours` são obrigatórios |
+| `mes` | `{month?, worked?, expected?, special?, actual?}` | como `ver`; `null` volta ao cálculo automático |
+
+Horas entram como `168`, `"168:30"`, `"168h30"` ou `"168,5"`. `special` são as de domingo ou feriado, dentro das feitas. `table_year` é o
+ano das tabelas de INSS e imposto usadas.
+
 ## Módulo `extrato`
 
 O extrato da conta corrente, em CSV, XLSX ou OFX. `content` como em `faturas`. Nenhuma ação é ferramenta da IA.

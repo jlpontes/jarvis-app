@@ -932,3 +932,41 @@ test('foco: mostra o tempo em qualquer tela e termina com um toque', async ({ pa
   await expect(card).toBeHidden()
   await expect(page).toHaveTitle(/^Jarvis/)
 })
+
+// Por último: deixa um salário cadastrado, que mudaria a previsão dos outros testes.
+test('salário: do bruto ao líquido, com horas extras e o valor real', async ({ page }) => {
+  await login(page)
+  await open(page, 'Finanças')
+  await page.getByRole('link', { name: /^Salário/ }).click()
+  await page.getByLabel('Salário bruto (R$)').fill('8.000,00')
+  await page.getByLabel('Horas por semana').selectOption('40')
+  await page.getByLabel('Quantos %').fill('5')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+
+  const count = page.getByRole('list', { name: 'A conta' })
+  await expect(count.getByRole('listitem').filter({ hasText: 'INSS' })).toContainText('-R$ 921,51')
+  await expect(count.getByRole('listitem').filter({ hasText: 'Líquido estimado' })).toContainText('R$ 5.750,64')
+
+  // As horas a mais entram na conta; o valor real fica ao lado da estimativa.
+  await page.getByLabel('Horas esperadas').fill('160')
+  await page.getByLabel('Horas feitas').fill('170:30')
+  await page.getByRole('button', { name: 'Salvar o mês' }).click()
+  await expect(count).toContainText('Hora extra, 10h30 com 50%')
+  await expect(count).toContainText('R$ 630,00')
+  await expect(page.getByLabel('Horas feitas')).toHaveValue('170:30')
+  await page.getByLabel('Valor real (R$)').fill('6.100,00')
+  await page.getByRole('button', { name: 'Salvar o mês' }).click()
+  await expect(page.getByText('Caiu na conta')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Valores reais' })).toContainText('R$ 6.100,00')
+
+  // A previsão das Finanças só muda com um toque.
+  await page.getByLabel('Dia que cai').fill('5')
+  await page.getByRole('button', { name: 'Criar a receita fixa' }).click()
+  await expect(page.getByRole('region', { name: 'Nas Finanças' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editar' }).click()
+  await page.getByLabel('Salário bruto (R$)').fill('9.000,00')
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByRole('button', { name: /^Usar R\$ .* na previsão$/ }).click()
+  await expect(page.getByRole('region', { name: 'Nas Finanças' })).toHaveCount(0)
+})

@@ -4,15 +4,17 @@ import re
 from datetime import date
 from decimal import Decimal
 from enum import Enum
-from typing import Any, cast
+from typing import Any, cast, get_args
 
 from pydantic import BaseModel
+from pydantic.fields import FieldInfo
 
 from jarvis.assistant.llm import Tool
 from jarvis.assistant.prompt import CLEAR
 from jarvis.core.module import ActionInfo
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.finance.money import format_brl, to_cents
+from jarvis.modules.investments.models import PERCENT
 
 type ToolMap = dict[str, tuple[str, ActionInfo]]
 
@@ -86,11 +88,19 @@ def clean_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
-def _show(value: object) -> str:
+def _is_percent(field: FieldInfo) -> bool:
+    # Em `Percent | None`, a marca fica numa das opções, e não no campo.
+    inside = [mark for option in get_args(field.annotation) for mark in get_args(option)]
+    return PERCENT in field.metadata or PERCENT in inside
+
+
+def _show(value: object, percent: bool = False) -> str:
     if value is None:
         return "nenhum"
     if isinstance(value, bool):
         return "sim" if value else "não"
+    if isinstance(value, Decimal) and percent:
+        return f"{value.normalize():f}%".replace(".", ",")
     if isinstance(value, Decimal):
         return format_brl(to_cents(value))
     if isinstance(value, Enum):
@@ -104,7 +114,7 @@ def describe_changes(args: BaseModel) -> list[str]:
     """ "Prazo: 20/11/2026" para cada campo enviado, menos o id."""
     fields = type(args).model_fields
     return [
-        f"{fields[name].title or name}: {_show(getattr(args, name))}"
+        f"{fields[name].title or name}: {_show(getattr(args, name), _is_percent(fields[name]))}"
         for name in fields
         if name in args.model_fields_set and name != "id"
     ]
@@ -124,6 +134,8 @@ CARD_TITLES = {
     "planejamento.atualizar_liberdade": "Atualiza a meta de liberdade",
     "planejamento.nova_conta": "Cadastra uma conta ou receita fixa",
     "planejamento.pagar_conta": "Marca uma conta fixa como paga",
+    "salario.definir": "Guarda o salário bruto e os descontos",
+    "salario.mes": "Anota as horas ou o valor real do salário",
     "rotina.corrigir": "Corrige o registro de um hábito",
     "rotina.lembrar": "Muda o aviso de um hábito",
     "rotina.meta": "Muda a meta de um hábito",

@@ -23,6 +23,7 @@ type PlanningPath =
   | '/api/planejamento/desfazer_pagamento'
   | '/api/planejamento/nova_conta'
   | '/api/planejamento/editar_conta'
+  | '/api/planejamento/mudar_conta'
   | '/api/planejamento/encerrar_conta'
   | '/api/planejamento/definir_orcamento'
   | '/api/planejamento/atualizar_liberdade'

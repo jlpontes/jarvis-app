@@ -22,6 +22,7 @@ from jarvis.modules.memory.module import MemoryModule
 from jarvis.modules.month.module import MonthModule, month_closed
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.outlook.module import OutlookModule
+from jarvis.modules.payroll.module import PayrollModule
 from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
@@ -54,6 +55,7 @@ def build_registry(
     registry.add(CardsModule())
     registry.add(AccountsModule())
     registry.add(InvestmentsModule())
+    registry.add(PayrollModule())
     registry.add(LearningModule())
     registry.add(MemoryModule())
     registry.add(routine)

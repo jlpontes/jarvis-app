@@ -111,8 +111,12 @@ def _money_or_zero(value: object) -> object:
     return Decimal(0) if is_zero else parse_amount(value)
 
 
+PERCENT = "por cento"  # marca o campo: no cartão da IA, 5 aparece como 5%, e não como R$ 5,00
 Percent = Annotated[
-    Decimal, BeforeValidator(_percent, json_schema_input_type=float | str), Field(gt=0, le=1000)
+    Decimal,
+    BeforeValidator(_percent, json_schema_input_type=float | str),
+    Field(gt=0, le=1000),
+    PERCENT,
 ]
 MoneyOrZero = Annotated[
     Decimal, BeforeValidator(_money_or_zero, json_schema_input_type=float | str)

@@ -115,6 +115,7 @@ class _Work:
     proposed: int = 0
     changed: bool = False  # alguma ação que muda algo deu certo
     corrected: bool = False
+    refusal: str = ""  # por que a última ação não deu certo, em palavras para a pessoa
     weekly: set[int] = field(default_factory=set[int])  # os dias da semana já marcados
     reminded: bool = False  # já avisei a IA de que faltou a hora
     doubted: set[str] = field(default_factory=set[str])  # já perguntei se o item é esse
@@ -227,7 +228,7 @@ class Assistant:
                     return self._honest(without_insides(answer.text), work) or self._fallback(work)
                 if work.corrected:
                     log.warning("A IA insistiu em dizer %s sem chamar ferramenta.", claim)
-                    return NOTHING_DONE
+                    return self._nothing_done(work)
                 work.corrected = True
                 work.trace.append({"role": "assistant", "content": answer.text})
                 work.trace.append({"role": "user", "content": _CORRECTION.format(claim=claim)})
@@ -244,7 +245,14 @@ class Assistant:
             )
             for call in answer.tool_calls:
                 work.trace.append(self._run(ctx, store, call, work))
-        return NOTHING_DONE if work.corrected and not work.changed else self._fallback(work)
+        if work.corrected and not work.changed:
+            return self._nothing_done(work)
+        return self._fallback(work)
+
+    @staticmethod
+    def _nothing_done(work: _Work) -> str:
+        """Se o motivo é conhecido ("falta o salário bruto"), ele ajuda mais que "peça de novo"."""
+        return f"Não fiz: nada mudou. {work.refusal}" if work.refusal else NOTHING_DONE
 
     @staticmethod
     def _honest(reply: str, work: _Work) -> str:
@@ -263,8 +271,8 @@ class Assistant:
             return WAITING
         if work.changed:
             return "Pronto."
-        if work.actions:  # só consultou: dizer "pronto" seria mentira
-            return NOTHING_DONE
+        if work.actions or work.refusal:  # só consultou: dizer "pronto" seria mentira
+            return Assistant._nothing_done(work)
         return "Não consegui entender. Pode dizer de outro jeito?"
 
     def _run(self, ctx: Context, store: ConversationStore, call: ToolCall, work: _Work) -> Message:
@@ -325,11 +333,17 @@ class Assistant:
                 "content": f"Erro: {doubt}. Se nenhum hábito da situação combina, não registre"
                 " nada: diga isso e pergunte se ela quer criar o hábito.",
             }
+        if info.name == "editar" and args.model_fields_set == {"id"}:  # seria um cartão vazio
+            return {
+                **result,
+                "content": "Erro: faltou dizer o que muda. Chame de novo com o id e o campo novo.",
+            }
         if info.needs_ok or doubt:
             module = self._registry.get(module_name)
             try:
                 target = module.describe_target(ctx, args) if module else None
             except JarvisError as exc:
+                work.refusal = exc.message
                 return {**result, "content": f"Erro: {exc.message}"}
             if (
                 (cmd.module, info.name) in _BY_NAME
@@ -374,6 +388,7 @@ class Assistant:
 
         undo = None if info.reads else self._undo_for(ctx, module_name, info.name, args)
         response = self._registry.dispatch(cmd, ctx)
+        work.refusal = "" if response.ok else response.message
         position = len(work.actions)
         work.actions.append(
             ActionDone(

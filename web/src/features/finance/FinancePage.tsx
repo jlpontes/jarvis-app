@@ -192,6 +192,11 @@ function MoreMoney({ month }: { month: string }) {
       hint: last ? `${last.account}, até ${last.last_day.slice(8)}/${last.last_day.slice(5, 7)}` : 'Salário, Pix e boletos de uma vez só',
     },
     {
+      to: '/salario',
+      title: 'Salário',
+      hint: 'Do bruto ao líquido, com horas extras e descontos',
+    },
+    {
       to: '/investimentos',
       title: 'Investimentos',
       hint: portfolio?.investments.length ? `${formatCents(portfolio.total_cents)} hoje` : 'Quanto você tem e quanto está rendendo',

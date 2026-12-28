@@ -10,6 +10,7 @@ Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, con
 | Para | Diga |
 |---|---|
 | Renda | "meu salário é 5200 e cai todo dia 5" |
+| Salário bruto | "meu bruto é 8 mil, 40 horas por semana", para ver os descontos e as horas extras em **Finanças → Salário** |
 | Contas | "pago 1200 de aluguel dia 10 e 95 de celular dia 15" |
 | Aulas | "tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho" |
 | Hábitos | "quero ir na academia 3 vezes por semana", "quero começar a correr 2x por semana" |
@@ -26,6 +27,7 @@ Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deix
 |---|---|
 | Gastou | "gastei 32,50 no almoço" |
 | Pagou uma conta | "paguei a internet" |
+| Fechou o mês no trabalho | "fiz 172 horas em dezembro", "o líquido de dezembro foi 5.800" |
 | Fez um hábito | "treinei", "li 10 páginas", "tomei os suplementos" |
 | Vai estudar | "vou estudar por 50 minutos" |
 | O dia mudou | "hoje tá um caos", "semana que vem tô de férias" |
@@ -38,6 +40,7 @@ Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deix
 - "o que tenho pra hoje?" e "organiza meu dia"
 - "quanto gastei com farmácia este ano?" e "como foi meu mês?"
 - "posso comprar um fone de 350?" e "quanto vai sobrar esse mês?"
+- "quanto vou receber de salário este mês?"
 - "quanto tenho investido?"
 - "o que eu anotei sobre git?"
 
@@ -45,4 +48,5 @@ Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deix
 
 - **Não entra no seu banco nem lê e-mail.** Extratos e faturas chegam pelo arquivo que você baixa.
 - **O total da fatura não é um gasto.** As compras dela já contam, uma a uma. Em **Faturas** aparecem os dois: o que há para pagar e o que foi gasto. Se o total do banco for outro, toque em **Corrigir total**.
+- **Não substitui o holerite.** O salário líquido é uma estimativa. Férias, 13º e as regras do acordo da empresa ficam de fora.
 - **Não adivinha.** Sem o dia, o valor ou a hora, ele pergunta. Quando a frase deixa dúvida, vem um cartão.

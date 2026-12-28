@@ -2,6 +2,21 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.31 (2026-12-27)
+
+Salário: do bruto ao líquido.
+
+- **Nova tela em Finanças → Salário.** Você informa o bruto, as horas do contrato, a previdência privada (em % ou valor fixo) e outros
+  descontos. O Jarvis calcula INSS, imposto de renda e quanto deve cair na conta.
+- **Horas esperadas e horas feitas, mês a mês.** As horas a mais viram hora extra, com o adicional que você escolher; as de domingo e
+  feriado contam em dobro; as horas a menos descontam. Se a empresa usa banco de horas, só o saldo muda.
+- **Valor real:** quando o salário cair, anote quanto foi. Ele aparece no lugar da estimativa, com a diferença.
+- **Com um toque, o líquido vira a receita fixa** que a previsão das Finanças usa.
+- **Também pela conversa:** "meu bruto é 8 mil, 40 horas por semana", "fiz 172 horas em dezembro", "quanto vou receber este mês?".
+- **O cartão da conversa mostra porcentagem como porcentagem:** 5% de previdência ou 110% do CDI apareciam como dinheiro.
+- **A conversa não mostra mais um cartão de edição vazio**, que daria erro ao aprovar.
+- **Quando algo não dá certo, a resposta diz o motivo** ("Falta o salário bruto"), em vez de só pedir outra frase.
+
 ## 1.0.30 (2026-12-27)
 
 A fatura mostra quanto você tem a pagar.
