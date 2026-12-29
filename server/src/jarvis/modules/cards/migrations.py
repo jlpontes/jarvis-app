@@ -41,4 +41,11 @@ ALTER TABLE card_statements ADD COLUMN total_cents INTEGER
     CHECK (total_cents IS NULL OR (typeof(total_cents) = 'integer' AND total_cents > 0));
 """
 
-ALL = [V1, V2, V3]  # versão N = ALL[N - 1]
+V4 = """
+-- 1: o total foi comparado com o do banco (pela pessoa, ou escrito na própria fatura).
+ALTER TABLE card_statements ADD COLUMN checked INTEGER NOT NULL DEFAULT 0
+    CHECK (checked IN (0, 1));
+UPDATE card_statements SET checked = 1 WHERE total_cents IS NOT NULL;
+"""
+
+ALL = [V1, V2, V3, V4]  # versão N = ALL[N - 1]

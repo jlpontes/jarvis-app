@@ -18,6 +18,7 @@ from jarvis.modules.cards.analysis import (
     billed,
     describe,
     insights,
+    not_continued,
     open_plans,
     spent,
     total_of,
@@ -205,14 +206,20 @@ class CardsModule(Module):
         current: Statement | None = None
         found: list[Insight] = []
         if chosen is not None:
-            current = describe(chosen, items[chosen.id])
-            before = [
-                items[s.id]
+            older = [
+                s
                 for s in statements
                 if plain(s.card) == plain(chosen.card) and s.due_date < chosen.due_date
             ][:COMPARED]
+            before = [items[s.id] for s in older]
+            follows = shift(month_of(chosen.due_date), -1)
+            previous = next((s for s in older if month_of(s.due_date) == follows), None)
+            last_month = items[previous.id] if previous else ()
+            current = describe(chosen, items[chosen.id], last_month)
             budgets = PlanningRepository(ctx.db).budgets()
             found = insights(chosen, items[chosen.id], before, budgets)
+            if gone := not_continued(last_month, items[chosen.id]):
+                found.insert(0, gone)
         now = month_of(ctx.today)
         plans = [p for s, its in latest for p in open_plans(s, its) if p.last_month >= now]
         return CardsOverview(
@@ -395,10 +402,13 @@ class CardsModule(Module):
                     else:
                         transaction_id, owned = self._transaction(ctx, item), True
                 repo.add_item(statement_id, item, transaction_id, owned)
-            if stored and billed(stored) != billed(repo.items(statement_id)):
-                repo.set_total(statement_id, None)  # a fatura cresceu: a correção era da antiga
-            if read.stated_cents not in (None, billed(repo.items(statement_id))):
-                repo.set_total(statement_id, read.stated_cents)  # vale o que o banco cobra
+            counted = billed(repo.items(statement_id))
+            if stored and billed(stored) != counted:
+                # A fatura cresceu: o total conferido era o da antiga.
+                repo.set_total(statement_id, None, checked=False)
+            bank = to_cents(args.bank_total) if args.bank_total else read.stated_cents
+            if bank is not None:  # vale o que o banco cobra
+                repo.set_total(statement_id, None if bank == counted else bank, checked=True)
             if args.remind:
                 self._remind(ctx, card, args.due_date)
         data = self._overview(ctx, CardsArgs(statement=statement_id))
@@ -410,12 +420,13 @@ class CardsModule(Module):
 
     @staticmethod
     def _refuse_twice(repo: CardsRepository, read: CardFile, card: str, due_date: date) -> None:
-        """O mesmo arquivo com outro vencimento ou outro nome de cartão dobraria todos os gastos."""
-        lines = Counter((li.date, li.raw_title, li.cents) for li in read.lines)
+        """A mesma fatura com outro vencimento ou outro nome de cartão dobraria todos os gastos.
+        O PDF e o CSV escrevem os lugares de jeitos diferentes: valem dia, valor e parcela."""
+        lines = Counter((li.date, li.cents, (li.installment or (None,))[0]) for li in read.lines)
         for old in repo.statements():
             if old.card == card and old.due_date == due_date:
                 continue
-            before = Counter((i.date, i.title, i.amount_cents) for i in repo.items(old.id))
+            before = Counter((i.date, i.amount_cents, i.installment) for i in repo.items(old.id))
             repeated = lines & before
             if repeated.total() * 2 > lines.total():
                 raise JarvisError(
@@ -478,7 +489,8 @@ class CardsModule(Module):
 
     @action(
         "corrigir_total",
-        "Troca o total a pagar de uma fatura pelo que o banco mostra. O gasto não muda",
+        "Compara o total a pagar de uma fatura com o que o banco mostra, e fica com o do banco. O"
+        " gasto não muda",
         args=StatementTotalArgs,
         result=CardsOverview,
         for_ai=False,
@@ -488,10 +500,12 @@ class CardsModule(Module):
         repo = CardsRepository(ctx.db)
         cents = None if args.amount is None else to_cents(args.amount)
         same = cents == billed(repo.items(statement.id))
-        repo.set_total(statement.id, None if same else cents)
+        repo.set_total(statement.id, None if same else cents, checked=cents is not None)
         data = self._overview(ctx, CardsArgs(statement=statement.id))
         assert data.current is not None
         text = f"Fatura {statement.card}: {format_brl(data.current.total_cents)} a pagar."
+        if same:
+            text = f"Fatura {statement.card}: confere com o banco."
         return Response.success(text, data)
 
     @action(
