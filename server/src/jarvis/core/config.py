@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     # Pasta dos backups. Vazio = <data_dir>/backups. No Docker aponta para uma pasta do Mac.
     backup_dir: Path | None = None
 
+    # Cópia cifrada diária fora deste computador (disco externo, pasta de nuvem). Precisa dos dois.
+    copy_dir: Path | None = None
+    copy_password: SecretStr | None = None
+
     # Pasta em que a pessoa deixa arquivos para o Jarvis. Vazio = ~/Jarvis-entrada em produção.
     inbox_dir: Path | None = None
 
@@ -80,6 +84,7 @@ class Settings(BaseSettings):
         "web_dir",
         "cpp_db_path",
         "backup_dir",
+        "copy_dir",
         "inbox_dir",
         "mac_bin",
         "notifier_app",
