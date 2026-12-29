@@ -1,6 +1,6 @@
 """Módulo "salario": do bruto e das horas ao líquido, e o valor que caiu de verdade.
 
-A conta é uma estimativa: quem manda é o holerite. Nada aqui vira lançamento em Finanças.
+A conta é uma estimativa: quem manda é o holerite. Nada aqui vira lançamento em Dinheiro.
 """
 
 from dataclasses import replace
@@ -187,7 +187,7 @@ class PayrollModule(Module):
     def _need_terms(repo: PayrollRepository, month: str) -> Terms:
         terms = repo.terms_for(month)
         if terms is None:
-            raise JarvisError("Falta o salário bruto. Informe em Finanças → Salário.")
+            raise JarvisError("Falta o salário bruto. Informe em Dinheiro → Salário.")
         return terms
 
     @staticmethod

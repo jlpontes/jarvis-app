@@ -456,7 +456,7 @@ def mistake_in(
     if isinstance(args, AddTransactionArgs) and _is_invoice(args.description, said):
         return (
             "o total da fatura não é um gasto novo: as compras dela já contam uma a uma. Não"
-            " registre. Diga isso e ofereça trazer o arquivo da fatura em Finanças"
+            " registre. Diga isso e ofereça trazer o arquivo da fatura em Dinheiro"
         )
     if isinstance(args, AddTransactionArgs) and _says_nothing(args.description):
         return "não dá para saber do que é esse dinheiro. Pergunte à pessoa, sem registrar nada"

@@ -261,7 +261,7 @@ def test_a_transaction_removed_by_hand_does_not_come_back(dispatch: Dispatch) ->
 
 def test_corrections_teach_the_next_statement(dispatch: Dispatch) -> None:
     bring(dispatch)
-    # Pela tela da fatura e também por Finanças.
+    # Pela tela da fatura e também por Dinheiro.
     ok(dispatch, "faturas", "classificar", merchant="lojaazul", category="presentes")
     padaria = next(
         i for i in ok(dispatch, "financas", "listar").data if i.description == "Padaria Sol"

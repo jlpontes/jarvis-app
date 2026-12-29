@@ -99,7 +99,7 @@ def _overview_text(data: CardsOverview, month: str | None) -> str:
         )
     if now is None:
         return (
-            "\n".join(lines) or "Nenhuma fatura importada. Traga o arquivo em Finanças → Faturas."
+            "\n".join(lines) or "Nenhuma fatura importada. Traga o arquivo em Dinheiro → Faturas."
         )
     lines.append(
         f"Fatura {now.card}, vence {now.due_date:%d/%m/%Y}, compras de {now.first_day:%d/%m} a"
@@ -341,7 +341,7 @@ class CardsModule(Module):
 
     @staticmethod
     def _transaction(ctx: Context, item: CardItem) -> int:
-        """Cria em Finanças o lançamento de uma linha da fatura."""
+        """Cria em Dinheiro o lançamento de uma linha da fatura."""
         name = item.name
         if item.installments:
             name = f"{name} ({item.installment}/{item.installments})"
@@ -363,7 +363,7 @@ class CardsModule(Module):
 
     @action(
         "importar",
-        "Grava a fatura e lança as compras em Finanças",
+        "Grava a fatura e lança as compras em Dinheiro",
         args=ImportStatementArgs,
         result=CardsOverview,
         for_ai=False,

@@ -139,7 +139,7 @@ class TrainingModule(Module):
     def resumo(self, ctx: Context, args: NoArgs) -> Response[Training]:
         data = self._state(ctx)
         if not data.total:
-            text = "Nenhum treino importado. Traga o backup do GymApp em Rotina → Treino."
+            text = "Nenhum treino importado. Traga o backup do GymApp em Mais → Treino."
             return Response.success(text, data)
         lines = [f"{data.total} treinos no total. Últimos:"]
         lines += [

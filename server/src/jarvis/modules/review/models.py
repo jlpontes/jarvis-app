@@ -24,7 +24,7 @@ class PastReview(BaseModel):
 
 
 class Rituals(BaseModel):
-    """O que a tela Hoje precisa saber."""
+    """O que a tela Meu dia precisa saber."""
 
     note: str | None  # a nota de hoje
     focus: str | None  # o tema desta semana, escolhido na revisão passada

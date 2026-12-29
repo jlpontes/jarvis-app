@@ -100,7 +100,7 @@ def _line(item: Investment) -> str:
 
 def portfolio_text(data: Portfolio) -> str:
     if not data.investments:
-        return "Nenhum investimento cadastrado. Cadastre em Finanças → Investimentos."
+        return "Nenhum investimento cadastrado. Cadastre em Dinheiro → Investimentos."
     lines = [
         f"Total investido hoje: {format_brl(data.total_cents)}"
         f" ({format_brl(data.pension_cents)} em previdência)."
@@ -142,7 +142,7 @@ def _yield_line(item: YieldItem) -> str:
 
 def yield_text(data: YieldReport) -> str:
     if not data.items:
-        return "Nenhum investimento cadastrado. Cadastre em Finanças → Investimentos."
+        return "Nenhum investimento cadastrado. Cadastre em Dinheiro → Investimentos."
     lines = [f"Juros, ESTIMATIVA na taxa de hoje: {format_brl(data.month_cents)} por mês."]
     lines += [f"- {_yield_line(item)}" for item in data.items]
     past = [f"{m.month[5:]}/{m.month[:4]} {format_brl(m.earned_cents)}" for m in data.months]
