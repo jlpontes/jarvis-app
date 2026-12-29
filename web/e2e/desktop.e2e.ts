@@ -22,12 +22,16 @@ test('a conversa fica ao lado enquanto a pessoa muda de tela', async ({ page }) 
   await page.keyboard.press('/')
   const box = panel(page).getByLabel('Falar com o Jarvis')
   await expect(box).toBeFocused()
+  await page.waitForLoadState('networkidle')
+  const answers = panel(page).getByRole('list', { name: 'O que foi feito' })
+  const before = await answers.count() // os outros testes já conversaram neste banco
   await box.fill('gastei 32,50 no almoço')
   await page.keyboard.press('Enter')
-  await expect(panel(page).getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
+  await expect(answers).toHaveCount(before + 1) // a resposta nova, e não a de antes
+  await expect(answers.last()).toContainText('R$ 32,50')
   await expect(page.getByRole('button', { name: /almoço/ }).first()).toBeVisible() // a tela ao lado já mostra
 
-  const done = panel(page).getByRole('list', { name: 'O que foi feito' }).last()
+  const done = answers.last()
   await done.getByRole('button', { name: /^Desfazer/ }).click() // o banco é o mesmo dos outros testes
   await expect(done).toContainText('Desfeito.')
 
