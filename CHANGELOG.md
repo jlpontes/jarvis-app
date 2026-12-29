@@ -2,6 +2,20 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.40 (2026-12-29)
+
+Um ok para o plano inteiro.
+
+- **Marcar este plano.** "Organiza meu dia" agora traz um cartão com o plano. Com um ok, as tarefas ganham hora, com aviso, e os hábitos vão
+  para a agenda. Ou marca tudo, ou nada. O que já mudou desde então fica de fora, e ele diz o quê.
+- **Um Desfazer para tudo:** cada tarefa volta ao prazo que tinha. O mesmo botão **Marcar o plano** está em Meu dia → Ver o dia todo.
+- **Vários cartões, um toque:** Aprovar todos ou Recusar todos. Se algum apaga, o botão diz quantos. Escrever "aprova tudo" também vale; por
+  voz, não.
+- **O que você aprova e cria algo também se desfaz,** como o que ele cria sozinho.
+- **Correção:** às vezes a IA respondia "organiza meu dia" com horários inventados, sem olhar a agenda. Agora essa resposta é recusada antes de
+  chegar a você, e ele consulta o plano de verdade.
+- **Correção:** "hoje tem aula" às vezes era entendido como falta. Agora só vira falta se você disser que faltou.
+
 ## 1.0.39 (2026-12-29)
 
 O Jarvis mostra o que está fazendo.

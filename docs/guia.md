@@ -1,6 +1,6 @@
 # Guia: o que dizer ao Jarvis
 
-Escreva ou fale na conversa, com as suas palavras. Enquanto pensa, ele mostra o que já fez, e **Parar** interrompe na hora. O que ele cria sozinho tem um botão **Desfazer**. O que muda ou apaga algo vira um
+Escreva ou fale na conversa, com as suas palavras. Enquanto pensa, ele mostra o que já fez, e **Parar** interrompe na hora. Depois de "organiza meu dia", um ok no cartão marca o plano inteiro. O que ele cria sozinho tem um botão **Desfazer**. O que muda ou apaga algo vira um
 **cartão**, e só acontece com o seu ok.
 
 ## Onde fica cada coisa

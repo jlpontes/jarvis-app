@@ -24,6 +24,7 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `GET /api/assistant/working` | sim | ✅ 1.0.39 | `Working[]`: as perguntas em andamento, com `steps` (`{text, ok, waiting}`). `turn_id` é o `id` do `Turn` quando ele ficar pronto. A tela lê a cada 0,5 s enquanto houver alguma |
 | `POST /api/assistant/stop` | sim | ✅ 1.0.39 | `{turn_id}`: para na hora se a IA está pensando; uma ação já começada termina. A resposta sai pelo `POST /api/assistant` de quem perguntou |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
+| `POST /api/assistant/decide_all` | sim | ✅ 1.0.40 | `{turn_id, approve}` → `Turn`; responde a todos os cartões abertos daquela resposta, na ordem. Um que falha não impede os outros |
 | `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois; 400 se aquilo mudou desde então |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
 | `POST /api/assistant/receipt` | sim | ✅ 1.0.9 | corpo com a imagem (JPEG, PNG ou WebP, até 8 MB) → `Receipt`: rascunho de lançamento; nada é gravado. `null` = não deu para ler; `sideways` = a foto está de lado, nada foi aproveitado |
@@ -369,6 +370,10 @@ mexe no prazo que a pessoa mudou depois de aceitar.
 | Ação | Corpo | `data` |
 |---|---|---|
 | `dia` | `{date? = hoje}` | `{date, slots, left}`; não grava nada |
+| `marcar` | `{date, slots: [{kind, id, title, start, end}]}` | `{marked, skipped, undo}`; tudo ou nada. A tarefa ganha a hora (e o dia, se era outro); o hábito vira compromisso. Fica de fora o que mudou desde a proposta ou já passou |
+| `desmarcar` | o `undo` de `marcar` | `null`; devolve o prazo de antes e tira os compromissos |
+
+Na conversa, `dia` traz junto um cartão com o `marcar` daquela proposta (`Module.follow_up`).
 
 `Slot`: `{start, end, title, note, kind, id, proposed}`, com `kind` ∈ `event | routine | habit | task`.
 `proposed: true` é o que o Jarvis encaixou; `left` são os títulos que não couberam. Tarefas sem hora ocupam 30
