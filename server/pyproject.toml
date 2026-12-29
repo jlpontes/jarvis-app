@@ -1,12 +1,13 @@
 [project]
 name = "jarvis"
-version = "1.0.32"
+version = "1.0.33"
 description = "Jarvis App: API (FastAPI + SQLite)"
 authors = [
     { name = "jlpontes", email = "joaolmpneto@gmail.com" }
 ]
 requires-python = ">=3.15"
 dependencies = [
+    "cryptography>=51.0.1",
     "fastapi>=0.163.1",
     "icalendar>=7.3.3",
     "openpyxl>=3.1.5",

@@ -1,4 +1,8 @@
-"""Volta o Jarvis instalado para um backup. Uso: make restaurar"""
+"""Volta o Jarvis instalado para um backup.
+
+make restaurar                                    mostra a lista dos backups deste Mac
+make restaurar ARQUIVO=~/Downloads/x.jarvis       usa este arquivo (pede a senha da cópia)
+"""
 
 import re
 import subprocess
@@ -31,9 +35,7 @@ def _backups(folder: Path) -> list[tuple[Path, str]]:
     return [(path, label) for _, path, label in sorted(found, reverse=True)]
 
 
-def main() -> None:
-    if not ENV_FILE.is_file():
-        sys.exit("O Jarvis ainda não está instalado. Rode: make install")
+def _choose() -> tuple[Path, str]:
     backups = _backups(_folder())
     if not backups:
         sys.exit(f"Nenhum backup em {_folder()}.")
@@ -43,7 +45,20 @@ def main() -> None:
     if not choice.isascii() or not choice.isdigit() or not 1 <= int(choice) <= len(backups[:SHOWN]):
         sys.exit("Nada mudou.")
     path, label = backups[int(choice) - 1]
-    print(f"Tudo o que foi anotado depois de {label.split('  ')[0]} sai do Jarvis.")
+    return path, label.split("  ")[0]
+
+
+def main() -> None:
+    if not ENV_FILE.is_file():
+        sys.exit("O Jarvis ainda não está instalado. Rode: make install")
+    if given := " ".join(sys.argv[1:]).strip():
+        path = Path(given).expanduser()
+        if not path.is_file():
+            sys.exit(f"Arquivo não encontrado: {path}")
+        label = path.name
+    else:
+        path, label = _choose()
+    print(f"O Jarvis volta a ser como em {label}. O que foi anotado depois sai.")
     print("O estado de agora fica guardado, então dá para desfazer.")
     if input("Escreva sim para continuar: ").strip().lower() != "sim":
         sys.exit("Nada mudou.")

@@ -2,6 +2,15 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.33 (2026-12-29)
+
+Uma cópia do Jarvis que pode ficar fora do computador.
+
+- **Cópia de segurança cifrada.** No sino da tela Hoje → Cópia de segurança, escolha uma senha e salve um arquivo com tudo o que está no
+  Jarvis. Sem a senha, ninguém abre. Funciona também no celular.
+- **Cópia automática por dia:** `make copia` escolhe a pasta (disco externo ou nuvem pessoal) e testa se dá para gravar nela.
+- **Leva o Jarvis para outro computador:** `make restaurar ARQUIVO=...` pede a senha e traz tudo de volta. O estado anterior fica guardado.
+
 ## 1.0.32 (2026-12-27)
 
 O salário no cadastro de receita, e a análise dos juros.

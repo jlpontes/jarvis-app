@@ -100,7 +100,8 @@ uv run jarvis tarefas feito '#1'        # ou só 1 (no zsh, '#' precisa de aspas
 uv run jarvis tarefas editar 1 --due-date ""   # "" apaga o campo
 uv run jarvis import-cpp-tasks          # copia, só lendo, as tarefas de ~/.jarvis/jarvis.db
 uv run jarvis backup                    # backup consistente em $JARVIS_DATA_DIR/backups
-uv run jarvis restore ARQUIVO.db        # troca o banco pelo backup (guarda o atual antes)
+uv run jarvis backup --copia PASTA      # cópia cifrada, para guardar fora do computador
+uv run jarvis restore ARQUIVO           # troca o banco pelo backup ou pela cópia (guarda o atual antes)
 ```
 
 O CLI usa o mesmo banco da API (`$JARVIS_DATA_DIR/jarvis.db`).
@@ -127,7 +128,8 @@ O CLI usa o mesmo banco da API (`$JARVIS_DATA_DIR/jarvis.db`).
 | `make install` | instala ou atualiza o Jarvis neste Mac (http://localhost:8700) |
 | `make senha` | escolhe a senha do Jarvis instalado |
 | `make agenda` | assina um calendário (Google, iCloud), só leitura |
-| `make restaurar` | volta o Jarvis instalado para um backup |
+| `make copia` | liga a cópia cifrada diária, fora do Mac |
+| `make restaurar` | volta o Jarvis instalado para um backup, ou para uma cópia: `ARQUIVO=...` |
 | `make install-logs` / `make uninstall` | logs / desliga (os dados ficam) |
 | `make deploy` | produção no Docker: constrói a imagem e sobe o app + backup diário |
 | `make stop` / `make logs` | para / mostra os logs do Docker |
@@ -176,6 +178,8 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_ENV` | `development` | `production` faz a API servir também o web compilado |
 | `JARVIS_DATA_DIR` | `~/.jarvis-app` | banco SQLite (e backups, se `JARVIS_BACKUP_DIR` não for definido) |
 | `JARVIS_BACKUP_DIR` | `$JARVIS_DATA_DIR/backups` | onde `jarvis backup` grava |
+| `JARVIS_COPY_DIR` | vazio | pasta da cópia cifrada diária (precisa já existir) |
+| `JARVIS_COPY_PASSWORD` | vazio | senha dessa cópia, com 12 caracteres ou mais |
 | `JARVIS_TZ` | `America/Sao_Paulo` | fuso que define "hoje" e "atrasada" |
 | `JARVIS_PASSWORD` | — | senha de login no navegador |
 | `JARVIS_API_TOKEN` | — | `Authorization: Bearer ...` para outros clientes |

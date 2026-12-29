@@ -85,6 +85,11 @@ def start_all() -> None:
         _start(label)
 
 
+def run_backup() -> bool:
+    """Roda agora o serviço de backup, com as mesmas permissões que ele tem sozinho."""
+    return _launchctl("kickstart", f"{DOMAIN}/{BACKUP}") == 0
+
+
 def uninstall() -> None:
     for label in (APP, BACKUP):
         _stop(label)

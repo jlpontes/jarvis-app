@@ -11,12 +11,13 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 | Rota | Auth | Estado | Para quê |
 |---|---|---|---|
-| `GET /api/health` | não | ✅ M0 | `{status, version}` (único corpo fora do formato `Response`) |
+| `GET /api/health` | não | ✅ M0 | `{status, version}` (fora do formato `Response`) |
 | `POST /api/login` | não | ✅ M1 | `{password}` → cookie de sessão |
 | `POST /api/logout` | não | ✅ M1 | apaga o cookie |
 | `GET /api/me` | sim | ✅ M1 | `data: {method: "session" \| "token"}` |
 | `GET /api/modules` | sim | ✅ M1 | módulos, ações e o JSON Schema de argumentos e resultado |
 | `POST /api/{modulo}/{acao}` | sim | ✅ M1 | corpo = argumentos; resposta = `Response` |
+| `POST /api/copy` | sim | ✅ 1.0.33 | `{password}` (12 caracteres ou mais) → o banco inteiro cifrado, em `application/octet-stream`. É a única resposta de sucesso fora do formato `Response`, além de `health` |
 | `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
 | `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
@@ -28,7 +29,7 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 ## Formato `Response`
 
-Toda resposta em `/api` (menos `health`), de sucesso **ou de erro**:
+Toda resposta em `/api` (menos `health` e o arquivo de `copy`), de sucesso **ou de erro**:
 
 ```json
 { "ok": true, "message": "Tarefa #3 adicionada: Comprar pão", "data": { "id": 3, "...": "..." } }
