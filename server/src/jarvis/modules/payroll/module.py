@@ -27,6 +27,7 @@ from jarvis.modules.payroll.models import (
     Paycheck,
     Payroll,
     PayrollArgs,
+    PayslipArgs,
     PensionPlan,
     Terms,
     TermsArgs,
@@ -359,6 +360,24 @@ class PayrollModule(Module):
                 repo.link_income(next(b.id for b in bills if b.id not in known))
         text = f"Receita fixa: {args.name}, {format_brl(net)} líquidos, todo dia {args.day}."
         return Response.success(text, self._payroll(ctx, month))
+
+    @action(
+        "holerite",
+        "Guarda o salário lido de um holerite e o valor que caiu naquele mês",
+        args=PayslipArgs,
+        result=Payroll,
+        for_ai=False,
+    )
+    def holerite(self, ctx: Context, args: PayslipArgs) -> Response[Payroll]:
+        month = args.month or month_of(ctx.today)
+        start = args.from_month or month
+        repo = PayrollRepository(ctx.db)
+        with ctx.db.transaction():  # o combinado e o que caiu, ou nenhum dos dois
+            repo.save_terms(self._merged(args, repo.terms_for(start), start))
+            if args.actual is not None:
+                self._need_terms(repo, month)
+                repo.save_month(replace(repo.month(month), actual_cents=to_cents(args.actual)))
+        return self._done(ctx, month if repo.terms_for(month) else start)
 
     @action(
         "mes",

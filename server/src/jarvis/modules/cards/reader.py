@@ -45,6 +45,7 @@ class CardFile:
     due_date: date | None
     lines: list[Line] = field(default_factory=list[Line])
     skipped: list[str] = field(default_factory=list[str])
+    stated_cents: int | None = None  # o total que a própria fatura diz; só o PDF traz
 
 
 @dataclass(frozen=True)
@@ -83,7 +84,7 @@ def _columns(row: Row) -> _Columns | None:
     return _Columns(day, title, min(amounts)[1], installment, hint)
 
 
-def _split_installment(title: str, cell: Cell, day: date) -> tuple[str, tuple[int, int] | None]:
+def split_installment(title: str, cell: Cell, day: date) -> tuple[str, tuple[int, int] | None]:
     """Separa "Loja - Parcela 2/6" em ("Loja", (2, 6))."""
 
     def valid(number: str, total: str) -> tuple[int, int] | None:
@@ -103,7 +104,7 @@ def _split_installment(title: str, cell: Cell, day: date) -> tuple[str, tuple[in
     return title, pair
 
 
-def _from_name(name: str) -> tuple[str, date | None]:
+def from_name(name: str) -> tuple[str, date | None]:
     """ "Nubank_2027-01-06.csv" → ("Nubank", 06/01/2027)."""
     stem = name.rsplit("/", 1)[-1].rsplit(".", 1)[0]
     due = None
@@ -137,7 +138,7 @@ _MONEY_BACK = re.compile(r"\b(pag(amento|to)|estorno|reembolso|devolucao|credito
 
 def read_statement(name: str, data: bytes, today: date, due_date: date | None = None) -> CardFile:
     rows = read_rows(data)
-    card, due = _from_name(name)
+    card, due = from_name(name)
     result = CardFile(card=card, due_date=due_date or due)
     columns: _Columns | None = None
     for row in rows:
@@ -158,7 +159,7 @@ def read_statement(name: str, data: bytes, today: date, due_date: date | None = 
             result.skipped.append(title)
             continue
         extra = cells.get(columns.installment) if columns.installment is not None else None
-        clean, pair = _split_installment(title, extra, day)
+        clean, pair = split_installment(title, extra, day)
         hint = text_of(cells.get(columns.hint)) if columns.hint is not None else ""
         result.lines.append(Line(day, clean, title, cents, pair, hint))
     if columns is None:
@@ -167,6 +168,11 @@ def read_statement(name: str, data: bytes, today: date, due_date: date | None = 
         )
     if not result.lines:
         raise JarvisError("A tabela está aí, mas sem nenhuma compra.")
+    return settled(result)
+
+
+def settled(result: CardFile) -> CardFile:
+    """Acerta o sinal e as datas das parcelas, qualquer que seja o formato do arquivo."""
     # Pagamento e estorno já vêm com o sinal contrário: não dizem nada sobre as compras.
     bought = [li for li in result.lines if not _MONEY_BACK.search(plain(li.raw_title))]
     if sum(line.cents < 0 for line in bought) * 2 > len(bought):

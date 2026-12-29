@@ -292,7 +292,9 @@ class _Model:
     def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
         return self._replies.pop(0)
 
-    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+    def look(
+        self, prompt: str, image: str, schema: dict[str, Any], limit: int = 400
+    ) -> dict[str, Any]:
         raise NotImplementedError
 
 

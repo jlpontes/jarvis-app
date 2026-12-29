@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from jarvis.modules.finance.models import Amount, Category, CategoryTotal, Month
 
-MAX_FILE = 3_000_000  # bytes; uma fatura tem alguns kB
+MAX_FILE = 8_000_000  # bytes; uma planilha tem alguns kB, e um PDF pode ter as artes do banco
 
 
 class ItemKind(StrEnum):
@@ -44,6 +44,7 @@ class CardPreview(BaseModel):
     repeated: list[str]  # o que a pessoa já tinha lançado à mão
     skipped: list[str]  # linhas com valor que não deu para entender
     total_cents: int = 0  # a pagar: o gasto e o que mais a fatura cobra neste mês
+    stated_cents: int | None = None  # o total escrito na fatura; None = o arquivo não diz
     account: bool = False  # é o extrato da conta: quem lê é o módulo de extrato
 
 

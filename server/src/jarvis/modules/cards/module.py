@@ -9,6 +9,7 @@ from jarvis.core.command import Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
+from jarvis.core.pdf import is_pdf
 from jarvis.core.text import plain
 from jarvis.modules.accounts.reader import is_account
 from jarvis.modules.accounts.repository import AccountsRepository
@@ -40,6 +41,7 @@ from jarvis.modules.cards.models import (
     StoredStatement,
     UpcomingMonth,
 )
+from jarvis.modules.cards.pdf_reader import read_pdf
 from jarvis.modules.cards.reader import CardFile, read_statement
 from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.cards.sorting import REFUNDABLE, SPENDING, sort_line
@@ -70,7 +72,9 @@ def _content(args: ReadStatementArgs | ImportStatementArgs) -> bytes:
 
 
 def _open_file(args: ReadStatementArgs | ImportStatementArgs, today: date) -> CardFile:
-    return read_statement(args.name, _content(args), today, args.due_date)
+    data = _content(args)
+    read = read_pdf if is_pdf(data) else read_statement
+    return read(args.name, data, today, args.due_date)
 
 
 def _total_text(now: Statement) -> str:
@@ -283,6 +287,7 @@ class CardsModule(Module):
             repeated=repeated,
             skipped=read.skipped,
             total_cents=billed(items),
+            stated_cents=read.stated_cents,
         )
         text = (
             f"{_plural(len(items), 'linha', 'linhas')}, {format_brl(data.total_cents)} a pagar,"
@@ -392,6 +397,8 @@ class CardsModule(Module):
                 repo.add_item(statement_id, item, transaction_id, owned)
             if stored and billed(stored) != billed(repo.items(statement_id)):
                 repo.set_total(statement_id, None)  # a fatura cresceu: a correção era da antiga
+            if read.stated_cents not in (None, billed(repo.items(statement_id))):
+                repo.set_total(statement_id, read.stated_cents)  # vale o que o banco cobra
             if args.remind:
                 self._remind(ctx, card, args.due_date)
         data = self._overview(ctx, CardsArgs(statement=statement_id))

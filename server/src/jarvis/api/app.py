@@ -21,6 +21,7 @@ from jarvis.api.headers import SecurityHeaders
 from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn, UndoArgs
+from jarvis.assistant.payslip import Payslip, read_payslip
 from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
@@ -371,7 +372,7 @@ def create_app(
         return read
 
     read_audio = body_up_to(MAX_BYTES, "Áudio longo demais: fale por até um minuto.")
-    read_image = body_up_to(MAX_IMAGE, "Imagem grande demais: o limite é 8 MB.")
+    read_image = body_up_to(MAX_IMAGE, "Arquivo grande demais: o limite é 8 MB.")
 
     @app.post(
         "/api/assistant/receipt",
@@ -394,6 +395,28 @@ def create_app(
             raise ApiError(400, "A IA local está desligada.")
         receipt = await run_in_threadpool(read_receipt, ctx, model, image)
         return Response.success("Confira antes de salvar.", receipt)
+
+    @app.post(
+        "/api/assistant/payslip",
+        operation_id="assistant_payslip",
+        tags=["assistente"],
+        responses=_ERRORS,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {
+                    kind: {"schema": {"type": "string", "format": "binary"}}
+                    for kind in ("application/pdf", "image/jpeg")
+                },
+            }
+        },
+    )
+    async def assistant_payslip(data: Annotated[bytes, Depends(read_image)]) -> Response[Payslip]:
+        """Só lê e sugere, como o comprovante."""
+        if model is None:
+            raise ApiError(400, "A IA local está desligada: preencha o salário à mão.")
+        payslip = await run_in_threadpool(read_payslip, model, data)
+        return Response.success("Confira antes de salvar.", payslip)
 
     @app.post(
         "/api/voice/transcribe",

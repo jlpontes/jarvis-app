@@ -63,7 +63,7 @@ class Receipt(BaseModel):
     sideways: bool  # a foto está de lado: vale girar e tentar de novo
 
 
-def _is_image(data: bytes) -> bool:
+def is_image(data: bytes) -> bool:
     webp = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
     return data.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n")) or webp
 
@@ -122,7 +122,7 @@ def _tidy(name: str) -> str:
 
 
 def read_receipt(ctx: Context, model: ChatModel, image: bytes) -> Receipt:
-    if not _is_image(image):
+    if not is_image(image):
         raise JarvisError("Envie uma imagem JPEG, PNG ou WebP.")
     raw = model.look(_PROMPT, base64.b64encode(image).decode(), _SCHEMA)
     if raw.get("deitada") is True:  # de lado, a IA troca números: melhor não aproveitar nada
