@@ -39,6 +39,7 @@ def waiting_review(ctx: Context) -> date | None:
 
 class ReviewModule(Module):
     name = "revisao"
+    private = True
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):

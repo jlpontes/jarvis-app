@@ -15,6 +15,7 @@ _STATUS_MESSAGES = {
     401: "Faça login para continuar.",
     404: "Rota não encontrada.",
     405: "Método não permitido nesta rota.",
+    413: "O que você enviou é grande demais.",
 }
 
 

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from jarvis.core.activity import Source
 from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError, friendly_validation_message
@@ -20,10 +21,17 @@ class Context:
     db: Database
     now: datetime  # sempre em UTC
     tz: ZoneInfo
+    source: Source = Source.screen  # por onde o pedido chegou, para o registro de atividades
 
     @classmethod
-    def create(cls, db: Database, tz: ZoneInfo, now: datetime | None = None) -> Context:
-        return cls(db=db, now=now or datetime.now(UTC), tz=tz)
+    def create(
+        cls,
+        db: Database,
+        tz: ZoneInfo,
+        now: datetime | None = None,
+        source: Source = Source.screen,
+    ) -> Context:
+        return cls(db=db, now=now or datetime.now(UTC), tz=tz, source=source)
 
     @property
     def today(self) -> date:
@@ -104,6 +112,8 @@ class Module:
     """Contrato de todo módulo. Subclasses definem `name` e métodos com `@action`."""
 
     name: ClassVar[str]
+    # O que se escreve aqui é íntimo: o registro de atividades guarda só que algo mudou.
+    private: ClassVar[bool] = False
 
     def init(self, db: Database) -> None:
         """Chamado uma vez na inicialização (migrations). Padrão: nada."""

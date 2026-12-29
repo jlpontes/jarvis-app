@@ -58,6 +58,7 @@ def _refuse_secret(text: str) -> None:
 
 class MemoryModule(Module):
     name = "memoria"
+    private = True  # "esquecer" não pode deixar o fato no registro
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):

@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from jarvis.core.activity import Source
 from jarvis.core.database import Database
 from jarvis.core.module import Context
 
@@ -35,7 +36,7 @@ class Loop:
         while not self._stop.is_set():
             try:
                 with Database.open(self._db_path) as db:
-                    self._job(Context.create(db, self._tz))
+                    self._job(Context.create(db, self._tz, source=Source.auto))
             except Exception:  # um erro não pode parar as próximas voltas
                 log.exception("Falha no trabalho de fundo: %s", self._name)
             self._stop.wait(self._every)
