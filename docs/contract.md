@@ -250,7 +250,7 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 |---|---|---|
 | `resumo` | `{month?, statement?}` (`month` = mês do vencimento; padrão: a mais nova) | faturas, a escolhida, próximos meses (previsão), parcelamentos e avisos |
 | `ler` | `{name, content, card?, due_date?, is_card?}` | prévia, sem gravar nada; `account: true` = o arquivo parece o extrato da conta: use `extrato.ler`, ou mande `is_card: true` se for mesmo fatura |
-| `importar` | `{name, content, card, due_date, remind?, is_card?}` | como `resumo`; repetir atualiza só a diferença |
+| `importar` | `{name, content, card, due_date, remind?, is_card?, bank_total?}` | como `resumo`; repetir atualiza só a diferença |
 | `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
 | `corrigir_total` | `{id, amount}` (`null` = a soma do arquivo) | como `resumo`; o gasto não muda |
 | `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
@@ -261,8 +261,9 @@ nos próximos meses, e o estorno acompanha o lugar.
 
 `total_cents` é o que há para pagar: tudo menos `previous` e `payment`, ou o valor de `corrigir_total`. `counted_cents` é sempre a
 soma do arquivo, e `pending_cents` é o que ele diz que ficou do mês anterior, fora do total.
-Num PDF, `stated_cents` da prévia é o total escrito na fatura (`null` = não achado). Se ele for diferente da soma, `importar` já o guarda como
-`corrigir_total`.
+Num PDF, `stated_cents` da prévia é o total escrito na fatura (`null` = não achado). `importar` compara a soma com `bank_total` ou, sem ele, com o
+total escrito: fica o do banco, e `checked` vira `true`. `corrigir_total` faz o mesmo depois. Se as linhas mudam num novo arquivo, `checked` volta a
+`false`. `clues` são frases que explicam a diferença; vazio = nenhuma linha explica.
 
 ## Módulo `salario`
 

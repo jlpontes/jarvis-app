@@ -2,6 +2,17 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.35 (2026-12-29)
+
+Faturas que dá para confiar.
+
+- **Conferir com o banco.** Ao trazer um CSV ou Excel, digite o total que o app do banco mostra. A fatura diz se está conferida ou se ainda é
+  só a soma do arquivo. O PDF traz o total escrito e se confere sozinho.
+- **De onde vem a diferença.** Se não bate, o Jarvis procura a linha que explica: o que ficou do mês anterior, um pagamento, um estorno, uma
+  compra que o banco não contou.
+- **Parcela esperada que não veio** aparece em Vale atenção, comparando com a fatura do mês anterior.
+- **A mesma fatura em PDF e em CSV** não entra mais duas vezes, mesmo com outro nome de cartão.
+
 ## 1.0.34 (2026-12-29)
 
 Holerite, fatura e comprovante em PDF.
