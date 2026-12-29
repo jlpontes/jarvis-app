@@ -27,6 +27,7 @@ from jarvis.modules.payroll.module import PayrollModule
 from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
+from jarvis.modules.screen.module import ScreenModule
 from jarvis.modules.search.module import SearchModule
 from jarvis.modules.setup.module import SetupModule
 from jarvis.modules.suggestions.module import SuggestionsModule
@@ -73,6 +74,7 @@ def build_registry(
     registry.add(SuggestionsModule(registry.dispatch, [entrance.offers, month_closed]))
     registry.add(SetupModule(registry.dispatch))
     registry.add(ActivityModule())
+    registry.add(ScreenModule())
     mac = MacModule(mac_bin, notifier_app)
     registry.add(NoticesModule(mac.notify, [focus.notices, routine.notices]))
     registry.add(mac)

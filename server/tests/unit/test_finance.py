@@ -192,6 +192,8 @@ def test_risky_actions_need_ok() -> None:
         "faturas.resumo",
         "faturas.ler",
         "atividade.listar",
+        "tela.ver",
+        "tela.guardar",
         "entrada.reconhecer",  # só lê o PDF que a pessoa mandou
         "investimentos.juros",
         "investimentos.resumo",
