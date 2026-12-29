@@ -112,7 +112,8 @@ test('Meu dia do jeito da pessoa: põe, muda a ordem e continua igual em outro a
   await login(page)
   const post = (path: string, data: object) => page.request.post(`/api/${path}`, { data })
   await post('tela/guardar', { blocks: [] })
-  await post('financas/add', { description: 'Sabão', amount: 12, category: 'limpeza de teste' })
+  // O bloco mostra as cinco maiores categorias, e os outros testes gastam neste mesmo banco.
+  await post('financas/add', { description: 'Sabão', amount: 4321, category: 'limpeza de teste' })
   await page.reload()
   await page.getByRole('button', { name: 'Personalizar' }).click()
   await page.getByRole('button', { name: 'Pôr Seis meses' }).click()
