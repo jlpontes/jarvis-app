@@ -81,7 +81,7 @@ def test_intimate_text_stays_out(registry: ModuleRegistry, ctx: Context) -> None
     run(registry, ctx, "memoria", "esquecer", id=fact.id)
     run(registry, ctx, "revisao", "anotar", text="Dia puxado")
     found = run(registry, ctx, "atividade", "listar")
-    assert len(found) == 3
+    assert [a.summary for a in found][1:] == ["Algo esquecido.", "Algo novo na memória."]
     assert not [a for a in found if "42" in a.summary or "puxado" in a.summary]
 
 

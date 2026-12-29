@@ -73,9 +73,9 @@ class ModuleRegistry:
         info = module.find_action(cmd.action)
         if info is None or info.reads:
             return
-        # "Guarda um fato: “a minha vaga é…”" → só o que a ação faz, sem os exemplos.
-        what = info.description.partition(":")[0].partition(". ")[0]
-        summary = what if module.private else message.partition("\n")[0]
+        summary = message.partition("\n")[0]
+        if module.private:
+            summary = module.private.get(info.name, f"Algo mudou em {module.name}.")
         try:
             activity.record(ctx.db, ctx.now, ctx.source, module.name, info.name, summary)
         except sqlite3.Error:  # a ação já valeu: o registro não pode desfazê-la

@@ -1,6 +1,6 @@
 """Módulo, ações e contexto (equivalem a IModule e ActionInfo do C++)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any, ClassVar
@@ -112,8 +112,9 @@ class Module:
     """Contrato de todo módulo. Subclasses definem `name` e métodos com `@action`."""
 
     name: ClassVar[str]
-    # O que se escreve aqui é íntimo: o registro de atividades guarda só que algo mudou.
-    private: ClassVar[bool] = False
+    # O que se escreve aqui é íntimo: o registro de atividades mostra estas frases, por ação, e
+    # nunca o texto da pessoa. Vazio = nada de íntimo.
+    private: ClassVar[Mapping[str, str]] = {}
 
     def init(self, db: Database) -> None:
         """Chamado uma vez na inicialização (migrations). Padrão: nada."""

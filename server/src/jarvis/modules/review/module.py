@@ -1,6 +1,8 @@
 """Módulo "revisao": uma linha por dia e a revisão da semana."""
 
+from collections.abc import Mapping
 from datetime import date, timedelta
+from typing import ClassVar
 
 from jarvis.core.command import Response
 from jarvis.core.database import Database
@@ -39,7 +41,12 @@ def waiting_review(ctx: Context) -> date | None:
 
 class ReviewModule(Module):
     name = "revisao"
-    private = True
+    private: ClassVar[Mapping[str, str]] = {
+        "anotar": "Diário do dia anotado.",
+        "salvar_dia": "Diário do dia corrigido.",
+        "fechar_dia": "Dia fechado.",
+        "salvar_semana": "Revisão da semana concluída.",
+    }
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):
