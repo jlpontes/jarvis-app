@@ -177,6 +177,31 @@ export async function clearAssistant(fetchImpl: Fetch = fetch): Promise<void> {
   await request('/api/assistant/clear', { method: 'POST' }, fetchImpl)
 }
 
+// --- Cópia de segurança ---
+
+/** O banco inteiro, cifrado com a senha que a pessoa escolheu. O servidor não guarda a senha. */
+export async function getCopy(password: string, fetchImpl: Fetch = fetch): Promise<File> {
+  const args: Schemas['CopyArgs'] = { password }
+  let response: Response
+  try {
+    response = await fetchImpl('/api/copy', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(args),
+    })
+  } catch {
+    throw new ApiError(UNREACHABLE, null)
+  }
+  if (!response.ok) {
+    if (response.status === 401) onUnauthorized()
+    const body: unknown = await response.json().catch(() => null)
+    throw new ApiError(messageOf(body) ?? UNREACHABLE, response.status)
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'copia.jarvis'
+  return new File([await response.blob()], name, { type: 'application/octet-stream' })
+}
+
 // --- Voz ---
 
 /** O microfone abriu: o servidor já vai carregando os modelos. */

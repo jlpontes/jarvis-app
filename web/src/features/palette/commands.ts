@@ -17,6 +17,7 @@ import {
   Receipt,
   Repeat,
   SearchCheck,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
   Timer,
@@ -56,6 +57,7 @@ export const PAGES: Command[] = [
   { label: 'Fechamento do mês', to: '/mes', icon: ChartNoAxesColumn, words: 'resumo mensal balanco como foi' },
   { label: 'Treino', to: '/treino', icon: Dumbbell, words: 'academia gymapp ficha' },
   { label: 'Primeiros passos', to: '/comecar', icon: ListChecks, words: 'comecar configurar cadastrar salario contas aulas' },
+  { label: 'Cópia de segurança', to: '/copia', icon: ShieldCheck, words: 'backup guardar baixar senha cifrada restaurar' },
   { label: 'Ajustes da rotina', to: '/rotina/ajustes', icon: SlidersHorizontal, words: 'configurar modos habitos semestre norte' },
 ]
 

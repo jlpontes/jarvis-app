@@ -1,4 +1,4 @@
-import { utimes, writeFile } from 'node:fs/promises'
+import { readFile, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
@@ -1010,4 +1010,29 @@ test('receita: o salário é configurado no cadastro e continua sendo uma só', 
   await expect(sheet.getByText(/Você já tem a receita “Salário”/)).toBeVisible()
   await sheet.getByLabel('É meu salário: calcular do bruto').click()
   await expect(sheet.getByLabel('Valor (R$)')).toBeVisible()
+})
+
+test('cópia de segurança: pede a senha duas vezes e baixa um arquivo cifrado', async ({ page }) => {
+  await login(page)
+  await page.getByRole('button', { name: 'Avisos' }).click()
+  await page.getByRole('link', { name: 'Cópia de segurança' }).click()
+  await expect(page.getByRole('heading', { name: 'Cópia de segurança', level: 1 })).toBeVisible()
+
+  const prepare = page.getByRole('button', { name: 'Preparar a cópia' })
+  await page.getByLabel('Senha da cópia').fill('uma frase bem comprida')
+  await page.getByLabel('Repita a senha').fill('uma frase bem diferente')
+  await expect(page.getByRole('alert')).toHaveText('As senhas não são iguais.')
+  await expect(prepare).toBeDisabled()
+  await page.getByLabel('Repita a senha').fill('uma frase bem comprida')
+  await prepare.click()
+  await expect(page.getByRole('status')).toContainText('A cópia está pronta')
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Salvar o arquivo' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^jarvis-\d{4}-\d{2}-\d{2}-\d{6}\.jarvis$/)
+  const content = await readFile(await file.path())
+  expect(content.subarray(0, 6).toString()).toBe('JARVIS')
+  expect(content.includes('SQLite format')).toBe(false)
+  await expect(page.getByRole('status')).toContainText('Entregue')
 })

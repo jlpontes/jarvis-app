@@ -89,6 +89,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy
+         * @description A cópia cifrada, para guardar fora deste computador. A senha não fica guardada aqui.
+         */
+        post: operations["copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant": {
         parameters: {
             query?: never;
@@ -3002,6 +3022,11 @@ export interface components {
              * Format: date
              */
             date: string;
+        };
+        /** CopyArgs */
+        CopyArgs: {
+            /** Senha da cópia */
+            password: string;
         };
         /** CorrectArgs */
         CorrectArgs: {
@@ -6575,6 +6600,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_ModuleInfo__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyArgs"];
+            };
+        };
+        responses: {
+            /** @description O banco inteiro, cifrado com a senha */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

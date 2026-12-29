@@ -1,5 +1,6 @@
-import { Bell, LogOut } from 'lucide-react'
+import { Bell, LogOut, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import type { Notice } from '@/api/client'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
@@ -81,6 +82,12 @@ export function NoticesSheet() {
             </p>
           </div>
 
+          <Button asChild variant="ghost" className="h-11 self-start px-3 text-muted-foreground">
+            <Link to="/copia" onClick={() => setOpen(false)}>
+              <ShieldCheck aria-hidden />
+              Cópia de segurança
+            </Link>
+          </Button>
           {/* No Mac, "Sair" está na lateral. */}
           <Button variant="ghost" className="h-11 self-start px-3 text-muted-foreground md:hidden" onClick={() => logout.mutate()}>
             <LogOut aria-hidden />

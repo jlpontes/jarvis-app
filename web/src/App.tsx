@@ -11,6 +11,7 @@ import { TodayPage } from '@/features/today/TodayPage'
 /** Hoje abre na hora; as outras telas vêm à parte e já ficam prontas no primeiro descanso. */
 const pages = {
   ConversationPage: () => import('@/features/assistant/ConversationPage').then((m) => m.ConversationPage),
+  CopyPage: () => import('@/features/copy/CopyPage').then((m) => m.CopyPage),
   FinancePage: () => import('@/features/finance/FinancePage').then((m) => m.FinancePage),
   AccountsPage: () => import('@/features/accounts/AccountsPage').then((m) => m.AccountsPage),
   CardsPage: () => import('@/features/cards/CardsPage').then((m) => m.CardsPage),
@@ -30,6 +31,7 @@ const pages = {
 }
 const load = (page: () => Promise<ComponentType>) => lazy(async () => ({ default: await page() }))
 const ConversationPage = load(pages.ConversationPage)
+const CopyPage = load(pages.CopyPage)
 const FinancePage = load(pages.FinancePage)
 const AccountsPage = load(pages.AccountsPage)
 const CardsPage = load(pages.CardsPage)
@@ -92,6 +94,7 @@ export default function App() {
               <Route path="/agenda" element={<AgendaPage />} />
               <Route path="/aprendizado" element={<LearningPage />} />
               <Route path="/memoria" element={<MemoryPage />} />
+              <Route path="/copia" element={<CopyPage />} />
               <Route path="/comecar" element={<SetupPage />} />
               <Route path="/tarefas" element={<TasksPage />} />
               <Route path="/financas" element={<FinancePage />} />
