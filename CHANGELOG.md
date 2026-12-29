@@ -2,6 +2,18 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.39 (2026-12-29)
+
+O Jarvis mostra o que está fazendo.
+
+- **Passo a passo, ao vivo.** Enquanto pensa, ele lista o que já olhou, o que já anotou e o que vai pedir o seu ok. Só aparece o que
+  aconteceu de verdade.
+- **Parar.** Um toque interrompe na hora, sem esperar a IA. O que já tinha sido feito fica na conversa, com o Desfazer.
+- **Olhei a agenda e as tarefas.** Cada resposta diz de onde vieram os dados dela.
+- **Bloquear o celular não perde a resposta.** O pedido segue no computador, e a tela o encontra quando você volta. Antes, o texto voltava para
+  a caixa, e mandar de novo podia anotar em dobro.
+- **Em todos os aparelhos.** O que você pediu no celular aparece em andamento também no computador.
+
 ## 1.0.38 (2026-12-29)
 
 Meu dia do seu jeito.

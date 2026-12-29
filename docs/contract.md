@@ -21,6 +21,8 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `POST /api/copy` | sim | ✅ 1.0.33 | `{password}` (12 caracteres ou mais) → o banco inteiro cifrado, em `application/octet-stream`. É a única resposta de sucesso fora do formato `Response`, além de `health` |
 | `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
 | `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
+| `GET /api/assistant/working` | sim | ✅ 1.0.39 | `Working[]`: as perguntas em andamento, com `steps` (`{text, ok, waiting}`). `turn_id` é o `id` do `Turn` quando ele ficar pronto. A tela lê a cada 0,5 s enquanto houver alguma |
+| `POST /api/assistant/stop` | sim | ✅ 1.0.39 | `{turn_id}`: para na hora se a IA está pensando; uma ação já começada termina. A resposta sai pelo `POST /api/assistant` de quem perguntou |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
 | `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois; 400 se aquilo mudou desde então |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
