@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { isLoggedIn, login, logout, setUnauthorizedHandler } from '@/api/client'
+import { isLoggedIn, login, logout, logoutAll, setUnauthorizedHandler } from '@/api/client'
+import { useToast } from '@/components/Toast'
 
 export const sessionKey = ['session'] as const
 
@@ -21,6 +22,20 @@ export function useLogin() {
   return useMutation({
     mutationFn: (password: string) => login(password),
     onSuccess: () => queryClient.setQueryData(sessionKey, true),
+  })
+}
+
+/** Só apaga daqui se o servidor confirmou: senão os outros aparelhos continuariam dentro. */
+export function useLogoutAll() {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: () => logoutAll(),
+    onSuccess: () => {
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] })
+      queryClient.setQueryData(sessionKey, false)
+    },
+    onError: (error) => toast({ message: error.message, tone: 'error' }),
   })
 }
 
