@@ -3,7 +3,7 @@ import type { ActionDone, Proposal, Turn, Working } from '@/api/client'
 import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useDecide, useStop, useUndo } from './useAssistant'
+import { useDecide, useDecideAll, useStop, useUndo } from './useAssistant'
 
 export function UserBubble({ children }: { children: string }) {
   return (
@@ -75,6 +75,7 @@ export function TurnView({ turn }: { turn: Turn }) {
         {turn.proposals.map((proposal) => (
           <ProposalCard key={proposal.id} proposal={proposal} />
         ))}
+        <AnswerAll turn={turn} />
       </div>
     </li>
   )
@@ -112,6 +113,29 @@ function Done({ action, turnId, position }: { action: ActionDone; turnId: number
   )
 }
 
+const deletes = (proposal: Proposal) => proposal.action === 'remover'
+
+/** Um toque para todos os cartões abertos. Se algum apaga, o botão diz quantos. */
+function AnswerAll({ turn }: { turn: Turn }) {
+  const decide = useDecideAll()
+  const open = turn.proposals.filter((proposal) => proposal.status === 'pending')
+  if (open.length < 2) return null
+  const gone = open.filter(deletes).length
+  const answer = (approve: boolean) => decide.mutate({ turn_id: turn.id, approve })
+  return (
+    <div className="flex gap-2">
+      <Button variant={gone > 0 ? 'destructive' : 'default'} className="h-11 flex-1 gap-1.5" disabled={decide.isPending} onClick={() => answer(true)}>
+        <Check aria-hidden />
+        {gone === open.length ? `Apagar os ${gone}` : `Aprovar os ${open.length}${gone > 0 ? ` (${gone} para apagar)` : ''}`}
+      </Button>
+      <Button variant="outline" className="h-11 gap-1.5" disabled={decide.isPending} onClick={() => answer(false)}>
+        <X aria-hidden />
+        Recusar todos
+      </Button>
+    </div>
+  )
+}
+
 const DECIDED: Record<Exclude<Proposal['status'], 'pending'>, string> = {
   done: 'Aprovado',
   rejected: 'Recusado. Nada mudou.',
@@ -124,7 +148,7 @@ const DECIDED: Record<Exclude<Proposal['status'], 'pending'>, string> = {
 function ProposalCard({ proposal }: { proposal: Proposal }) {
   const decide = useDecide()
   const pending = proposal.status === 'pending'
-  const destructive = proposal.action === 'remover'
+  const destructive = deletes(proposal)
   const answer = (approve: boolean) => decide.mutate({ proposal_id: proposal.id, approve })
 
   return (
@@ -162,7 +186,8 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
       ) : (
         <p className={cn('text-xs', proposal.status === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
           {DECIDED[proposal.status]}
-          {proposal.result && `: ${proposal.result}`}
+          {/* Com `position`, o resultado já está na lista do que foi feito, com o Desfazer. */}
+          {proposal.result && proposal.position === null && `: ${proposal.result}`}
         </p>
       )}
     </section>

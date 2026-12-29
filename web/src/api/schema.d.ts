@@ -204,6 +204,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/decide_all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assistant Decide All */
+        post: operations["assistant_decide_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant/undo": {
         parameters: {
             query?: never;
@@ -2188,6 +2205,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plano/marcar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca o plano do dia: hora nas tarefas, e os hábitos na agenda */
+        post: operations["plano_marcar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plano/desmarcar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desfaz um plano marcado: as tarefas voltam ao prazo de antes */
+        post: operations["plano_desmarcar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/previsao/sobra": {
         parameters: {
             query?: never;
@@ -3435,6 +3486,16 @@ export interface components {
             /** Month Balance Cents */
             month_balance_cents: number;
         };
+        /**
+         * DecideAllArgs
+         * @description Responde de uma vez a todos os cartões abertos de uma resposta.
+         */
+        DecideAllArgs: {
+            /** Turn Id */
+            turn_id: number;
+            /** Approve */
+            approve: boolean;
+        };
         /** DecideArgs */
         DecideArgs: {
             /** Proposal Id */
@@ -4342,6 +4403,42 @@ export interface components {
             /** Amount Cents */
             amount_cents: number;
         };
+        /** MarkArgs */
+        MarkArgs: {
+            /**
+             * Dia
+             * Format: date
+             */
+            date: string;
+            /** Slots */
+            slots: components["schemas"]["MarkSlot"][];
+        };
+        /**
+         * MarkSlot
+         * @description Um pedaço do plano, como a pessoa o viu.
+         */
+        MarkSlot: {
+            kind: components["schemas"]["SlotKind"];
+            /**
+             * Id
+             * @description Da tarefa ou do hábito
+             */
+            id: number;
+            /** Title */
+            title: string;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+        };
+        /** Marked */
+        Marked: {
+            /** Marked */
+            marked: string[];
+            /** Skipped */
+            skipped: string[];
+            undo: components["schemas"]["UnmarkArgs"];
+        };
         /** Me */
         Me: {
             /**
@@ -5089,6 +5186,8 @@ export interface components {
             status: components["schemas"]["ProposalStatus"];
             /** Result */
             result: string | null;
+            /** Position */
+            position: number | null;
         };
         /**
          * ProposalStatus
@@ -5387,6 +5486,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Library"] | null;
+        };
+        /** Response[Marked] */
+        Response_Marked_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Marked"] | null;
         };
         /** Response[Me] */
         Response_Me_: {
@@ -6334,6 +6444,18 @@ export interface components {
             /** Repeat */
             repeat: string | null;
         };
+        /** TaskBefore */
+        TaskBefore: {
+            /** Id */
+            id: number;
+            /** Prazo */
+            due_date: string | null;
+            /**
+             * Hora
+             * @description HH:MM. O Jarvis avisa nessa hora
+             */
+            due_time: string | null;
+        };
         /**
          * TaskFilter
          * @enum {string}
@@ -6546,6 +6668,16 @@ export interface components {
          * @enum {string}
          */
         Unit: "check" | "minutes" | "pages";
+        /**
+         * UnmarkArgs
+         * @description Como desfazer um plano marcado.
+         */
+        UnmarkArgs: {
+            /** Tasks */
+            tasks: components["schemas"]["TaskBefore"][];
+            /** Events */
+            events: number[];
+        };
         /**
          * UpcomingMonth
          * @description PREVISÃO: só as parcelas que já existem. Compras novas entram por cima.
@@ -7306,6 +7438,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DecideArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Turn_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_decide_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideAllArgs"];
             };
         };
         responses: {
@@ -12181,6 +12355,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_DayProposal_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plano_marcar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Marked_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plano_desmarcar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnmarkArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoneType_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

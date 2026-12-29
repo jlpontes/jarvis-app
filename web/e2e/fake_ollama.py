@@ -55,6 +55,10 @@ def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
     text = last["content"].lower()
     if slow(messages):
         return {"tool_calls": [{"function": {"name": "tarefas_listar", "arguments": {}}}]}
+    if "limite de" in text:
+        limits = [{"category": "lazer", "limit": 400}, {"category": "saúde", "limit": 300}]
+        name = "planejamento_definir_orcamento"
+        return {"tool_calls": [{"function": {"name": name, "arguments": a}} for a in limits]}
     if "gastei" in text:
         args = {"description": "almoço", "amount": 32.5, "category": "alimentação"}
         return {"tool_calls": [{"function": {"name": "financas_add", "arguments": args}}]}

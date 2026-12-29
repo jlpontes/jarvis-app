@@ -134,6 +134,21 @@ export function useDecide() {
   })
 }
 
+/** Responde de uma vez a todos os cartões abertos de uma resposta. */
+export function useDecideAll() {
+  const afterTurn = useAfterTurn()
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: async (args: { turn_id: number; approve: boolean }) => (await call('/api/assistant/decide_all', args)).data,
+    onSuccess: afterTurn,
+    onError: (error) => {
+      toast({ message: error.message, tone: 'error' })
+      void queryClient.invalidateQueries({ queryKey: assistantKey })
+    },
+  })
+}
+
 export function useUndo() {
   const afterTurn = useAfterTurn()
   const queryClient = useQueryClient()

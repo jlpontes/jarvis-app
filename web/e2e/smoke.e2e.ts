@@ -117,6 +117,34 @@ test('plano do dia: mostra a proposta e marca a hora com um toque', async ({ pag
   await expect(page.getByRole('button', { name: /Podar a roseira hoje 10:00/ })).toBeVisible()
 })
 
+test('plano do dia: marca tudo com um toque e desfaz com outro', async ({ page }) => {
+  await login(page)
+  const added = await page.request.post('/api/tarefas/add', { data: { title: 'Adubar a horta' } })
+  const { id, title } = (await added.json()).data
+  const slot = { start: '23:58', end: '23:59', title, note: null, kind: 'task', id, proposed: true }
+  const data = { date: saoPauloDate(), slots: [slot], left: [] }
+  await page.route('**/api/plano/dia', (route) => route.fulfill({ json: { ok: true, message: '', data } }))
+  await open(page, 'O dia todo')
+  await page.getByRole('button', { name: /Como encaixar o dia/ }).click()
+  await page.getByRole('button', { name: 'Marcar o plano' }).click()
+  await expect(page.getByText('Marcado: 23:58 Adubar a horta.')).toBeVisible()
+  const task = page.getByRole('button', { name: /Adubar a horta hoje 23:58/ })
+  await expect(task).toBeVisible()
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(task).toBeHidden()
+  await page.request.post('/api/tarefas/remover', { data: { id } })
+})
+
+test('conversa: responde a vários cartões com um toque', async ({ page }) => {
+  await login(page)
+  await page.getByLabel('Falar com o Jarvis').fill('limite de 400 em lazer e de 300 em saúde')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Aprovar os 2' })).toBeVisible()
+  await page.getByRole('button', { name: 'Recusar todos' }).click()
+  await expect(page.getByText('Recusado. Nada mudou.')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Recusar todos' })).toBeHidden()
+})
+
 test('conversa: registra um gasto direto e só apaga com o ok', async ({ page }) => {
   await login(page)
 

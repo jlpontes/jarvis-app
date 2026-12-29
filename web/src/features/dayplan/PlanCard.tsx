@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/Toast'
 import { useEditTask, useTasks } from '@/features/tasks/useTasks'
 import { cn } from '@/lib/utils'
-import { useDayPlan } from './useDayPlan'
+import { useDayPlan, useMarkPlan } from './useDayPlan'
 
 /** Onde cabe o que falta hoje. É uma proposta: nada fica marcado sem um toque. */
 export function PlanCard({ today }: { today: string }) {
   const [open, setOpen] = useState(false)
   const plan = useDayPlan(today)
+  const mark = useMarkPlan()
   const slots = plan.data?.slots ?? []
   const proposed = slots.filter((slot) => slot.proposed)
   const [first] = proposed
@@ -43,6 +44,9 @@ export function PlanCard({ today }: { today: string }) {
           {plan.data && plan.data.left.length > 0 && (
             <p className="py-2 text-xs text-muted-foreground">Fica para outro dia: {plan.data.left.join(', ')}.</p>
           )}
+          <Button className="my-2 h-11 w-full" disabled={mark.isPending || plan.isPlaceholderData} onClick={() => mark.mutate({ date: today, slots })}>
+            Marcar o plano
+          </Button>
         </div>
       )}
     </section>
