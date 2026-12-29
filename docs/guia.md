@@ -3,14 +3,23 @@
 Escreva ou fale na conversa, com as suas palavras. O que ele cria sozinho tem um botão **Desfazer**. O que muda ou apaga algo vira um
 **cartão**, e só acontece com o seu ok.
 
+## Onde fica cada coisa
+
+- **Meu dia:** o que importa agora. **Ver o dia todo** abre a rotina, a agenda e as tarefas completas.
+- **Jarvis**, no meio: a conversa, por cima de qualquer tela. No computador, `/` escreve e `⌘J` fala.
+- **Dinheiro:** o mês, as contas, faturas, extrato, salário e investimentos.
+- **Mais**, no canto de cima: tarefas, agenda, rotina, treino, aprendizado, memória, avisos, cópia de segurança e o tema claro ou escuro.
+
+Borda cheia é o que aconteceu. Borda tracejada é previsão.
+
 ## Na primeira manhã (uns 10 minutos)
 
-Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, conte tudo conversando:
+Abra **Meu dia** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, conte tudo conversando:
 
 | Para | Diga |
 |---|---|
 | Renda | "meu salário é 5200 e cai todo dia 5" |
-| Salário bruto | mande o holerite (PDF ou foto) em **Finanças → Salário**, diga "meu bruto é 8 mil, 40 horas por semana", ou use **Finanças → Lançar → Receita → Configurar**, com os descontos e as horas extras |
+| Salário bruto | mande o holerite (PDF ou foto) em **Dinheiro → Salário**, diga "meu bruto é 8 mil, 40 horas por semana", ou use **Dinheiro → Lançar → Receita → Configurar**, com os descontos e as horas extras |
 | Contas | "pago 1200 de aluguel dia 10 e 95 de celular dia 15" |
 | Aulas | "tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho" |
 | Hábitos | "quero ir na academia 3 vezes por semana", "quero começar a correr 2x por semana" |
@@ -19,8 +28,8 @@ Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, con
 | Previdência | "ponho 300 por mês e a empresa põe mais 300, todo dia 5" |
 | Você | "lembra que eu calço 42", "o aniversário da minha mãe é 12 de março" |
 
-Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deixe os arquivos na pasta `Jarvis-entrada`.
-A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da **Conversa**. O extrato da conta, só em CSV, Excel ou OFX.
+Depois, traga a fatura do cartão e o extrato da conta em **Dinheiro**, ou deixe os arquivos na pasta `Jarvis-entrada`.
+A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da conversa. O extrato da conta, só em CSV, Excel ou OFX.
 
 ## No dia a dia
 

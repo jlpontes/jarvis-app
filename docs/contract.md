@@ -297,7 +297,7 @@ O extrato da conta corrente, em CSV, XLSX ou OFX. `content` como em `faturas`. N
 | `importar` | `{name, content, account, flip?, apart?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido; `apart` = os `known` ou `guessed` que não são a mesma coisa |
 | `remover` | `{id}` | como `listar`; apaga só os lançamentos que o extrato criou |
 
-- `kind`: só `counts` entra em Finanças. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
+- `kind`: só `counts` entra em Dinheiro. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
   contas da pessoa) ficam fora. Uma troca feita com `flip` vale para as próximas vezes, no mesmo lugar e sentido, se a linha diz com quem foi.
 - `state`: `new`; `known` = a pessoa já tinha lançado (mesmo valor, até 3 dias de diferença, ou a conta fixa já paga), e a
   linha se liga a esse lançamento; `imported` = veio num extrato anterior dessa conta e não entra de novo, mesmo que o

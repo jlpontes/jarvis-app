@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.37 (2026-12-29)
+
+Um assistente em volta de tudo.
+
+- **O Jarvis em qualquer tela.** No celular, o botão do meio abre a conversa por cima do que você está vendo. No computador, ela fica ao lado e
+  continua lá quando você muda de tela. `/` escreve e `⌘J` fala, de onde estiver.
+- **Meu dia, enxuto.** A saudação com o que o dia tem, o Jarvis, um recado por vez, as três próximas coisas e o dinheiro. O resto está em
+  **Ver o dia todo**.
+- **Três lugares no menu:** Meu dia, Jarvis e Dinheiro. Tarefas, Agenda, Rotina, Memória, Avisos e o resto ficam em **Mais**. Finanças agora se
+  chama Dinheiro.
+- **Previsão tem cara de previsão:** borda tracejada e número mais leve. O que é real tem borda cheia.
+- **Claro ou escuro, à sua escolha,** em Mais → Aparência. Vale para o aparelho em que você escolheu.
+
 ## 1.0.36 (2026-12-29)
 
 A fundação da 2.0.
