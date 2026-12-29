@@ -438,6 +438,17 @@ Não é ferramenta da IA.
 `source`: `screen`, `chat`, `terminal`, `shortcut` (com o token) ou `auto` (segundo plano). Em `memoria` e `revisao`, `summary` diz só o que foi
 feito, sem o texto da pessoa.
 
+## Módulo `tela`
+
+Os blocos a mais em Meu dia. Sem escolha, a lista é vazia. Não é ferramenta da IA.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `ver` | `{}` | `{blocks}`, na ordem |
+| `guardar` | `{blocks}` (cada um uma vez; troca a lista inteira) | `{blocks}` |
+
+Blocos: `habits`, `agenda`, `north`, `recall`, `categories`, `months`, `investments`, `freedom`.
+
 ## Módulo `entrada`
 
 Uma pasta do computador (`JARVIS_INBOX_DIR`; em produção, `~/Jarvis-entrada`). Só arquivos comuns, sem atalhos

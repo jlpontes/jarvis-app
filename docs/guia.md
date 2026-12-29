@@ -10,6 +10,8 @@ Escreva ou fale na conversa, com as suas palavras. O que ele cria sozinho tem um
 - **Dinheiro:** o mês, as contas, faturas, extrato, salário e investimentos.
 - **Mais**, no canto de cima: tarefas, agenda, rotina, treino, aprendizado, memória, avisos, cópia de segurança e o tema claro ou escuro.
 
+No fim de **Meu dia**, **Personalizar** põe outros blocos na tela, na ordem que você quiser.
+
 Borda cheia é o que aconteceu. Borda tracejada é previsão.
 
 ## Na primeira manhã (uns 10 minutos)

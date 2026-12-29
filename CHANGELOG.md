@@ -2,6 +2,16 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.38 (2026-12-29)
+
+Meu dia do seu jeito.
+
+- **Personalizar**, no fim de Meu dia: ponha hábitos, próximos dias, Norte, relembrar, onde o dinheiro foi, seis meses, investimentos ou
+  liberdade, na ordem que quiser. Nada disso vem ligado, e a escolha vale em todos os aparelhos.
+- **Dinheiro em duas colunas** na tela larga, e só os 8 lançamentos mais novos até você pedir todos.
+- **Gráfico que responde:** toque num mês para ver quanto entrou e saiu, e abra aquele mês.
+- **Da categoria para os gastos:** tocar numa categoria leva ao que foi gasto nela, mês a mês.
+
 ## 1.0.37 (2026-12-29)
 
 Um assistente em volta de tudo.
