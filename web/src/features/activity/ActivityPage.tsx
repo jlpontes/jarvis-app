@@ -48,8 +48,8 @@ export function ActivityPage() {
       {log.data && items.length === 0 && <EmptyState title="Nada mudou ainda.">O que você e o Jarvis fizerem aparece aqui.</EmptyState>}
       {byDay(items).map(([day, list]) => (
         <div key={day}>
-          <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{formatDue(day, todayISO())}</h2>
-          <ul className="divide-y rounded-[var(--radius)] border bg-card">
+          <h2 className="mb-2 section-title">{formatDue(day, todayISO())}</h2>
+          <ul className="divide-y panel">
             {list.map((item) => (
               <li key={item.id} className="flex items-baseline gap-3 px-4 py-2.5 text-sm">
                 <time dateTime={item.at} className="shrink-0 text-xs text-muted-foreground tabular-nums">

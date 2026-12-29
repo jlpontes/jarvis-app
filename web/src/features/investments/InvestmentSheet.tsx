@@ -52,7 +52,7 @@ function Detail({ item, onClose }: { item: Investment; onClose: () => void }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="rounded-[var(--radius)] border bg-card">
+    <details className="panel">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">{title}</summary>
       <div className="border-t p-4">{children}</div>
     </details>

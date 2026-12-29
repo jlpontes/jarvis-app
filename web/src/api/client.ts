@@ -79,7 +79,7 @@ export class ApiError extends Error {
   }
 }
 
-const UNREACHABLE = 'Não foi possível falar com a API. Ela está rodando?'
+const UNREACHABLE = 'Não consegui falar com o Jarvis. O computador dele está ligado?'
 // 502/503/504 vêm de um proxy (o do Vite em dev, ou outro na frente da API) quando a API está fora.
 const GATEWAY_ERRORS = new Set([502, 503, 504])
 

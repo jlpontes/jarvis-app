@@ -1,12 +1,12 @@
 import { ArrowUp, Check, Mic, Paperclip, Square, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { ACCEPTED, handOver, pageFor } from '@/features/cards/incoming'
 import { stopSpeaking, useSpeaking } from '@/features/voice/speech'
 import { useVoice } from '@/features/voice/useVoice'
 import { photoIn } from '@/lib/photo'
-import { useFocusShortcut } from '@/lib/useFocusShortcut'
+import { useDock } from './dock'
 import { useAsk, useAssistant } from './useAssistant'
 
 type Props = { onSent?: () => void; disabled?: boolean }
@@ -14,18 +14,18 @@ type Props = { onSent?: () => void; disabled?: boolean }
 const VOICE_LABEL = { opening: 'Abrindo o microfone…', listening: 'Ouvindo…', transcribing: 'Entendendo…' }
 
 /**
- * A caixa para falar com o Jarvis. `/` foca, Enter envia, Shift+Enter quebra a linha.
- * Vazia, ela mostra o microfone (⌘J); a fala é enviada assim que a pessoa termina.
+ * A caixa para falar com o Jarvis. Enter envia, Shift+Enter quebra a linha.
+ * Vazia, ela mostra o microfone; a fala é enviada assim que a pessoa termina.
+ * Os atalhos `/` e ⌘J valem em qualquer tela: quem escuta é o AssistantProvider.
  */
 export function AskBox({ onSent, disabled = false }: Props) {
-  const [text, setText] = useState('')
+  const { draft: text, setDraft: setText, register, takeIntent } = useDock()
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const ask = useAsk()
   const canTalk = useAssistant().data?.voice === true && !disabled
   const speaking = useSpeaking()
-  useFocusShortcut(inputRef)
 
   const sendSpoken = useCallback(
     (said: string) => {
@@ -40,10 +40,6 @@ export function AskBox({ onSent, disabled = false }: Props) {
   useEffect(() => {
     if (!canTalk) return
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key.toLowerCase() === 'j' && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
-        event.preventDefault()
-        toggle()
-      }
       if (event.key === 'Escape') {
         stopSpeaking()
         if (state !== 'idle') cancel()
@@ -51,20 +47,40 @@ export function AskBox({ onSent, disabled = false }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [canTalk, state, toggle, cancel])
+  }, [canTalk, state, cancel])
+
+  useEffect(
+    () =>
+      register({
+        focus: () => inputRef.current?.focus(),
+        talk: () => (canTalk ? toggle() : inputRef.current?.focus()),
+        busy: () => state !== 'idle',
+      }),
+    [register, canTalk, toggle, state],
+  )
+  // Quem abriu a conversa pode já querer escrever ou falar.
+  const start = useEffectEvent(() => {
+    const intent = takeIntent()
+    if (intent === 'talk' && canTalk) toggle()
+    else if (intent !== 'read') inputRef.current?.focus()
+  })
+  useEffect(() => {
+    const timer = window.setTimeout(start) // depois de a folha terminar de assumir o foco
+    return () => window.clearTimeout(timer)
+  }, [])
 
   const send = () => {
     const clean = text.trim()
     if (!clean || disabled) return
-    // Se falhar e a pessoa não digitou outra coisa, o texto volta para a caixa.
-    ask.mutate({ text: clean, spoken: false }, { onError: () => setText((current) => current || clean) })
+    ask.mutate({ text: clean, spoken: false })
     setText('')
     onSent?.()
   }
 
   const take = (file: File) => {
     handOver(file)
-    void navigate(pageFor(file))
+    // O estado novo faz a tela renascer mesmo que seja a que já está aberta.
+    void navigate(pageFor(file), { state: { handed: Date.now() } })
   }
   const onPaste = (event: ClipboardEvent) => {
     const photo = photoIn(event.clipboardData)
@@ -86,7 +102,6 @@ export function AskBox({ onSent, disabled = false }: Props) {
       event.preventDefault()
       send()
     }
-    if (event.key === 'Escape') setText('')
   }
 
   if (state !== 'idle') {

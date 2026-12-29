@@ -156,7 +156,7 @@ function FromAgenda({ config, modeName }: { config: RoutineConfig; modeName: (id
         </Select>
       </div>
       {config.links.length > 0 && (
-        <ul aria-label="Compromissos que mudam o modo" className="divide-y rounded-[var(--radius)] border bg-card">
+        <ul aria-label="Compromissos que mudam o modo" className="divide-y panel">
           {config.links.map((item) => (
             <li key={item.name} className="flex min-h-14 items-center gap-3 py-1 pr-1 pl-4">
               <span className="min-w-0 flex-1 text-sm break-words">
@@ -218,7 +218,7 @@ function Group({ title, hint, add, onAdd, children }: GroupProps) {
         <h2 className="text-base font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">{hint}</p>
       </div>
-      {children.length > 0 && <ul className="divide-y rounded-[var(--radius)] border bg-card">{children}</ul>}
+      {children.length > 0 && <ul className="divide-y panel">{children}</ul>}
       <Button variant="outline" className="h-11 self-start px-4" onClick={onAdd}>
         <Plus aria-hidden />
         {add}

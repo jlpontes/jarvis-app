@@ -99,7 +99,7 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
   return (
     <section
       aria-label={`Pedido: ${proposal.title}`}
-      className={cn('flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4', !pending && 'opacity-70')}
+      className={cn('flex flex-col gap-3 panel p-4', !pending && 'opacity-70')}
     >
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-semibold">{proposal.title}</h3>

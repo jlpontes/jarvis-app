@@ -148,7 +148,7 @@ function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
       </Step>
 
       <Step number={3} title="Como será a próxima semana">
-        <ul className="divide-y rounded-[var(--radius)] border bg-card">
+        <ul className="divide-y panel">
           {review.next_days.map((day) => (
             <NextDay
               key={day.date}
@@ -175,7 +175,7 @@ function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
             Manter “{review.current_focus}”
           </Button>
         )}
-        <p className="text-xs text-muted-foreground">Fica à vista em Hoje, a semana inteira.</p>
+        <p className="text-xs text-muted-foreground">Fica à vista em Meu dia, a semana inteira.</p>
       </Step>
 
       <Button type="submit" size="lg" className="h-12 gap-2" disabled={save.isPending}>
@@ -188,7 +188,7 @@ function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
 
 function Total({ label, value, before }: { label: string; value: string; before: string }) {
   return (
-    <div className="rounded-[var(--radius)] border bg-card p-4">
+    <div className="panel p-4">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
       <dd className="text-xs text-muted-foreground tabular-nums">semana anterior: {before}</dd>
@@ -236,8 +236,8 @@ function History({ current }: { current: string }) {
   if (others.length === 0) return null
   return (
     <section aria-label="Semanas revistas">
-      <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Semanas revistas</h2>
-      <ul className="divide-y rounded-[var(--radius)] border bg-card">
+      <h2 className="mb-2 section-title">Semanas revistas</h2>
+      <ul className="divide-y panel">
         {others.map((review) => (
           <PastWeek key={review.week} review={review} />
         ))}

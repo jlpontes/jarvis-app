@@ -15,7 +15,7 @@ import { NorthCard } from './NorthCard'
 import { useDay, useWeek } from './useRoutine'
 import { WeekHabits, WeekStrip } from './WeekView'
 
-const HEADING = 'mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
+const HEADING = 'mb-2 section-title'
 
 export function RoutinePage() {
   const today = todayISO()
@@ -55,7 +55,7 @@ export function RoutinePage() {
         </div>
       )}
       {week.data && <NorthCard north={week.data.north} />}
-      <nav aria-label="Mais da rotina" className="divide-y rounded-[var(--radius)] border bg-card">
+      <nav aria-label="Mais da rotina" className="divide-y panel">
         <MoreLink to={`/revisao?semana=${date}`} title="Revisão da semana" hint="O que foi mantido, o que aprendi e o próximo tema" />
         <MoreLink to="/agenda" title="Agenda" hint="Compromissos, aulas e provas" />
         <MoreLink to="/aprendizado" title="Aprendizado" hint="O que você descobriu, com busca" />

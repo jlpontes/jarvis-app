@@ -950,7 +950,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Grava a fatura e lança as compras em Finanças */
+        /** Grava a fatura e lança as compras em Dinheiro */
         post: operations["faturas_importar"];
         delete?: never;
         options?: never;
@@ -1052,7 +1052,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Lança em Finanças o que o extrato traz de novo */
+        /** Lança em Dinheiro o que o extrato traz de novo */
         post: operations["extrato_importar"];
         delete?: never;
         options?: never;
@@ -5795,7 +5795,7 @@ export interface components {
         };
         /**
          * Rituals
-         * @description O que a tela Hoje precisa saber.
+         * @description O que a tela Meu dia precisa saber.
          */
         Rituals: {
             /** Note */

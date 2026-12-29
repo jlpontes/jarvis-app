@@ -25,7 +25,7 @@ import { TransactionSheet, type SheetTarget } from './TransactionSheet'
 import { useMonthSummary, useTransactions } from './useFinance'
 import { useOverview } from './usePlanning'
 
-const HEADING = 'text-xs font-semibold tracking-wider text-muted-foreground uppercase'
+const HEADING = 'section-title'
 
 export function FinancePage() {
   const today = todayISO()
@@ -54,7 +54,7 @@ export function FinancePage() {
   return (
     <section className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Finanças</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Dinheiro</h1>
         <Button className="h-11 gap-1.5 px-4" onClick={() => setTarget('new')}>
           <Plus className="size-5" aria-hidden />
           Lançar
@@ -125,10 +125,10 @@ export function FinancePage() {
                 </div>
               )}
               <div>
-                <h2 id="tx-list" className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <h2 id="tx-list" className="mb-2 section-title">
                   Lançamentos · {items.data.length}
                 </h2>
-                <ul aria-labelledby="tx-list" className="divide-y rounded-[var(--radius)] border bg-card">
+                <ul aria-labelledby="tx-list" className="divide-y panel">
                   {items.data.map((item) => (
                     <TransactionRow key={item.id} item={item} today={today} onOpen={() => setTarget(item)} />
                   ))}
@@ -207,7 +207,7 @@ function MoreMoney({ month }: { month: string }) {
     },
   ]
   return (
-    <nav aria-label="Mais das finanças" className="divide-y rounded-[var(--radius)] border bg-card">
+    <nav aria-label="Mais das finanças" className="divide-y panel">
       {links.map(({ to, title, hint }) => (
         <Link key={to} to={to} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/50">
           <span className="min-w-0">
@@ -229,7 +229,7 @@ function Totals({ summary, overview, current }: TotalsProps) {
     { label: 'Gastos', cents: summary.expense_cents },
   ]
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-[var(--radius)] border bg-card p-4">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 panel p-4">
       <div className="col-span-2">
         <dt className="text-xs text-muted-foreground">Saldo do mês</dt>
         <dd className="text-xl font-semibold tracking-tight tabular-nums">

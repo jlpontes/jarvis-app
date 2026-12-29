@@ -17,7 +17,7 @@ import { TotalSheet } from './TotalSheet'
 import { useCards, useRemoveStatement } from './useCards'
 import { useInboxFile } from './useInboxFile'
 
-const HEADING = 'mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
+const HEADING = 'mb-2 section-title'
 const PLACES = 8
 
 const dayMonth = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
@@ -41,7 +41,7 @@ export function CardsPage() {
     <section className="flex flex-col gap-6">
       <header className="flex items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-3 size-11">
-          <Link to="/financas" aria-label="Voltar para Finanças">
+          <Link to="/financas" aria-label="Voltar para Dinheiro">
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         </Button>
@@ -120,7 +120,7 @@ function Overview({ data, current, onChoose }: OverviewProps) {
           title={`Apagar a fatura ${current.card} de ${fullDay(current.due_date)}?`}
           onConfirm={() => remove.mutate(current.id, { onSuccess: () => onChoose(null) })}
         >
-          Os lançamentos que ela criou em Finanças também somem. O que você lançou à mão fica.
+          Os lançamentos que ela criou em Dinheiro também somem. O que você lançou à mão fica.
         </ConfirmButton>
       </div>
       <PlaceSheet place={place} onClose={() => setPlace(null)} />
@@ -138,7 +138,7 @@ function Totals({ current }: { current: Statement }) {
     { label: 'Diferença para o banco', cents: gap },
   ].filter((row) => row.cents !== 0)
   return (
-    <div className="rounded-[var(--radius)] border bg-card p-4">
+    <div className="panel p-4">
       <p className="text-xs text-muted-foreground">
         {current.card} · vence {fullDay(current.due_date)}
       </p>
@@ -162,7 +162,7 @@ function Totals({ current }: { current: Statement }) {
               </div>
             ))}
           </dl>
-          <p className="mt-2 text-xs text-muted-foreground">Em Finanças entra só o seu gasto.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Em Dinheiro entra só o seu gasto.</p>
         </>
       )}
       {gap !== 0 && <Clues clues={current.clues} />}
@@ -202,7 +202,7 @@ function Insights({ title, items }: { title: string; items: Insight[] }) {
   return (
     <div>
       <h2 className={HEADING}>{title}</h2>
-      <ul aria-label={title} className="divide-y rounded-[var(--radius)] border bg-card">
+      <ul aria-label={title} className="divide-y panel">
         {items.map((item) => (
           <li key={item.title} className="px-4 py-3">
             <p className="text-sm font-medium">{item.title}</p>
@@ -220,7 +220,7 @@ function Upcoming({ data }: { data: CardsOverview }) {
   return (
     <div>
       <h2 className={HEADING}>Próximas faturas, já comprometido</h2>
-      <div className="flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4">
+      <div className="flex flex-col gap-3 panel p-4">
         <ul aria-label="Próximas faturas" className="flex flex-col gap-2.5">
           {data.upcoming.map((m) => (
             <li key={m.month} className="flex flex-col gap-1">
@@ -236,7 +236,7 @@ function Upcoming({ data }: { data: CardsOverview }) {
         </ul>
         <p className="text-xs text-muted-foreground">Previsão só com as parcelas que já existem, pelo mês do vencimento. Compras novas entram por cima.</p>
       </div>
-      <details className="mt-2 rounded-[var(--radius)] border bg-card">
+      <details className="mt-2 panel">
         <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Parcelamentos abertos · {data.plans.length}</summary>
         <ul className="divide-y border-t">
           {data.plans.map((plan, i) => (
@@ -267,7 +267,7 @@ function Places({ places, onOpen }: { places: MerchantTotal[]; onOpen: (place: M
   return (
     <div>
       <h2 className={HEADING}>Onde foi</h2>
-      <ul aria-label="Onde foi" className="divide-y rounded-[var(--radius)] border bg-card">
+      <ul aria-label="Onde foi" className="divide-y panel">
         {shown.map((place) => (
           <li key={`${place.merchant} ${place.kind}`}>
             <button

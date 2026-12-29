@@ -21,7 +21,7 @@ export function VoiceSheet() {
 
   return (
     <>
-      <Button variant="ghost" size="icon" className="size-10 text-muted-foreground" aria-label="Voz do Jarvis" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label="Voz do Jarvis" onClick={() => setOpen(true)}>
         <Volume2 className="size-[18px]" aria-hidden />
       </Button>
       <FormSheet

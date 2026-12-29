@@ -14,12 +14,12 @@ describe('getHealth', () => {
 
   it('explica quando a API está fora do ar', async () => {
     const promise = getHealth(fakeFetch(new TypeError('Failed to fetch')))
-    await expect(promise).rejects.toThrow('Não foi possível falar com a API')
+    await expect(promise).rejects.toThrow('Não consegui falar com o Jarvis')
   })
 
   it('trata erro de proxy (502) como API fora do ar', async () => {
     const promise = getHealth(fakeFetch(new Response('', { status: 502 })))
-    await expect(promise).rejects.toThrow('Não foi possível falar com a API')
+    await expect(promise).rejects.toThrow('Não consegui falar com o Jarvis')
     await expect(promise).rejects.toMatchObject({ status: 502 })
   })
 

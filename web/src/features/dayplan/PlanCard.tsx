@@ -17,7 +17,7 @@ export function PlanCard({ today }: { today: string }) {
   if (!first) return null
 
   return (
-    <section aria-label="Plano de hoje" className="rounded-[var(--radius)] border bg-card">
+    <section aria-label="Plano de hoje" className="panel">
       <button
         type="button"
         aria-expanded={open}

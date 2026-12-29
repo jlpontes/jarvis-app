@@ -8,8 +8,9 @@ import { installUnauthorizedHandler } from '@/features/auth/session'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { TodayPage } from '@/features/today/TodayPage'
 
-/** Hoje abre na hora; as outras telas vêm à parte e já ficam prontas no primeiro descanso. */
+/** Meu dia abre na hora; as outras telas vêm à parte e já ficam prontas no primeiro descanso. */
 const pages = {
+  DayPage: () => import('@/features/today/DayPage').then((m) => m.DayPage),
   ConversationPage: () => import('@/features/assistant/ConversationPage').then((m) => m.ConversationPage),
   ActivityPage: () => import('@/features/activity/ActivityPage').then((m) => m.ActivityPage),
   CopyPage: () => import('@/features/copy/CopyPage').then((m) => m.CopyPage),
@@ -32,6 +33,7 @@ const pages = {
   TrainingPage: () => import('@/features/training/TrainingPage').then((m) => m.TrainingPage),
 }
 const load = (page: () => Promise<ComponentType>) => lazy(async () => ({ default: await page() }))
+const DayPage = load(pages.DayPage)
 const ConversationPage = load(pages.ConversationPage)
 const ActivityPage = load(pages.ActivityPage)
 const CopyPage = load(pages.CopyPage)
@@ -88,6 +90,7 @@ export default function App() {
             <Route element={<RequireAuth />}>
               <Route path="/" element={<Navigate to="/hoje" replace />} />
               <Route path="/hoje" element={<TodayPage />} />
+              <Route path="/dia" element={<DayPage />} />
               <Route path="/conversa" element={<ConversationPage />} />
               <Route path="/rotina" element={<RoutinePage />} />
               <Route path="/rotina/ajustes" element={<RoutineSettingsPage />} />

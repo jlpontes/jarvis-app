@@ -2,15 +2,15 @@ import type { Overview } from '@/api/client'
 import { formatMonth } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 
-/** Seis meses: o que entrou e o que saiu, lado a lado, e quanto da renda ficou. */
+/** Seis meses: o que entrou e o que saiu, lado a lado, e quanto da renda ficou. Com renda quase zero, a % não diz nada. */
 export function MonthsChart({ months }: { months: Overview['months'] }) {
   const most = Math.max(...months.flatMap((m) => [m.income_cents, m.expense_cents]), 1)
   return (
-    <figure className="rounded-[var(--radius)] border bg-card p-4">
+    <figure className="panel p-4">
       <ol className="grid grid-cols-6 gap-2">
         {months.map((m) => (
           <li key={m.month} className="flex flex-col items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground tabular-nums">{m.saved_percent === null ? '·' : `${m.saved_percent}%`}</span>
+            <span className="font-medium text-foreground tabular-nums">{m.saved_percent === null || m.saved_percent < -100 ? '·' : `${m.saved_percent}%`}</span>
             <span aria-hidden className="flex h-20 w-full items-end justify-center gap-1">
               <span className="w-3 rounded-t bg-primary" style={{ height: `${(m.income_cents / most) * 100}%` }} />
               <span className="w-3 rounded-t bg-foreground/25" style={{ height: `${(m.expense_cents / most) * 100}%` }} />

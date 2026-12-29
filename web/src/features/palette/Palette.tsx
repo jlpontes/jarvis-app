@@ -5,6 +5,7 @@ import { Dialog } from 'radix-ui'
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { call, type Hit } from '@/api/client'
+import { useDock } from '@/features/assistant/dock'
 import { useAsk, useAssistant } from '@/features/assistant/useAssistant'
 import { formatDue, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
@@ -60,6 +61,7 @@ function Body({ onClose }: { onClose: () => void }) {
   const [chosen, setChosen] = useState(0)
   const navigate = useNavigate()
   const ask = useAsk()
+  const dock = useDock()
   const canAsk = useAssistant().data?.enabled === true
   const typed = text.trim()
   const hits = useSearch(useDeferredValue(typed)).data ?? []
@@ -93,7 +95,8 @@ function Body({ onClose }: { onClose: () => void }) {
                 icon: Sparkles,
                 run: () => {
                   ask.mutate({ text: typed, spoken: false })
-                  go('/conversa')
+                  onClose()
+                  dock.show()
                 },
               },
             ]

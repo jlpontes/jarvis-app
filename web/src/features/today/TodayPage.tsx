@@ -1,40 +1,33 @@
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import type { DayItem, Task } from '@/api/client'
-import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
-import { EventList } from '@/features/agenda/EventList'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import type { AgendaEvent, DayItem, Task } from '@/api/client'
+import { ErrorState, LoadingRows } from '@/components/StatusViews'
+import { eventHours } from '@/features/agenda/EventList'
 import { useAgenda } from '@/features/agenda/useAgenda'
 import { AskBox } from '@/features/assistant/AskBox'
+import { useDock } from '@/features/assistant/dock'
 import { useAssistant } from '@/features/assistant/useAssistant'
-import { Bills } from '@/features/finance/Bills'
-import { CategoryBars } from '@/features/finance/CategoryBars'
-import { useMonthSummary } from '@/features/finance/useFinance'
+import { MoneyGlance } from '@/features/finance/MoneyGlance'
 import { useOpenBills } from '@/features/finance/usePlanning'
-import { PlanCard } from '@/features/dayplan/PlanCard'
 import { FocusCard } from '@/features/focus/FocusCard'
-import { FocusSheet } from '@/features/focus/FocusSheet'
 import { useFocus } from '@/features/focus/useFocus'
-import { NoticesSheet } from '@/features/notices/NoticesSheet'
-import { RecallCard } from '@/features/learning/RecallCard'
-import { RitualCards } from '@/features/review/RitualCards'
+import { EVENING, LATE, RitualCards } from '@/features/review/RitualCards'
 import { AmountSheet } from '@/features/routine/AmountSheet'
 import { EmptyRoutine } from '@/features/routine/EmptyRoutine'
-import { HabitList } from '@/features/routine/HabitList'
-import { ModeChips } from '@/features/routine/ModeChips'
-import { NorthCard } from '@/features/routine/NorthCard'
+import { HabitRow } from '@/features/routine/HabitList'
 import { NowCard } from '@/features/routine/NowCard'
-import { useDay, useWeek } from '@/features/routine/useRoutine'
+import { useDay } from '@/features/routine/useRoutine'
 import { SetupCard } from '@/features/setup/SetupCard'
 import { Suggestions } from '@/features/suggestions/Suggestions'
-import { QuickAdd } from '@/features/tasks/QuickAdd'
+import { useSuggestions } from '@/features/suggestions/useSuggestions'
 import { TaskEditor } from '@/features/tasks/TaskEditor'
 import { TaskRow } from '@/features/tasks/TaskRow'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
-import { formatMonth, groupTasks, todayISO } from '@/lib/dates'
-import { formatCents } from '@/lib/money'
-import { useLinkRequest } from '@/lib/useLinkRequest'
+import { clockOf, groupTasks, todayISO } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
+import { dayInWords, openLines, type Line } from './next'
+import { SectionLink } from './SectionLink'
 
 function greeting(hour: number): string {
   if (hour >= 5 && hour < 12) return 'Bom dia.'
@@ -42,171 +35,141 @@ function greeting(hour: number): string {
   return 'Boa noite.'
 }
 
+/** Quantas linhas do dia cabem aqui. O resto está em “Ver o dia todo”. */
+const SHOWN = 3
+
+/** Meu dia: a saudação, o Jarvis, o que importa agora e o dinheiro. O resto fica a um toque. */
 export function TodayPage() {
-  const navigate = useNavigate()
-  const assistant = useAssistant()
   const now = useNow(60_000)
-  const focus = useFocus().data ?? null
+  const today = todayISO(now)
+  const tasks = useTasks()
+  const agenda = useAgenda(today, 2)
+  const bills = useOpenBills()
+  const due = useMemo<Task[]>(() => {
+    const groups = groupTasks(tasks.data ?? [], today)
+    return [...groups.overdue, ...groups.today]
+  }, [tasks.data, today])
+  const events = (agenda.data?.events ?? []).filter((event) => event.date === today)
   const date = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <section className="flex flex-col gap-8">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{greeting(now.getHours())}</h1>
-          <p className="text-sm text-muted-foreground first-letter:uppercase">{date}</p>
-        </div>
-        <NoticesSheet />
+    <section className="flex flex-col gap-7">
+      <header>
+        <h1 className="text-xl font-semibold tracking-tight">{greeting(now.getHours())}</h1>
+        <p className="text-sm text-muted-foreground">
+          <span className="inline-block first-letter:uppercase">{date}.</span>{' '}
+          {tasks.data && agenda.data && bills.data && dayInWords(events.filter((event) => !event.skipped).length, due.length, bills.data.length)}
+        </p>
       </header>
-      {/* Tela larga: o dia à esquerda, o que vem e o resto à direita. */}
-      <div className="grid gap-8 xl:grid-cols-2 xl:gap-10">
-        <div className="flex min-w-0 flex-col gap-8">
-          {/* Uma coisa só: as sugestões esperam o foco acabar. */}
-          {focus ? (
-            <FocusCard focus={focus} />
-          ) : (
-            <>
-              <SetupCard />
-              <Suggestions />
-            </>
-          )}
-          {/* Só escondido: o que a pessoa já escreveu sobre o dia não se perde. */}
-          <div className={focus ? 'hidden' : 'contents'}>
-            <RitualCards hour={now.getHours()} />
-          </div>
-          <Routine focusing={focus !== null} />
-          <PlanCard today={todayISO(now)} />
-          {assistant.data?.enabled !== false && <AskBox onSent={() => void navigate('/conversa')} />}
+      <Ask />
+      <OneThing hour={now.getHours()} />
+      {/* Tela larga: o dia à esquerda, o dinheiro à direita. */}
+      <div className="grid gap-7 @4xl:grid-cols-2 @4xl:gap-10">
+        <div className="min-w-0">
+          <SectionLink to="/dia">Meu dia</SectionLink>
+          <Day today={today} clock={clockOf(now)} due={due} events={events} failed={[tasks, agenda].find((query) => query.isError)} />
         </div>
-        <div className="flex min-w-0 flex-col gap-8">
-          <TodayAgenda />
-          <DueTasks />
-          <RecallCard />
-          <North />
-          <MonthMoney />
+        <div className="min-w-0">
+          <SectionLink to="/financas">Dinheiro</SectionLink>
+          <MoneyGlance />
         </div>
       </div>
     </section>
   )
 }
 
-function SectionLink({ to, children }: { to: string; children: string }) {
+/** Com a conversa aberta, a caixa está nela: existe uma só. */
+function Ask() {
+  const assistant = useAssistant()
+  const dock = useDock()
+  if (assistant.data?.enabled === false) return null
+  if (!dock.open) return <AskBox onSent={() => dock.show()} />
   return (
-    <Link
-      to={to}
-      className="mb-0.5 -mt-1.5 inline-flex h-11 items-center gap-1 rounded-md text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
+    <button
+      type="button"
+      onClick={() => dock.show('write')}
+      className="flex min-h-[3.625rem] items-center rounded-2xl border border-dashed px-5 text-left text-sm text-muted-foreground hover:text-foreground"
     >
-      {children}
-      <ChevronRight className="size-4" aria-hidden />
-    </Link>
+      A conversa está aberta.
+    </button>
   )
 }
 
-function Routine({ focusing }: { focusing: boolean }) {
-  const day = useDay(todayISO())
-  const agenda = useAgenda(todayISO(), 2)
-  const [open, setOpen] = useState<DayItem | null>(null)
-  const [starting, setStarting] = useState<{ habit: number | null } | null>(null)
-  useLinkRequest((params) => params.get('foco') && !focusing && setStarting({ habit: null }))
-  if (day.isPending) return <LoadingRows rows={3} />
-  if (day.isError) return <ErrorState message={day.error.message} onRetry={() => void day.refetch()} />
-  const plan = day.data
-  const timed = plan.items.filter((item) => item.habit_id !== null && item.unit === 'minutes')
-  const habits = plan.items.filter((item) => item.habit_id !== null)
-
+/** Um recado por vez: o foco em andamento, o ritual da hora, uma sugestão ou o próximo passo. */
+function OneThing({ hour }: { hour: number }) {
+  const focus = useFocus().data ?? null
+  const suggestions = useSuggestions()
+  const late = hour >= LATE
+  const suggesting = !focus && !late && (suggestions.data?.length ?? 0) > 0
   return (
-    <div className="flex flex-col gap-4">
-      <ModeChips plan={plan} />
-      {plan.items.length === 0 ? (
-        <EmptyRoutine mode={plan.mode_name} />
-      ) : (
-        <NowCard
-          plan={plan}
-          events={agenda.data?.events.filter((event) => event.date === plan.date) ?? []}
-          onFocus={focusing ? undefined : (habit) => setStarting({ habit })}
-        />
-      )}
-      {habits.length > 0 && <HabitList items={habits} date={plan.date} onOpen={setOpen} />}
-      <AmountSheet item={open} date={plan.date} onClose={() => setOpen(null)} />
-      <FocusSheet open={starting !== null} items={timed} suggested={starting?.habit ?? null} onClose={() => setStarting(null)} />
-    </div>
-  )
-}
-
-function North() {
-  const week = useWeek(todayISO())
-  return week.data ? <NorthCard north={week.data.north} /> : null
-}
-
-function TodayAgenda() {
-  const today = todayISO()
-  const agenda = useAgenda(today, 2)
-  const events = (agenda.data?.events ?? []).filter((event) => !event.skipped)
-  const holidays = agenda.data?.holidays ?? []
-  if (events.length + holidays.length === 0) return null
-  return (
-    <div>
-      <SectionLink to="/agenda">Agenda</SectionLink>
-      <EventList events={events} holidays={holidays} today={today} />
-    </div>
-  )
-}
-
-function DueTasks() {
-  const tasks = useTasks()
-  const toggle = useToggleTask()
-  const [editing, setEditing] = useState<number | null>(null)
-  const box = useRef<HTMLInputElement>(null)
-  const today = todayISO()
-  const due = useMemo<Task[]>(() => {
-    const groups = groupTasks(tasks.data ?? [], today)
-    return [...groups.overdue, ...groups.today]
-  }, [tasks.data, today])
-
-  return (
-    <div>
-      <SectionLink to="/tarefas">Tarefas de hoje</SectionLink>
-      {tasks.isPending && <LoadingRows rows={2} />}
-      {tasks.isError && <ErrorState message={tasks.error.message} onRetry={() => void tasks.refetch()} />}
-      {tasks.data && due.length === 0 && <EmptyState title="Nada vence hoje.">Dia livre, por enquanto.</EmptyState>}
-      {due.length > 0 && (
-        <ul className="divide-y rounded-[var(--radius)] border bg-card">
-          {due.map((task) => (
-            <TaskRow key={task.id} task={task} today={today} onToggle={toggle} onOpen={() => setEditing(task.id)} />
-          ))}
-        </ul>
-      )}
-      <div className="mt-3">
-        <QuickAdd inputRef={box} day={today} shortcut={false} />
+    <div className="contents">
+      {focus && <FocusCard focus={focus} />}
+      {suggesting && <Suggestions />}
+      {!focus && !suggesting && suggestions.isFetched && hour < EVENING && <SetupCard />}
+      {/* Só escondido: o que a pessoa já escreveu sobre o dia não se perde. */}
+      <div className={focus ? 'hidden' : 'contents'}>
+        <RitualCards hour={hour} />
       </div>
+    </div>
+  )
+}
+
+type DayProps = {
+  today: string
+  clock: string
+  due: Task[]
+  events: AgendaEvent[]
+  failed?: { error: Error | null; refetch: () => unknown }
+}
+
+function Day({ today, clock, due, events, failed }: DayProps) {
+  const day = useDay(today)
+  const [open, setOpen] = useState<DayItem | null>(null)
+  const [editing, setEditing] = useState<number | null>(null)
+  if (day.isError) return <ErrorState message={day.error.message} onRetry={() => void day.refetch()} />
+  if (failed?.error) return <ErrorState message={failed.error.message} onRetry={() => void failed.refetch()} />
+  if (day.isPending) return <LoadingRows rows={3} />
+  const plan = day.data
+  const lines = openLines({ tasks: due, events, items: plan.items, clock })
+  const more = lines.length - SHOWN
+
+  return (
+    <div className="flex flex-col gap-3">
+      {plan.items.length === 0 ? <EmptyRoutine mode={plan.mode_name} /> : <NowCard plan={plan} events={events} />}
+      <div className="panel">
+        {lines.length > 0 && (
+          <ul aria-label="A seguir" className="divide-y border-b">
+            {lines.slice(0, SHOWN).map((line) => (
+              <Row key={line.key} line={line} today={today} onHabit={setOpen} onTask={setEditing} />
+            ))}
+          </ul>
+        )}
+        <Link to="/dia" className="flex min-h-12 items-center justify-between gap-3 rounded-[var(--radius)] px-4 text-sm font-medium text-primary hover:bg-muted/50">
+          Ver o dia todo
+          <span className="flex items-center gap-1 text-xs font-normal text-muted-foreground tabular-nums">
+            {more > 0 && `mais ${more}`}
+            <ChevronRight className="size-4" aria-hidden />
+          </span>
+        </Link>
+      </div>
+      <AmountSheet item={open} date={plan.date} onClose={() => setOpen(null)} />
       <TaskEditor id={editing} onClose={() => setEditing(null)} />
     </div>
   )
 }
 
-function MonthMoney() {
-  const month = todayISO().slice(0, 7)
-  const summary = useMonthSummary(month)
-  const bills = useOpenBills()
+type RowProps = { line: Line; today: string; onHabit: (item: DayItem) => void; onTask: (id: number) => void }
+
+function Row({ line, today, onHabit, onTask }: RowProps) {
+  const toggle = useToggleTask()
+  if (line.kind === 'task') return <TaskRow task={line.task} today={today} onToggle={toggle} onOpen={() => onTask(line.task.id)} />
+  if (line.kind === 'habit') return <HabitRow item={line.item} date={today} onOpen={onHabit} />
   return (
-    <div>
-      <SectionLink to="/financas">{`Dinheiro em ${formatMonth(month).split(' ')[0]}`}</SectionLink>
-      {bills.data && bills.data.length > 0 && (
-        <div className="mb-3">
-          <Bills bills={bills.data} today={todayISO()} label="Contas a pagar" />
-        </div>
-      )}
-      {summary.isPending && <LoadingRows rows={1} />}
-      {summary.isError && <ErrorState message={summary.error.message} onRetry={() => void summary.refetch()} />}
-      {summary.data && (
-        <div className="flex flex-col gap-4 rounded-[var(--radius)] border bg-card p-4">
-          <p className="flex items-baseline justify-between gap-3">
-            <span className="text-sm text-muted-foreground">Gastos até agora</span>
-            <span className="text-lg font-semibold tabular-nums">{formatCents(summary.data.expense_cents)}</span>
-          </p>
-          {summary.data.categories.length > 0 && <CategoryBars categories={summary.data.categories.slice(0, 3)} />}
-        </div>
-      )}
-    </div>
+    <li>
+      <Link to="/agenda" className="flex min-h-12 items-center gap-4 px-4 py-2 text-sm hover:bg-muted/50">
+        <span className="shrink-0 text-muted-foreground tabular-nums">{eventHours(line.event)}</span>
+        <span className="min-w-0 flex-1 break-words">{line.event.title}</span>
+      </Link>
+    </li>
   )
 }

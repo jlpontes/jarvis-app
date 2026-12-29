@@ -31,7 +31,7 @@ export function SalaryPage() {
     <section className="flex flex-col gap-6">
       <header className="flex items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-3 size-11">
-          <Link to="/financas" aria-label="Voltar para Finanças">
+          <Link to="/financas" aria-label="Voltar para Dinheiro">
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         </Button>
@@ -66,7 +66,7 @@ export function SalaryPage() {
           <InFinances check={check} fixed={data.fixed_income} />
           <Pension check={check} plan={data.pension_plan} payday={data.fixed_income?.day ?? null} />
           <Block title="O combinado">
-            <div className="flex items-center justify-between gap-3 rounded-[var(--radius)] border bg-card p-4 text-sm">
+            <div className="flex items-center justify-between gap-3 panel p-4 text-sm">
               <span className="min-w-0 tabular-nums">
                 {formatCents(check.terms.gross_cents)} brutos, {check.terms.weekly_hours} h por semana
                 <span className="block text-xs text-muted-foreground">
@@ -134,7 +134,7 @@ function savedKey({ month, expected_guessed, expected_minutes, worked_minutes, s
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</h2>
+      <h2 className="mb-2 section-title">{title}</h2>
       {children}
     </section>
   )
@@ -150,7 +150,7 @@ function Net({ check }: { check: Paycheck }) {
   const real = check.actual_cents
   const outdated = check.terms.taxed && String(check.table_year) !== check.month.slice(0, 4)
   return (
-    <div className="rounded-[var(--radius)] border bg-card p-4">
+    <div className="panel p-4">
       <p className="text-xs text-muted-foreground">{real === null ? 'Líquido estimado' : 'Caiu na conta'}</p>
       <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatCents(real ?? check.net_cents)}</p>
       <p className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -183,7 +183,7 @@ function MonthForm({ check }: { check: Paycheck }) {
   const balance = check.balance_minutes
   return (
     <Block title="Este mês">
-      <form onSubmit={submit} className="flex flex-col gap-4 rounded-[var(--radius)] border bg-card p-4">
+      <form onSubmit={submit} className="flex flex-col gap-4 panel p-4">
         <div className="grid grid-cols-2 gap-3">
           <Field id="month-expected" label="Horas esperadas" value={expected} onChange={setExpected} placeholder={hoursToInput(check.expected_minutes)} />
           <Field id="month-worked" label="Horas feitas" value={worked} onChange={setWorked} placeholder="168:30" />
@@ -206,7 +206,7 @@ function MonthForm({ check }: { check: Paycheck }) {
 function Lines({ check }: { check: Paycheck }) {
   return (
     <Block title="A conta">
-      <ul aria-label="A conta" className="divide-y rounded-[var(--radius)] border bg-card text-sm">
+      <ul aria-label="A conta" className="divide-y panel text-sm">
         {check.lines.map((line) => (
           <li key={line.kind} className="flex justify-between gap-3 px-4 py-2.5">
             <span>{line.name}</span>
@@ -231,8 +231,8 @@ function InFinances({ check, fixed }: { check: Paycheck; fixed: Payroll['fixed_i
   if (check.usual_net_cents <= 0) return null
   if (fixed?.amount_cents === check.usual_net_cents) return null
   return (
-    <Block title="Nas Finanças">
-      <div className="flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4 text-sm">
+    <Block title="Em Dinheiro">
+      <div className="flex flex-col gap-3 panel p-4 text-sm">
         {fixed ? (
           <>
             <p className="tabular-nums">
@@ -273,7 +273,7 @@ function Pension({ check, plan, payday }: { check: Paycheck; plan: Payroll['pens
   if (cents === 0 || plan?.own_cents === cents) return null
   return (
     <Block title="Na previdência">
-      <div className="flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4 text-sm">
+      <div className="flex flex-col gap-3 panel p-4 text-sm">
         <p className="tabular-nums">
           O salário leva {formatCents(cents)} por mês para a previdência.{' '}
           {plan === null && 'Cadastre ela nos Investimentos para acompanhar os juros.'}
@@ -302,7 +302,7 @@ function Paid({ paid, onOpen }: { paid: Payroll['paid']; onOpen: (month: string)
   if (paid.length === 0) return null
   return (
     <Block title="Valores reais">
-      <ul aria-label="Valores reais" className="divide-y rounded-[var(--radius)] border bg-card">
+      <ul aria-label="Valores reais" className="divide-y panel">
         {paid.map((item) => (
           <li key={item.month}>
             <button

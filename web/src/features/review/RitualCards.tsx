@@ -11,10 +11,10 @@ import { cn } from '@/lib/utils'
 import { useDayClosed } from './useDayClosed'
 import { useCloseDay, useRituals } from './useReview'
 
-/** A partir desta hora, Hoje oferece fechar o dia. De madrugada o dia já é outro. */
-const EVENING = 18
+/** A partir desta hora, Meu dia oferece fechar o dia. De madrugada o dia já é outro. */
+export const EVENING = 18
 /** Até esta hora ele fica recolhido: a noite ainda tem hábitos pela frente. */
-const LATE = 21
+export const LATE = 21
 
 /** Os rituais na hora deles: a revisão no domingo, a linha do dia à noite. Fora disso, nada. */
 export function RitualCards({ hour }: { hour: number }) {
@@ -23,7 +23,7 @@ export function RitualCards({ hour }: { hour: number }) {
   // O que a pessoa começou a escrever segura o cartão como estava, mesmo que o dia vire no meio.
   const [draft, setDraft] = useState<Closing | null>(null)
   if (!rituals.data && !draft) return null
-  const { note = null, focus = null, review_week = null, usual = [] } = rituals.data ?? {}
+  const { note = null, review_week = null, usual = [] } = rituals.data ?? {}
   const closing = draft ?? { day: today, saved: note, usual }
   return (
     <>
@@ -39,12 +39,6 @@ export function RitualCards({ hour }: { hour: number }) {
           </span>
           <ArrowRight className="size-5 shrink-0" aria-hidden />
         </Link>
-      )}
-      {focus && (
-        <p className="text-sm">
-          <span className="text-muted-foreground">Tema da semana: </span>
-          <span className="font-medium break-words">{focus}</span>
-        </p>
       )}
       {(hour >= EVENING || draft) && (
         <CloseDay

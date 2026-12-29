@@ -4,6 +4,7 @@ import {
   Brain,
   CalendarDays,
   CalendarPlus,
+  CalendarRange,
   ChartNoAxesColumn,
   CheckSquare,
   CirclePlus,
@@ -36,16 +37,17 @@ export const ACTIONS: Command[] = [
   { label: 'Nova tarefa', to: '/tarefas?novo=1', icon: CirclePlus, words: 'criar adicionar lembrete' },
   { label: 'Lançar gasto ou receita', to: '/financas?novo=1', icon: Receipt, words: 'novo dinheiro despesa paguei recebi' },
   { label: 'Marcar compromisso', to: '/agenda?novo=1', icon: CalendarPlus, words: 'novo evento agenda aula' },
-  { label: 'Começar um foco', to: '/hoje?foco=1', icon: Timer, words: 'estudar cronometro pomodoro concentrar tempo' },
+  { label: 'Começar um foco', to: '/dia?foco=1', icon: Timer, words: 'estudar cronometro pomodoro concentrar tempo' },
   { label: 'Anotar aprendizado', to: '/aprendizado?novo=1', icon: Lightbulb, words: 'nova nota aprendi diario' },
 ]
 
 export const PAGES: Command[] = [
-  { label: 'Hoje', to: '/hoje', icon: Sun, words: 'inicio dia' },
+  { label: 'Meu dia', to: '/hoje', icon: Sun, words: 'inicio hoje' },
+  { label: 'O dia todo', to: '/dia', icon: CalendarRange, words: 'hoje habitos plano completo' },
   { label: 'Conversa', to: '/conversa', icon: MessageCircle, words: 'chat jarvis perguntar' },
   { label: 'Rotina', to: '/rotina', icon: Repeat, words: 'habitos semana norte' },
   { label: 'Tarefas', to: '/tarefas', icon: CheckSquare, words: 'pendentes lista' },
-  { label: 'Finanças', to: '/financas', icon: Wallet, words: 'dinheiro gastos contas orcamento liberdade' },
+  { label: 'Dinheiro', to: '/financas', icon: Wallet, words: 'financas gastos contas orcamento liberdade' },
   { label: 'Procurar gastos', to: '/gastos', icon: SearchCheck, words: 'quanto total somar lugar categoria' },
   { label: 'Faturas', to: '/faturas', icon: CreditCard, words: 'cartao parcelas importar csv excel nubank' },
   { label: 'Extratos', to: '/extrato', icon: Landmark, words: 'conta corrente banco pix ofx csv importar' },
@@ -83,7 +85,7 @@ export function matchCommands(commands: Command[], text: string): Command[] {
 export const HIT_KIND: Record<HitKind, { label: string; icon: LucideIcon }> = {
   task: { label: 'Tarefa', icon: CheckSquare },
   event: { label: 'Agenda', icon: CalendarDays },
-  money: { label: 'Finanças', icon: Wallet },
+  money: { label: 'Dinheiro', icon: Wallet },
   note: { label: 'Aprendizado', icon: BookOpen },
   fact: { label: 'Memória', icon: Brain },
   day: { label: 'Diário', icon: NotebookPen },

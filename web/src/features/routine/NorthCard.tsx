@@ -11,7 +11,7 @@ export function NorthCard({ north }: { north: Week['north'] }) {
   ]
   return (
     <section aria-label="Norte" className="rounded-2xl border bg-card p-5">
-      <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Norte</p>
+      <p className="section-title">Norte</p>
       {north.text && <p className="mt-1 text-base font-medium text-balance">{north.text}</p>}
       <dl className="mt-4 grid grid-cols-3 gap-3">
         {totals.map(({ label, minutes }) => (

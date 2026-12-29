@@ -16,7 +16,7 @@ import { rateToInput, termsOf } from './terms'
 import { useInvest, useInvestments } from './useInvestments'
 import { Yields } from './Yields'
 
-const HEADING = 'mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
+const HEADING = 'mb-2 section-title'
 
 export function InvestmentsPage() {
   const portfolio = useInvestments()
@@ -28,7 +28,7 @@ export function InvestmentsPage() {
     <section className="flex flex-col gap-6">
       <header className="flex items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-3 size-11">
-          <Link to="/financas" aria-label="Voltar para Finanças">
+          <Link to="/financas" aria-label="Voltar para Dinheiro">
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         </Button>
@@ -79,7 +79,7 @@ function Summary({ data }: { data: Portfolio }) {
     { label: 'Você retirou', cents: data.withdrawn_cents },
   ].filter((row, i) => i < 2 || row.cents > 0)
   return (
-    <div className="rounded-[var(--radius)] border bg-card p-4">
+    <div className="panel p-4">
       <p className="text-xs text-muted-foreground">Total hoje{data.investments.some((i) => i.estimated) && ', com estimativa'}</p>
       <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatCents(data.total_cents)}</p>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3">
@@ -138,7 +138,7 @@ function Card({ item, onOpen }: { item: Investment; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-col gap-2 rounded-[var(--radius)] border bg-card p-4 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-full flex-col gap-2 panel p-4 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex w-full items-start justify-between gap-3">
         <span className="min-w-0">
@@ -171,7 +171,7 @@ function Projections({ data }: { data: Portfolio }) {
   return (
     <div>
       <h2 className={HEADING}>Projeção</h2>
-      <div className="flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4">
+      <div className="flex flex-col gap-3 panel p-4">
         <ul aria-label="Projeção" className="flex flex-col gap-3">
           {data.projections.map((p) => (
             <li key={p.years} className="flex flex-col gap-1">

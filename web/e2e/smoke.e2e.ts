@@ -19,9 +19,30 @@ async function login(page: Page) {
   await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
 }
 
-/** A navegação de baixo (celular); a lateral está escondida nesta largura. */
+/** A folha do assistente, que abre por cima de qualquer tela. */
+const jarvis = (page: Page) => page.getByRole('dialog', { name: 'Jarvis' })
+
+/** O caminho que a pessoa faz no celular: três lugares embaixo, e o resto em “Mais”. */
 async function open(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name }).click()
+  const bar = page.getByRole('navigation', { name: 'Principal' })
+  if (name === 'Conversa') {
+    await bar.getByRole('button', { name: /^Jarvis/ }).click()
+    await expect(jarvis(page)).toBeVisible()
+    return
+  }
+  if (await jarvis(page).isVisible()) await page.getByRole('button', { name: 'Fechar o Jarvis' }).click()
+  await expect(jarvis(page)).toBeHidden()
+  if (name === 'Meu dia' || name === 'O dia todo') {
+    await bar.getByRole('link', { name: 'Meu dia' }).click()
+    await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
+    if (name === 'Meu dia') return
+    await page.getByRole('link', { name: /^Ver o dia todo/ }).click()
+  } else if (name === 'Dinheiro') {
+    await bar.getByRole('link', { name }).click()
+  } else {
+    await page.getByRole('button', { name: 'Mais', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Mais' }).getByRole('link', { name }).click()
+  }
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
 }
 
@@ -87,7 +108,7 @@ test('plano do dia: mostra a proposta e marca a hora com um toque', async ({ pag
   const slot = { start: '10:00', end: '10:30', title, note: null, kind: 'task', id, proposed: true }
   const data = { date: saoPauloDate(), slots: [slot], left: ['Lavar o carro'] }
   await page.route('**/api/plano/dia', (route) => route.fulfill({ json: { ok: true, message: '', data } }))
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await open(page, 'O dia todo')
 
   const plan = page.getByRole('region', { name: 'Plano de hoje' })
   await plan.getByRole('button', { name: /Como encaixar o dia/ }).click()
@@ -99,13 +120,13 @@ test('plano do dia: mostra a proposta e marca a hora com um toque', async ({ pag
 test('conversa: registra um gasto direto e só apaga com o ok', async ({ page }) => {
   await login(page)
 
-  // Fala com o Jarvis pela tela Hoje; a resposta chega na Conversa.
+  // Fala com o Jarvis pela primeira tela; a conversa abre por cima, com a resposta.
   await page.getByLabel('Falar com o Jarvis').fill('gastei 32,50 no almoço')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/conversa$/)
+  await expect(jarvis(page)).toBeVisible()
   await expect(page.getByRole('list', { name: 'O que foi feito' })).toContainText('R$ 32,50')
 
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await expect(page.getByRole('button', { name: /almoço/ })).toContainText('R$ 32,50')
 
   // Apagar vira um cartão: enquanto não aprovar, o gasto continua lá.
@@ -114,21 +135,21 @@ test('conversa: registra um gasto direto e só apaga com o ok', async ({ page })
   await page.keyboard.press('Enter')
   const card = page.getByRole('region', { name: /Apaga um lançamento/ })
   await expect(card).toContainText('almoço')
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await expect(page.getByRole('button', { name: /almoço/ })).toBeVisible()
 
   await open(page, 'Conversa')
   await card.getByRole('button', { name: 'Apagar' }).click()
   await expect(card).toContainText('Aprovado')
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await expect(page.getByText('Nada lançado neste mês.')).toBeVisible()
 })
 
 test('conversa: desfaz com um toque o que o Jarvis fez', async ({ page }) => {
   await login(page)
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   const lunches = page.getByRole('button', { name: /almoço/ })
-  await expect(page.getByRole('heading', { name: 'Finanças' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dinheiro' })).toBeVisible()
   await page.waitForLoadState('networkidle')
   const before = await lunches.count()
 
@@ -145,7 +166,7 @@ test('conversa: desfaz com um toque o que o Jarvis fez', async ({ page }) => {
   await expect(last).toContainText('Desfeito.')
   await expect(last.getByRole('button', { name: /^Desfazer/ })).toBeHidden()
 
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await page.waitForLoadState('networkidle')
   await expect(lunches).toHaveCount(before)
 })
@@ -154,7 +175,7 @@ test('finanças: soma os gastos com um lugar, a partir da busca', async ({ page 
   const place = `Livraria Sol${'abcdefgh'[info.repeatEachIndex]}${info.project.name.length}`
   await login(page)
   for (const value of ['40,00', '25,50']) {
-    await open(page, 'Finanças')
+    await open(page, 'Dinheiro')
     await page.getByRole('button', { name: 'Lançar' }).click()
     await page.getByLabel('Valor (R$)').fill(value)
     await page.getByLabel('Descrição').fill(place)
@@ -174,7 +195,7 @@ test('finanças: soma os gastos com um lugar, a partir da busca', async ({ page 
 test('finanças: lança e corrige pela tela', async ({ page }, info) => {
   const name = `Mercado do mês ${info.repeatEachIndex}`
   await login(page)
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await page.getByRole('button', { name: 'Lançar' }).click()
   await page.getByLabel('Valor (R$)').fill('1.234,56')
   await page.getByLabel('Descrição').fill(name)
@@ -209,7 +230,7 @@ test('avisos: hora na tarefa e resumo do dia', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByRole('button', { name: new RegExp(title) })).toContainText('amanhã 15:00')
 
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await page.getByRole('button', { name: 'Mais', exact: true }).click()
   await page.getByRole('button', { name: 'Avisos' }).click()
   const sheet = page.getByRole('dialog', { name: 'Avisos' })
   const summary = sheet.getByRole('form', { name: 'Resumo do dia' })
@@ -243,7 +264,7 @@ test('voz: ouve, manda para o Jarvis e mostra a resposta', async ({ page }) => {
   await expect(page.getByText('Ouvindo…')).toBeVisible()
   await page.waitForTimeout(400)
   await page.getByRole('button', { name: 'Terminar de falar' }).click()
-  await expect(page).toHaveURL(/\/conversa$/)
+  await expect(jarvis(page)).toBeVisible()
   await expect(page.getByText('gastei 32,50 no almoço').last()).toBeVisible()
   await expect(page.getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
   await page.unrouteAll({ behavior: 'ignoreErrors' }) // a tela ainda pode estar buscando dados
@@ -276,7 +297,7 @@ test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ pa
     await expect(page.getByRole('dialog')).toBeHidden()
   }
 
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await open(page, 'O dia todo')
   const habit = page.getByRole('button', { name: 'Registrar “Estudo”', exact: true })
   const row = page.getByRole('list', { name: 'Hábitos' }).getByRole('listitem')
   await page.getByRole('button', { name: /só o mínimo de “Estudo”/ }).click()
@@ -372,7 +393,7 @@ test('rituais: traz o treino, fecha o dia e revê a semana', async ({ page }) =>
 
 test('planejamento: conta fixa, limite e meta de liberdade', async ({ page }) => {
   await login(page)
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await page.getByRole('button', { name: 'Nova conta fixa' }).click()
   await page.getByLabel('Nome').fill('Internet')
   await page.getByLabel('Dia do mês').fill(String(Number(saoPauloDate().slice(8)))) // vence hoje
@@ -382,13 +403,13 @@ test('planejamento: conta fixa, limite e meta de liberdade', async ({ page }) =>
   await expect(page.getByRole('list', { name: 'Contas do mês' })).toContainText('R$ 119,90 · hoje')
   await expect(page.getByText('Previsto, ainda a pagar: R$ 119,90')).toBeVisible()
 
-  // Em Hoje, um toque paga; o gasto entra no mês.
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  // Em Meu dia, um toque paga; o gasto entra no mês.
+  await open(page, 'Meu dia')
   await page.getByRole('button', { name: 'Paguei Internet' }).click()
   await expect(page.getByText('Internet paga: R$ 119,90.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Paguei Internet' })).toBeHidden()
 
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await expect(page.getByRole('list', { name: 'Contas do mês' })).toContainText('Paga')
   await page.getByRole('button', { name: 'Limite de contas' }).click()
   await page.getByLabel('Limite por mês (R$)').fill('200')
@@ -431,7 +452,7 @@ test('aprendizado: anota, barra dado da empresa, procura e edita', async ({ page
   await expect(page.getByText('Nada com essas palavras.')).toBeVisible()
 })
 
-test('agenda: marca, repete, edita e aparece em Hoje', async ({ page }) => {
+test('agenda: marca, repete, edita e aparece no dia', async ({ page }) => {
   await login(page)
   await open(page, 'Rotina')
   await page.getByRole('link', { name: /^Agenda/ }).click()
@@ -465,12 +486,13 @@ test('agenda: marca, repete, edita e aparece em Hoje', async ({ page }) => {
   await expect(event).not.toContainText('neste dia não tem')
 
   // A série mudou inteira, sem perder o dia de hoje.
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await open(page, 'O dia todo')
   await expect(page.getByText('Aula de cálculo').first()).toBeVisible()
   await expect(page.getByText('18:30–22:00').first()).toBeVisible()
 })
 
 test('sugestão: aceita com um toque, desfaz e dispensa', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${saoPauloDate()}T10:00:00-03:00`)) // tarde da noite o lugar é do ritual
   await login(page)
   for (const days of [2, 3, 4]) {
     await page.request.post('/api/tarefas/add', { data: { title: `Atrasada ${days}`, due_date: saoPauloDate(days) } })
@@ -491,8 +513,9 @@ test('sugestão: aceita com um toque, desfaz e dispensa', async ({ page }) => {
   await expect(card).toBeHidden()
 })
 
-test('Hoje: anota, remove e desfaz, e não paga duas vezes a mesma conta', async ({ page }) => {
+test('Meu dia: anota, remove e desfaz, e não paga duas vezes a mesma conta', async ({ page }) => {
   await login(page)
+  await open(page, 'O dia todo')
   const box = page.getByLabel('Nova tarefa')
   await box.fill('Passar no correio')
   await box.press('Enter')
@@ -509,7 +532,7 @@ test('Hoje: anota, remove e desfaz, e não paga duas vezes a mesma conta', async
   const day = Number(today.slice(8))
   await page.request.post('/api/planejamento/nova_conta', { data: { name: 'Ginástica', amount: 87, day } })
   await page.request.post('/api/financas/add', { data: { description: 'Studio Corpo', amount: 87, date: today } })
-  await page.reload()
+  await page.goto('/hoje')
   const bills = page.getByRole('list', { name: 'Contas a pagar' })
   await bills.getByRole('button', { name: 'Paguei Ginástica' }).click()
   await expect(bills).toContainText('Você já lançou “Studio Corpo” com esse valor.')
@@ -558,7 +581,7 @@ test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', asy
   await expect(field).toBeFocused()
   await field.fill('financas')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Finanças', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dinheiro', level: 1 })).toBeVisible()
 
   // Uma ação rápida abre o formulário; fechar não deixa rastro no endereço.
   await page.getByRole('button', { name: 'Procurar' }).click()
@@ -581,7 +604,7 @@ test('paleta: abre com ⌘K, procura em tudo, abre o item e pede ao Jarvis', asy
   await field.fill('gastei 32,50 no almoço')
   await expect(page.getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/conversa$/)
+  await expect(jarvis(page)).toBeVisible()
   await expect(page.getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
 })
 
@@ -629,12 +652,12 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   await expect(next).toHaveCount(2)
   await expect(next.first()).toContainText('R$ 50,00')
 
-  // Corrigir a categoria vale também em Finanças.
+  // Corrigir a categoria vale também em Dinheiro.
   await page.getByRole('list', { name: 'Onde foi' }).getByRole('button', { name: /Quitanda Sol/ }).click()
   await page.getByLabel('Categoria').fill('feira')
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await expect(page.getByRole('button', { name: /Quitanda Sol/ })).toContainText('feira')
   await expect(page.getByRole('link', { name: /Faturas do cartão/ })).toContainText('R$ 50,00 em parcelas')
 
@@ -643,7 +666,7 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   await page.getByLabel('Arquivo do comprovante ou da fatura').setInputFiles(statement)
   await expect(preview.getByLabel('Cartão')).toHaveValue('Banco')
   await page.keyboard.press('Escape')
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
 
   // O lembrete de pagar, e o erro claro para o arquivo errado.
   await page.getByRole('link', { name: /Faturas do cartão/ }).click()
@@ -653,9 +676,9 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   await expect(page.getByRole('checkbox', { name: 'Concluir “Pagar a fatura Banco”' })).toBeVisible()
 })
 
-test('extrato: a conta corrente entra em Finanças sem repetir', async ({ page }) => {
+test('extrato: a conta corrente entra em Dinheiro sem repetir', async ({ page }) => {
   await login(page)
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await page.getByRole('link', { name: /Extrato da conta/ }).click()
   const [year, month, day] = saoPauloDate().split('-')
   const row = (value: string, id: number, title: string) => `${day}/${month}/${year},${value},0f1e2d3c-0000-4000-8000-00000000000${id},${title}`
@@ -689,13 +712,13 @@ test('extrato: a conta corrente entra em Finanças sem repetir', async ({ page }
   await expect(preview).toContainText('4 linhas já tinham vindo antes')
   await expect(preview.getByRole('button', { name: 'Gravar o extrato' })).toBeDisabled()
   await page.keyboard.press('Escape')
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await expect(page.getByRole('button', { name: /Papelaria Lua/ })).toHaveCount(1)
 })
 
 test('investimentos: cadastra, põe a empresa na previdência e corrige com o saldo real', async ({ page }) => {
   await login(page)
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await page.getByRole('link', { name: /^Investimentos/ }).click()
   await page.getByRole('button', { name: 'Adicionar' }).click()
   await page.getByLabel('Nome').fill('CDB Azul')
@@ -732,7 +755,7 @@ test('investimentos: cadastra, põe a empresa na previdência e corrige com o sa
   await page.getByRole('button', { name: 'Atualizar com o valor real' }).click()
   await expect(list.getByRole('button', { name: /CDB Azul/ })).toContainText('+R$ 112,30')
   await page.getByRole('button', { name: 'Usar R$ 1.012,30 na meta de liberdade' }).click()
-  await page.getByRole('link', { name: 'Voltar para Finanças' }).click()
+  await page.getByRole('link', { name: 'Voltar para Dinheiro' }).click()
   await expect(page.getByRole('link', { name: /^Investimentos/ })).toContainText('R$ 6.012,30 hoje')
   await expect(page.getByRole('region', { name: 'Liberdade' })).toContainText('Atualizar')
 })
@@ -743,6 +766,7 @@ test('entrada: a fatura deixada na pasta espera a conferência', async ({ page }
   const before = new Date(Date.now() - 60_000)
   await utimes(file, before, before) // já terminou de ser copiado
 
+  await page.clock.setFixedTime(new Date(`${saoPauloDate()}T10:00:00-03:00`))
   await login(page)
   const card = page.getByRole('region', { name: 'Sugestão' })
   await expect(card).toContainText('Chegou “Cartão Lua.csv”')
@@ -753,7 +777,7 @@ test('entrada: a fatura deixada na pasta espera a conferência', async ({ page }
   await sheet.getByRole('button', { name: 'Gravar a fatura' }).click()
   await expect(sheet).toBeHidden()
   await expect(page.getByText('Livraria Sol')).toBeVisible()
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Hoje' }).click()
+  await open(page, 'Meu dia')
   await expect(page.getByLabel('Falar com o Jarvis')).toBeVisible()
   await expect(page.getByText('Chegou “Cartão Lua.csv”')).toBeHidden()
 })
@@ -763,7 +787,7 @@ test('posso comprar? responde com a conta e não lança nada', async ({ page }) 
   await page.request.post('/api/planejamento/nova_conta', {
     data: { name: 'Salário de teste', amount: 5000, day: Number(saoPauloDate().slice(8)), kind: 'income' },
   })
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   const card = page.getByRole('region', { name: 'Previsão do mês' })
   await expect(card).toContainText('deve sobrar neste mês')
 
@@ -803,7 +827,7 @@ test('o mês: compara com o normal e põe o limite com um toque', async ({ page 
     await post('financas/add', { description: 'Pet Feliz', amount, category: 'bichos', date: `2025-${month}-02` })
     await post('financas/add', { description: 'Bolsa de estudo', amount: 1000, kind: 'income', category: 'bolsa', date: `2025-${month}-01` })
   }
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await page.getByRole('link', { name: /^Fechamento do mês/ }).click()
   await expect(page.getByRole('heading', { name: 'O mês' })).toBeVisible()
 
@@ -838,7 +862,7 @@ test('faculdade: conta a falta e separa o estudo antes da prova', async ({ page 
   expect(offer.detail).toContain('Separar 50 minutos antes?')
   const accepted = await (await post('sugestoes/aceitar', { key: offer.key })).json()
   expect(accepted.data.can_undo).toBe(true)
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Tarefas' }).click()
+  await open(page, 'Tarefas')
   await expect(page.getByText('Estudar: Prova de teste')).toHaveCount(3)
   await post('sugestoes/desfazer', { key: offer.key })
 })
@@ -847,8 +871,7 @@ test('primeiros passos: cadastra uma aula e pula o que não usa', async ({ page 
   await login(page)
   await page.request.post('/api/inicio/esconder', { data: { hide: false } })
   await page.reload()
-  await page.getByRole('region', { name: 'Primeiros passos' }).getByRole('link').click()
-  await expect(page.getByRole('heading', { name: 'Primeiros passos', level: 1 })).toBeVisible()
+  await open(page, 'Primeiros passos')
   const step = (name: RegExp) => page.getByRole('listitem').filter({ has: page.getByRole('button', { name }) })
 
   // Outro teste do mesmo banco pode já ter feito um passo: abre o que ainda falta.
@@ -949,7 +972,7 @@ test('foco: mostra o tempo em qualquer tela e termina com um toque', async ({ pa
 // Por último: deixa um salário cadastrado, que mudaria a previsão dos outros testes.
 test('salário: do bruto ao líquido, com horas extras e o valor real', async ({ page }) => {
   await login(page)
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   await page.getByRole('link', { name: /^Salário/ }).click()
   await page.getByLabel('Salário bruto (R$)').fill('8.000,00')
   await page.getByLabel('Horas por semana').selectOption('40')
@@ -972,21 +995,21 @@ test('salário: do bruto ao líquido, com horas extras e o valor real', async ({
   await expect(page.getByText('Caiu na conta')).toBeVisible()
   await expect(page.getByRole('list', { name: 'Valores reais' })).toContainText('R$ 6.100,00')
 
-  // A previsão das Finanças só muda com um toque.
+  // A previsão de Dinheiro só muda com um toque.
   await page.getByLabel('Dia que cai').fill('5')
   await page.getByRole('button', { name: 'Criar a receita fixa' }).click()
-  await expect(page.getByRole('region', { name: 'Nas Finanças' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Em Dinheiro' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Editar' }).click()
   await page.getByLabel('Salário bruto (R$)').fill('9.000,00')
   await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await page.getByRole('button', { name: /^Usar R\$ .* na previsão$/ }).click()
-  await expect(page.getByRole('region', { name: 'Nas Finanças' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Em Dinheiro' })).toHaveCount(0)
 })
 
 test('receita: o salário é configurado no cadastro e continua sendo uma só', async ({ page }) => {
   await login(page)
-  await open(page, 'Finanças')
+  await open(page, 'Dinheiro')
   const sheet = page.getByRole('dialog')
   const fromReceita = async (gross: string, net: string) => {
     await page.getByRole('button', { name: 'Lançar' }).click()
@@ -1022,9 +1045,7 @@ test('receita: o salário é configurado no cadastro e continua sendo uma só', 
 
 test('cópia de segurança: pede a senha duas vezes e baixa um arquivo cifrado', async ({ page }) => {
   await login(page)
-  await page.getByRole('button', { name: 'Avisos' }).click()
-  await page.getByRole('link', { name: 'Cópia de segurança' }).click()
-  await expect(page.getByRole('heading', { name: 'Cópia de segurança', level: 1 })).toBeVisible()
+  await open(page, 'Cópia de segurança')
 
   const prepare = page.getByRole('button', { name: 'Preparar a cópia' })
   await page.getByLabel('Senha da cópia').fill('uma frase bem comprida')

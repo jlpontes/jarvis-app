@@ -95,7 +95,7 @@ export function NetPreview({ draft }: { draft: TermsDraft }) {
   if (!isReady(draft)) return <p className="text-sm text-muted-foreground">Com o bruto e as horas, o Jarvis calcula quanto cai na conta.</p>
   const check = preview.data
   return (
-    <div aria-live="polite" className="rounded-[var(--radius)] border bg-card p-4 text-sm">
+    <div aria-live="polite" className="panel p-4 text-sm">
       {preview.isError && <p className="text-muted-foreground">{preview.error.message}</p>}
       {check && !preview.isError && (
         <>

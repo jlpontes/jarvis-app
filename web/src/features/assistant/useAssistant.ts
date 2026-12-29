@@ -2,6 +2,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { ask, call, clearAssistant, getAssistant, type AssistantState, type Turn } from '@/api/client'
 import { useToast } from '@/components/Toast'
 import { speak } from '@/features/voice/speech'
+import { useDock } from './dock'
 
 export const assistantKey = ['assistente'] as const
 const askKey = ['assistente', 'perguntar'] as const
@@ -33,6 +34,7 @@ function useAfterTurn() {
 export type Question = { text: string; spoken: boolean }
 
 export function useAsk() {
+  const { setDraft } = useDock()
   const afterTurn = useAfterTurn()
   const queryClient = useQueryClient()
   const toast = useToast()
@@ -46,7 +48,11 @@ export function useAsk() {
       // Um "sim" digitado resolve um cartão de um turno anterior.
       void queryClient.invalidateQueries({ queryKey: assistantKey })
     },
-    onError: (error) => toast({ message: error.message, tone: 'error', durationMs: 8000 }),
+    onError: (error, { text, spoken }) => {
+      // Se a pessoa não digitou outra coisa, o texto volta para a caixa.
+      if (!spoken) setDraft((current) => current || text)
+      toast({ message: error.message, tone: 'error', durationMs: 8000 })
+    },
   })
 }
 

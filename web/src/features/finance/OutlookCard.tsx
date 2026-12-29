@@ -13,7 +13,7 @@ const PARTS = Array.from({ length: 24 }, (_, i) => i + 1)
 type Question = { price: string; installments: number }
 
 /** Sob "financas": um lançamento novo muda a previsão. */
-function useOutlook(question: Question | null, enabled = true) {
+export function useOutlook(question: Question | null, enabled = true) {
   return useQuery({
     queryKey: ['financas', 'previsao', todayISO(), question],
     queryFn: async () => (await call('/api/previsao/sobra', question ?? { installments: 1 })).data,
@@ -38,11 +38,11 @@ export function OutlookCard() {
   }
 
   return (
-    <section aria-label="Previsão do mês" className="flex flex-col gap-4 rounded-[var(--radius)] border bg-card p-4">
+    <section aria-label="Previsão do mês" className="forecast flex flex-col gap-4 p-4">
       {now && data.income_known && (
         <div className="tabular-nums">
           <p className="text-xs text-muted-foreground">Previsto: deve sobrar neste mês</p>
-          <p className="text-xl font-semibold tracking-tight">{formatCents(now.left_cents)}</p>
+          <p className="text-lg font-medium text-muted-foreground">{formatCents(now.left_cents)}</p>
           {data.daily_cents !== null && data.daily_cents > 0 && (
             <p className="text-xs text-muted-foreground">
               Dá para gastar até {formatCents(data.daily_cents)} por dia até o fim do mês

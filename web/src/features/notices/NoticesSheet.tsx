@@ -1,13 +1,10 @@
-import { Bell, History, LogOut, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import type { Notice } from '@/api/client'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
-import { useLogout } from '@/features/auth/session'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { formatMoment } from '@/lib/dates'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
@@ -19,29 +16,22 @@ const TIMES: { kind: NoticeKind; label: string; suggestion: string }[] = [
   { kind: 'review_time', label: 'Revisão de domingo', suggestion: '18:00' },
 ]
 
-/** O sino da tela Hoje: hora de cada aviso, aviso de teste e os últimos avisos. */
-export function NoticesSheet() {
-  const [open, setOpen] = useState(false)
+/** Os avisos: hora de cada aviso, aviso de teste e os últimos avisos. */
+export function NoticesSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const desktop = useMediaQuery('(min-width: 768px)')
   const settings = useNoticeSettings(open)
   const notices = useNotices(open)
   const test = useTestNotice()
-  const logout = useLogout()
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="-mr-2 size-11 shrink-0" aria-label="Avisos">
-          <Bell className="size-5" aria-hidden />
-        </Button>
-      </SheetTrigger>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side={desktop ? 'right' : 'bottom'}
         className={cn(desktop ? 'w-full sm:max-w-md' : 'max-h-[90dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]')}
       >
         <SheetHeader className="px-5 pt-5">
           <SheetTitle className="text-base font-semibold">Avisos</SheetTitle>
-          <SheetDescription>Aparecem na tela do Mac: o resumo do dia, os rituais e as tarefas com hora marcada.</SheetDescription>
+          <SheetDescription>Aparecem na tela do computador onde o Jarvis mora: o resumo do dia, os rituais e as tarefas com hora marcada.</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-6 overflow-y-auto px-5 pb-5">
           {settings.isPending && <LoadingRows rows={1} />}
@@ -60,12 +50,12 @@ export function NoticesSheet() {
             ))}
 
           <div>
-            <h3 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Últimos</h3>
+            <h3 className="mb-2 section-title">Últimos</h3>
             {notices.isPending && <LoadingRows rows={2} />}
             {notices.isError && <ErrorState message={notices.error.message} onRetry={() => void notices.refetch()} />}
             {notices.data?.length === 0 && <p className="text-sm text-muted-foreground">Nenhum aviso ainda.</p>}
             {notices.data && notices.data.length > 0 && (
-              <ul className="divide-y rounded-[var(--radius)] border bg-card">
+              <ul className="divide-y panel">
                 {notices.data.map((notice) => (
                   <NoticeRow key={notice.id} notice={notice} />
                 ))}
@@ -81,24 +71,6 @@ export function NoticesSheet() {
               Não apareceu? No Mac, abra Ajustes do Sistema → Notificações → Jarvis e permita.
             </p>
           </div>
-
-          <Button asChild variant="ghost" className="-mb-4 h-11 self-start px-3 text-muted-foreground">
-            <Link to="/atividade" onClick={() => setOpen(false)}>
-              <History aria-hidden />
-              Atividade
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" className="h-11 self-start px-3 text-muted-foreground">
-            <Link to="/copia" onClick={() => setOpen(false)}>
-              <ShieldCheck aria-hidden />
-              Cópia de segurança
-            </Link>
-          </Button>
-          {/* No Mac, "Sair" está na lateral. */}
-          <Button variant="ghost" className="h-11 self-start px-3 text-muted-foreground md:hidden" onClick={() => logout.mutate()}>
-            <LogOut aria-hidden />
-            Sair do Jarvis
-          </Button>
         </div>
       </SheetContent>
     </Sheet>
@@ -155,7 +127,7 @@ function NoticeRow({ notice }: { notice: Notice }) {
         <span className="shrink-0 tabular-nums">{formatMoment(notice.created_at)}</span>
       </p>
       <p className="text-sm break-words">{notice.text}</p>
-      {notice.sent_at === null && <p className="text-xs text-destructive">Não apareceu na tela do Mac.</p>}
+      {notice.sent_at === null && <p className="text-xs text-destructive">Não apareceu na tela.</p>}
     </li>
   )
 }

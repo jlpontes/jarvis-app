@@ -76,7 +76,7 @@ export function LearningPage() {
           {data.notes.length === 0 ? (
             <EmptyState title="Nada com essas palavras." />
           ) : (
-            <ul aria-label="Anotações" className="divide-y rounded-[var(--radius)] border bg-card">
+            <ul aria-label="Anotações" className="divide-y panel">
               {data.notes.map((note) => (
                 <NoteRow key={note.id === asked ? `aberta-${note.id}` : note.id} note={note} open={note.id === asked} onEdit={() => setTarget(note)} />
               ))}

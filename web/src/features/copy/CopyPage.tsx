@@ -63,7 +63,7 @@ export function CopyPage() {
       </header>
 
       {copy.data ? (
-        <div className="flex flex-col gap-4 rounded-[var(--radius)] border bg-card p-5">
+        <div className="flex flex-col gap-4 panel p-5">
           <output className="flex items-start gap-3 text-sm">
             {kept ? <Check className="size-5 shrink-0 text-primary" aria-hidden /> : <ShieldCheck className="size-5 shrink-0 text-primary" aria-hidden />}
             <span className="min-w-0 break-words">

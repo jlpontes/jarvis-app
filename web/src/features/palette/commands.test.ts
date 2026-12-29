@@ -6,7 +6,7 @@ const labels = (text: string) => matchCommands([...ACTIONS, ...PAGES], text).map
 
 describe('matchCommands', () => {
   it('ignora acento e aceita só o começo das palavras', () => {
-    expect(labels('financas')).toEqual(['Finanças'])
+    expect(labels('financas')).toEqual(['Dinheiro'])
     expect(labels('rev sem')).toEqual(['Revisão da semana'])
   })
   it('põe quem casa no nome antes de quem casa num sinônimo', () => {
