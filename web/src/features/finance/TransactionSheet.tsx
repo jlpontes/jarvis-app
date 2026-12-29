@@ -21,6 +21,7 @@ import { todayISO } from '@/lib/dates'
 import { centsToInput, formatCents } from '@/lib/money'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
+import { useInboxFile } from '@/features/cards/useInboxFile'
 import { ReceiptReader } from './ReceiptReader'
 import { useAddTransaction, useCategories, useEditTransaction, useRemoveTransaction } from './useFinance'
 
@@ -63,6 +64,7 @@ function TransactionForm({ item, photo, onClose, onSalary }: FormProps) {
   const add = useAddTransaction()
   const edit = useEditTransaction()
   const remove = useRemoveTransaction()
+  const inbox = useInboxFile()
   const busy = add.isPending || edit.isPending || remove.isPending
 
   // O que a pessoa escreveu: a leitura demora alguns segundos e não passa por cima.
@@ -90,7 +92,16 @@ function TransactionForm({ item, photo, onClose, onSalary }: FormProps) {
     const chosen = category.trim()
     // Só fecha se der certo: com erro, nada do que foi digitado se perde.
     if (item) edit.mutate({ id: item.id, ...values, category: chosen || 'outros' }, { onSuccess: onClose })
-    else add.mutate({ ...values, category: chosen || null }, { onSuccess: onClose })
+    else
+      add.mutate(
+        { ...values, category: chosen || null },
+        {
+          onSuccess: () => {
+            if (photo) inbox.putAway(photo)
+            onClose()
+          },
+        },
+      )
   }
 
   return (

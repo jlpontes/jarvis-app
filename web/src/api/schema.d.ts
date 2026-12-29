@@ -221,6 +221,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/payslip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assistant Payslip
+         * @description Só lê e sugere, como o comprovante.
+         */
+        post: operations["assistant_payslip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/voice/transcribe": {
         parameters: {
             query?: never;
@@ -1309,6 +1329,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/salario/holerite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guarda o salário lido de um holerite e o valor que caiu naquele mês */
+        post: operations["salario_holerite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/salario/mes": {
         parameters: {
             query?: never;
@@ -2176,6 +2213,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entrada/reconhecer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abre um PDF, com a senha se tiver, e diz se é holerite, fatura, extrato ou comprovante */
+        post: operations["entrada_reconhecer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mes/resumo": {
         parameters: {
             query?: never;
@@ -2882,6 +2936,8 @@ export interface components {
              * @default 0
              */
             total_cents: number;
+            /** Stated Cents */
+            stated_cents?: number | null;
             /**
              * Account
              * @default false
@@ -3258,6 +3314,29 @@ export interface components {
              */
             forever: boolean;
         };
+        /**
+         * Document
+         * @description O que é um PDF, já sem senha.
+         */
+        Document: {
+            kind: components["schemas"]["DocumentKind"];
+            /** Content */
+            content: string;
+            /** Page */
+            page: string;
+        };
+        /** DocumentArgs */
+        DocumentArgs: {
+            /** Arquivo em base64 */
+            content: string;
+            /** Senha do PDF */
+            password?: string | null;
+        };
+        /**
+         * DocumentKind
+         * @enum {string}
+         */
+        DocumentKind: "payslip" | "card" | "account" | "receipt" | "scan" | "locked";
         /** EditBillArgs */
         EditBillArgs: {
             /** Nome da conta */
@@ -4672,6 +4751,98 @@ export interface components {
             month?: string | null;
         };
         /**
+         * Payslip
+         * @description O rascunho para a pessoa conferir. `None` = não deu para ler.
+         */
+        Payslip: {
+            /** Month */
+            month: string | null;
+            /** Gross Cents */
+            gross_cents: number | null;
+            /** Weekly Hours */
+            weekly_hours: number | null;
+            /** Taxed */
+            taxed: boolean;
+            /** Pension Cents */
+            pension_cents: number;
+            /** Pension Rate */
+            pension_rate: number | null;
+            /** Other Cents */
+            other_cents: number;
+            /** Advance Cents */
+            advance_cents: number;
+            /** Net Cents */
+            net_cents: number | null;
+            /** Received Cents */
+            received_cents: number | null;
+            /** Usual */
+            usual: boolean;
+            /** Checked */
+            checked: boolean;
+            /** Lines */
+            lines: components["schemas"]["PayslipLine"][];
+            /**
+             * Sideways
+             * @default false
+             */
+            sideways: boolean;
+        };
+        /**
+         * PayslipArgs
+         * @description O que a pessoa conferiu do holerite: o combinado e, se quiser, o que caiu no mês.
+         */
+        PayslipArgs: {
+            /** Salário bruto por mês */
+            gross?: (number | string) | null;
+            /**
+             * Horas por semana no contrato
+             * @description 44, 40, 36...
+             */
+            weekly_hours?: number | null;
+            /**
+             * Desconta INSS e imposto de renda
+             * @description CLT = true
+             */
+            taxed?: boolean | null;
+            /** Dependentes */
+            dependents?: number | null;
+            /** Previdência privada, % do bruto */
+            pension_percent?: (number | string) | null;
+            /** Previdência privada, valor fixo por mês */
+            pension?: number | string | null;
+            /**
+             * Outros descontos por mês
+             * @description Plano de saúde, empréstimo...
+             */
+            other?: number | string | null;
+            /**
+             * A empresa paga hora extra
+             * @description false = banco de horas
+             */
+            pays_extra?: boolean | null;
+            /** Adicional da hora extra, % */
+            extra_rate?: number | null;
+            /**
+             * Vale a partir de
+             * @description AAAA-MM; vazio = mês atual
+             */
+            from_month?: string | null;
+            /**
+             * Mês do holerite
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+            /** Valor que caiu na conta */
+            actual?: (number | string) | null;
+        };
+        /** PayslipLine */
+        PayslipLine: {
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /**
          * PensionPlan
          * @description O aporte automático da previdência nos Investimentos, para bater com o holerite.
          */
@@ -4995,6 +5166,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["DaySummary"] | null;
         };
+        /** Response[Document] */
+        Response_Document_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Document"] | null;
+        };
         /** Response[Event] */
         Response_Event_: {
             /**
@@ -5193,6 +5375,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Payroll"] | null;
+        };
+        /** Response[Payslip] */
+        Response_Payslip_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Payslip"] | null;
         };
         /** Response[Portfolio] */
         Response_Portfolio_: {
@@ -6924,6 +7117,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Receipt_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_payslip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payslip_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
@@ -9634,6 +9870,48 @@ export interface operations {
             };
         };
     };
+    salario_holerite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayslipArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payroll_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     salario_mes: {
         parameters: {
             query?: never;
@@ -11754,6 +12032,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_InboxFile__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_reconhecer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Document_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

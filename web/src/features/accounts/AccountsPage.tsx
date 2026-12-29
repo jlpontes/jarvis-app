@@ -5,7 +5,7 @@ import type { AccountImport } from '@/api/client'
 import { ConfirmButton } from '@/components/ConfirmButton'
 import { EmptyState, ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
-import { ACCEPTED } from '@/features/cards/incoming'
+import { SHEETS } from '@/features/cards/incoming'
 import { PreviewSheet } from '@/features/cards/PreviewSheet'
 import { formatCents } from '@/lib/money'
 import { useAccounts, useRemoveAccount } from './useAccounts'
@@ -34,7 +34,7 @@ export function AccountsPage() {
         <input
           ref={input}
           type="file"
-          accept={ACCEPTED}
+          accept={SHEETS}
           aria-label="Arquivo do extrato"
           className="hidden"
           onChange={(event) => {

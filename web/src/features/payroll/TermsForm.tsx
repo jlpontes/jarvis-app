@@ -1,4 +1,4 @@
-import { useDeferredValue, useState, type FormEvent } from 'react'
+import { useDeferredValue, useId, useState, type FormEvent } from 'react'
 import type { PayrollTerms } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -42,16 +42,17 @@ type FieldsProps = { draft: TermsDraft; onChange: (draft: TermsDraft) => void }
 
 /** Os campos do salário, para quem já tem um formulário em volta. */
 export function TermsFields({ draft, onChange }: FieldsProps) {
+  const id = useId() // a folha do holerite abre por cima do mesmo formulário
   const set = <K extends keyof TermsDraft>(key: K) => (value: TermsDraft[K]) => onChange({ ...draft, [key]: value })
   const known = Number(draft.weekly)
   const weeks = known && !WEEKS.includes(known) ? [known, ...WEEKS] : WEEKS
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <Field id="pay-gross" label="Salário bruto (R$)" value={draft.gross} onChange={set('gross')} required />
+        <Field id={`${id}-gross`} label="Salário bruto (R$)" value={draft.gross} onChange={set('gross')} required />
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="pay-weekly">Horas por semana</Label>
-          <Select id="pay-weekly" required value={draft.weekly} onChange={(e) => set('weekly')(e.target.value)}>
+          <Label htmlFor={`${id}-weekly`}>Horas por semana</Label>
+          <Select id={`${id}-weekly`} required value={draft.weekly} onChange={(e) => set('weekly')(e.target.value)}>
             <option value="" disabled>
               Escolha
             </option>
@@ -66,15 +67,15 @@ export function TermsFields({ draft, onChange }: FieldsProps) {
       <Check checked={draft.taxed} onChange={set('taxed')} label="Desconta INSS e imposto de renda" hint="É o caso de quem tem carteira assinada." />
       <div className="grid grid-cols-2 gap-3">
         <div className="flex min-w-0 flex-col gap-2">
-          <Label htmlFor="pay-pension-kind">Previdência privada</Label>
-          <Select id="pay-pension-kind" value={draft.byRate ? 'rate' : 'cents'} onChange={(e) => set('byRate')(e.target.value === 'rate')}>
+          <Label htmlFor={`${id}-pension-kind`}>Previdência privada</Label>
+          <Select id={`${id}-pension-kind`} value={draft.byRate ? 'rate' : 'cents'} onChange={(e) => set('byRate')(e.target.value === 'rate')}>
             <option value="rate">% do bruto</option>
             <option value="cents">Valor fixo</option>
           </Select>
         </div>
-        <Field id="pay-pension" label={draft.byRate ? 'Quantos %' : 'Quanto (R$)'} value={draft.pension} onChange={set('pension')} placeholder="nenhuma" />
-        <Field id="pay-other" label="Outros descontos (R$)" value={draft.other} onChange={set('other')} placeholder="nenhum" />
-        <Field id="pay-dependents" label="Dependentes" value={draft.dependents} onChange={set('dependents')} />
+        <Field id={`${id}-pension`} label={draft.byRate ? 'Quantos %' : 'Quanto (R$)'} value={draft.pension} onChange={set('pension')} placeholder="nenhuma" />
+        <Field id={`${id}-other`} label="Outros descontos (R$)" value={draft.other} onChange={set('other')} placeholder="nenhum" />
+        <Field id={`${id}-dependents`} label="Dependentes" value={draft.dependents} onChange={set('dependents')} />
       </div>
       <p className="-mt-2 text-xs text-muted-foreground">Em outros descontos entram plano de saúde, vale ou a parcela de um empréstimo no salário.</p>
       <Check
@@ -83,7 +84,7 @@ export function TermsFields({ draft, onChange }: FieldsProps) {
         label="A empresa paga hora extra"
         hint="Desmarque se é banco de horas: o saldo aparece, e o salário não muda."
       />
-      {draft.paysExtra && <Field id="pay-extra" label="Adicional da extra (%)" value={draft.extraRate} onChange={set('extraRate')} />}
+      {draft.paysExtra && <Field id={`${id}-extra`} label="Adicional da extra (%)" value={draft.extraRate} onChange={set('extraRate')} />}
     </>
   )
 }

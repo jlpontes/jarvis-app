@@ -10,7 +10,7 @@ import { CategoryBars } from '@/features/finance/CategoryBars'
 import { formatMonth } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 import { useLinkRequest } from '@/lib/useLinkRequest'
-import { ACCEPTED, clearWaiting, waitingFile } from './incoming'
+import { ACCEPTED, clearWaiting, handOver, isPdf, waitingFile } from './incoming'
 import { PlaceSheet } from './PlaceSheet'
 import { PreviewSheet } from './PreviewSheet'
 import { TotalSheet } from './TotalSheet'
@@ -57,8 +57,11 @@ export function CardsPage() {
           aria-label="Arquivo da fatura"
           className="hidden"
           onChange={(event) => {
-            setFile(event.target.files?.[0] ?? null)
+            const picked = event.target.files?.[0] ?? null
             event.target.value = '' // escolher o mesmo arquivo de novo também conta
+            if (!picked || !isPdf(picked)) return setFile(picked)
+            handOver(picked) // pode ter senha, ou nem ser fatura
+            void navigate('/arquivo')
           }}
         />
       </header>
@@ -67,7 +70,7 @@ export function CardsPage() {
       {cards.isError && <ErrorState message={cards.error.message} onRetry={() => void cards.refetch()} />}
       {data && !data.current && (
         <EmptyState title="Nenhuma fatura por aqui ainda.">
-          No app do banco, exporte a fatura em CSV, OFX ou Excel (.xlsx) e traga o arquivo. Ele fica só neste computador.
+          No app do banco, baixe a fatura em PDF, CSV, OFX ou Excel (.xlsx) e traga o arquivo. Ele fica só neste computador.
         </EmptyState>
       )}
       {data?.current && <Overview data={data} current={data.current} onChoose={setChosen} />}

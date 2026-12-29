@@ -25,4 +25,5 @@ export function usePreview(draft: TermsDraft) {
 
 export const useSaveIncome = () => useFinanceMutation((args: ActionArgs<'/api/salario/receita'>) => call('/api/salario/receita', args))
 export const useSaveTerms = () => useFinanceMutation((args: ActionArgs<'/api/salario/definir'>) => call('/api/salario/definir', args))
+export const useSavePayslip = () => useFinanceMutation((args: ActionArgs<'/api/salario/holerite'>) => call('/api/salario/holerite', args))
 export const useSaveMonth = () => useFinanceMutation((args: ActionArgs<'/api/salario/mes'>) => call('/api/salario/mes', args))

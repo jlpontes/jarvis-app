@@ -20,6 +20,8 @@ export type Overview = Schemas['Overview']
 export type Budget = Schemas['Budget']
 export type Bill = Schemas['Bill']
 export type Receipt = Schemas['Receipt']
+export type Payslip = Schemas['Payslip']
+export type DocumentKind = Schemas['DocumentKind']
 export type Freedom = Schemas['Freedom']
 export type NoticeSettings = Schemas['NoticeSettings']
 export type Notice = Schemas['Notice']
@@ -219,6 +221,12 @@ export async function transcribe(audio: Blob, fetchImpl: Fetch = fetch): Promise
 export async function readReceipt(image: Blob, fetchImpl: Fetch = fetch): Promise<Receipt> {
   const { body } = await request('/api/assistant/receipt', { method: 'POST', body: image }, fetchImpl)
   return (body as { data: Receipt }).data
+}
+
+/** Um holerite em PDF ou foto → rascunho do salário. Nada é gravado. */
+export async function readPayslip(file: Blob, fetchImpl: Fetch = fetch): Promise<Payslip> {
+  const { body } = await request('/api/assistant/payslip', { method: 'POST', body: file }, fetchImpl)
+  return (body as { data: Payslip }).data
 }
 
 // --- Sessão ---

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Receipt } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { ACCEPTED, handOver } from '@/features/cards/incoming'
+import { ACCEPTED, handOver, pageFor } from '@/features/cards/incoming'
 import { useAssistant } from '@/features/assistant/useAssistant'
 import { isPhoto, type Photo } from '@/lib/photo'
 import { cn } from '@/lib/utils'
@@ -54,7 +54,7 @@ export function ReceiptReader({ file, onRead }: Props) {
       )}
       {(isPending || error || data) && (
         <output className="text-sm text-muted-foreground">
-          {isPending && 'Lendo o comprovante aqui no Mac…'}
+          {isPending && 'Lendo o comprovante aqui no computador…'}
           {error && error.message}
           {data && (unread ? `Não consegui ler ${unread}. ` : '')}
           {data && 'Confira antes de salvar.'}
@@ -78,8 +78,8 @@ export function ReceiptReader({ file, onRead }: Props) {
           event.target.value = '' // a mesma foto pode ser escolhida de novo
           if (!chosen) return
           if (isPhoto(chosen)) return mutate(chosen, { onSuccess: onRead })
-          handOver(chosen) // uma planilha é fatura ou extrato: quem confere é a outra tela
-          void navigate('/faturas')
+          handOver(chosen) // um PDF ou uma planilha pode ser outra coisa: quem confere é a outra tela
+          void navigate(pageFor(chosen))
         }}
       />
     </div>

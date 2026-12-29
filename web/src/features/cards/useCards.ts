@@ -2,7 +2,7 @@ import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/reac
 import { call, type ActionArgs } from '@/api/client'
 import { useToast } from '@/components/Toast'
 
-const MAX_BYTES = 3_000_000 // o mesmo limite do servidor
+const MAX_BYTES = 8_000_000 // o mesmo limite do servidor
 
 // Sob "financas": a fatura cria lançamentos, e um lançamento corrigido muda a fatura.
 export function useCards(statement: number | null = null) {
@@ -14,7 +14,7 @@ export function useCards(statement: number | null = null) {
 }
 
 export async function toBase64(file: File): Promise<string> {
-  if (file.size > MAX_BYTES) throw new Error('Arquivo grande demais para ser uma fatura ou um extrato.')
+  if (file.size > MAX_BYTES) throw new Error('Arquivo grande demais: o limite é 8 MB.')
   const bytes = new Uint8Array(await file.arrayBuffer())
   let text = ''
   // Em pedaços: passar tudo de uma vez estoura o número de argumentos.

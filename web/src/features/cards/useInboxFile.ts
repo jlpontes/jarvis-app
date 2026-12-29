@@ -1,18 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
 import { call } from '@/api/client'
 import { useToast } from '@/components/Toast'
+import { cameFrom, setOrigin } from './incoming'
 
-/** Uma fatura que estava na pasta Jarvis-entrada. Depois de gravada, o arquivo vai para "Lidos". */
+/** Um arquivo que estava na pasta Jarvis-entrada. Depois de gravado, vai para "Lidos". */
 export function useInboxFile() {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const opened = useRef<File | null>(null)
   const open = useMutation({
     mutationFn: async (name: string) => {
       const { data } = await call('/api/entrada/abrir', { name })
       const file = new File([Uint8Array.from(atob(data.content), (c) => c.charCodeAt(0))], data.name)
-      opened.current = file
+      setOrigin(file, data.name)
       return file
     },
     onError: (error) => toast({ message: error.message, tone: 'error' }),
@@ -23,9 +22,10 @@ export function useInboxFile() {
   })
   return {
     open,
-    /** Só guarda se o arquivo gravado é o que veio da pasta. */
+    /** Só guarda se o arquivo gravado veio da pasta. */
     putAway: (file: File) => {
-      if (file === opened.current) put.mutate(file.name)
+      const name = cameFrom(file)
+      if (name) put.mutate(name)
     },
   }
 }

@@ -1,17 +1,19 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { ChevronLeft, ChevronRight, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import type { Paycheck, Payroll } from '@/api/client'
 import { FormSheet } from '@/components/FormSheet'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { clearWaiting, handOver, isPdf, waitingFile } from '@/features/cards/incoming'
 import { usePlanning } from '@/features/finance/usePlanning'
 import { useInvest } from '@/features/investments/useInvestments'
 import { addMonths, formatMonth, todayISO } from '@/lib/dates'
 import { centsToInput, formatCents } from '@/lib/money'
 import { formatHours, hoursToInput } from './hours'
+import { PayslipSheet } from './PayslipSheet'
 import { Field, TermsForm } from './TermsForm'
 import { usePayroll, useSaveMonth } from './usePayroll'
 
@@ -19,6 +21,8 @@ import { usePayroll, useSaveMonth } from './usePayroll'
 export function SalaryPage() {
   const [month, setMonth] = useState(todayISO().slice(0, 7))
   const [editing, setEditing] = useState(false)
+  const [slip, setSlip] = useState<File | null>(waitingFile) // um holerite que veio de outra tela
+  useEffect(clearWaiting, [])
   const payroll = usePayroll(month)
   const data = payroll.data
   const check = data?.current
@@ -45,6 +49,7 @@ export function SalaryPage() {
         </Button>
       </header>
 
+      <PayslipButton onFile={setSlip} />
       {payroll.isPending && <LoadingRows />}
       {payroll.isError && <ErrorState message={payroll.error.message} onRetry={() => void payroll.refetch()} />}
       {data && !check && (
@@ -79,7 +84,45 @@ export function SalaryPage() {
           </FormSheet>
         </>
       )}
+      <PayslipSheet
+        file={slip}
+        terms={check?.terms ?? null}
+        ready={!payroll.isPending}
+        onClose={() => setSlip(null)}
+        onSaved={(saved) => {
+          setSlip(null)
+          setMonth(saved)
+        }}
+      />
     </section>
+  )
+}
+
+function PayslipButton({ onFile }: { onFile: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
+  return (
+    <>
+      <Button variant="outline" className="h-11 gap-2" onClick={() => input.current?.click()}>
+        <Upload className="size-[18px]" aria-hidden />
+        Preencher com o holerite
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept=".pdf,application/pdf,image/*"
+        aria-label="Arquivo do holerite"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (!file) return
+          if (!isPdf(file)) return onFile(file)
+          handOver(file) // pode ter senha
+          void navigate('/arquivo')
+        }}
+      />
+    </>
   )
 }
 

@@ -1,4 +1,4 @@
-import type { ActionArgs, PayrollTerms } from '@/api/client'
+import type { ActionArgs, PayrollTerms, Payslip } from '@/api/client'
 import { centsToInput } from '@/lib/money'
 
 /** O que está digitado no formulário do salário. */
@@ -25,6 +25,23 @@ export function draftOf(terms: PayrollTerms | null): TermsDraft {
     other: terms?.other_cents ? centsToInput(terms.other_cents) : '',
     paysExtra: terms?.pays_extra ?? true,
     extraRate: String(terms?.extra_rate ?? 50),
+  }
+}
+
+/** O que o holerite diz, por cima do que já estava combinado. O que ele não diz fica como estava. */
+export function draftFrom(slip: Payslip, terms: PayrollTerms | null): TermsDraft {
+  const known = draftOf(terms)
+  return {
+    ...known,
+    gross: slip.gross_cents ? centsToInput(slip.gross_cents) : known.gross,
+    weekly: slip.weekly_hours ? String(slip.weekly_hours) : known.weekly,
+    taxed: slip.taxed,
+    // Num holerite de férias ou 13º, faltam os descontos de um mês comum.
+    ...(slip.usual && {
+      byRate: slip.pension_rate !== null || slip.pension_cents === 0,
+      pension: slip.pension_rate ? String(slip.pension_rate / 100).replace('.', ',') : slip.pension_cents ? centsToInput(slip.pension_cents) : '',
+      other: slip.other_cents ? centsToInput(slip.other_cents) : '',
+    }),
   }
 }
 
