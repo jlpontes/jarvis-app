@@ -130,11 +130,12 @@ function Overview({ data, current, onChoose }: OverviewProps) {
 
 function Totals({ current }: { current: Statement }) {
   const [fixing, setFixing] = useState(false)
+  const gap = current.total_cents - current.counted_cents
   const parts = [
     { label: 'Seu gasto', cents: current.spent_cents },
     { label: 'Dinheiro adiantado', cents: current.loan_cents },
     { label: 'Não é gasto seu', cents: current.aside_cents },
-    { label: 'Diferença para o banco', cents: current.total_cents - current.counted_cents },
+    { label: 'Diferença para o banco', cents: gap },
   ].filter((row) => row.cents !== 0)
   return (
     <div className="rounded-[var(--radius)] border bg-card p-4">
@@ -144,11 +145,12 @@ function Totals({ current }: { current: Statement }) {
       <div className="flex items-center justify-between gap-3">
         <p className="text-2xl font-semibold tracking-tight tabular-nums">{formatCents(current.total_cents)}</p>
         <button type="button" onClick={() => setFixing(true)} className="-my-2 min-h-11 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline">
-          Corrigir total
+          {current.checked ? 'Corrigir total' : 'Conferir com o banco'}
         </button>
       </div>
       <p className="text-xs text-muted-foreground">
         a pagar, com compras de {dayMonth(current.first_day)} a {dayMonth(current.last_day)}
+        {current.checked ? (gap === 0 ? '. Confere com o banco.' : '. É o total do banco.') : '. É a soma do arquivo, ainda sem conferir.'}
       </p>
       {parts.length > 1 && (
         <>
@@ -163,13 +165,34 @@ function Totals({ current }: { current: Statement }) {
           <p className="mt-2 text-xs text-muted-foreground">Em Finanças entra só o seu gasto.</p>
         </>
       )}
-      {current.pending_cents > 0 && (
+      {gap !== 0 && <Clues clues={current.clues} />}
+      {current.pending_cents > 0 && gap !== current.pending_cents && (
         <p className="mt-2 text-xs text-muted-foreground">
           O arquivo também traz {formatCents(current.pending_cents)} do mês anterior, que não estão no total. Se ainda não pagou, são{' '}
           {formatCents(current.total_cents + current.pending_cents)} ao todo.
         </p>
       )}
       <TotalSheet statement={fixing ? current : null} onClose={() => setFixing(false)} />
+    </div>
+  )
+}
+
+/** De onde pode vir a diferença entre o banco e o arquivo. */
+function Clues({ clues }: { clues: string[] }) {
+  return (
+    <div className="mt-3 border-t pt-3 text-sm">
+      <p className="font-medium">De onde pode vir a diferença</p>
+      {clues.length > 0 ? (
+        <ul aria-label="De onde pode vir a diferença" className="mt-1 flex flex-col gap-1 text-muted-foreground">
+          {clues.map((clue) => (
+            <li key={clue} className="break-words">
+              {clue}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1 text-muted-foreground">Nenhuma linha explica sozinha. Se a fatura ainda está aberta, baixe o arquivo de novo e traga: só o que mudou é atualizado.</p>
+      )}
     </div>
   )
 }

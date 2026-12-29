@@ -58,6 +58,7 @@ function PreviewForm({ file, data, isCard, onSaved }: FormProps) {
   const [card, setCard] = useState(data.card)
   const [due, setDue] = useState(data.due_date ?? '')
   const [remind, setRemind] = useState(true)
+  const [bank, setBank] = useState('')
   const save = useImportStatement()
   const payable = due >= todayISO()
   const spending = data.items.filter((i) => !OUTSIDE.has(i.kind))
@@ -66,7 +67,7 @@ function PreviewForm({ file, data, isCard, onSaved }: FormProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     save.mutate(
-      { file, card, due_date: due, remind: remind && payable, is_card: isCard },
+      { file, card, due_date: due, remind: remind && payable, is_card: isCard, bank_total: bank.trim() || null },
       { onSuccess: ({ data: saved }) => onSaved(saved.current?.id ?? null) },
     )
   }
@@ -92,6 +93,13 @@ function PreviewForm({ file, data, isCard, onSaved }: FormProps) {
         </p>
         <Stated data={data} />
       </div>
+      {(data.stated_cents === null || data.stated_cents === undefined) && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="card-bank">Total no app do banco (R$), se quiser conferir</Label>
+          <Input id="card-bank" inputMode="decimal" autoComplete="off" value={bank} onChange={(e) => setBank(e.target.value)} className="h-11 tabular-nums" />
+          <p className="text-xs text-muted-foreground">Este arquivo não traz o total. Se não bater, o Jarvis procura a linha que explica a diferença.</p>
+        </div>
+      )}
       {data.repeated.length > 0 && (
         <p className="text-sm text-muted-foreground">
           Você já tinha lançado: <span className="text-foreground">{data.repeated.join(', ')}</span>.

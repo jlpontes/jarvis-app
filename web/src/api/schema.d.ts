@@ -964,7 +964,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Troca o total a pagar de uma fatura pelo que o banco mostra. O gasto não muda */
+        /** Compara o total a pagar de uma fatura com o que o banco mostra, e fica com o do banco. O gasto não muda */
         post: operations["faturas_corrigir_total"];
         delete?: never;
         options?: never;
@@ -3847,6 +3847,11 @@ export interface components {
              */
             remind: boolean;
             /**
+             * Total no app do banco
+             * @description Para conferir a leitura
+             */
+            bank_total?: (number | string) | null;
+            /**
              * É fatura
              * @description A pessoa disse que é fatura, mesmo sem parecer
              * @default false
@@ -6025,6 +6030,10 @@ export interface components {
             counted_cents: number;
             /** Pending Cents */
             pending_cents: number;
+            /** Checked */
+            checked: boolean;
+            /** Clues */
+            clues: string[];
             /** Categories */
             categories: components["schemas"]["CategoryTotal"][];
             /** Merchants */
