@@ -36,6 +36,7 @@ from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
+from jarvis.modules.agenda.models import AbsenceArgs
 from jarvis.modules.investments.models import CdiArgs, EditInvestmentArgs
 from jarvis.modules.planning.models import PayBillArgs
 from jarvis.modules.routine.models import CheckinArgs
@@ -929,3 +930,17 @@ def test_an_edit_without_changes_never_becomes_a_card(
     )
     turn = jarvis.ask(ctx, "o cinema foi 90, não 80")
     assert [p.changes for p in turn.proposals] == [["Valor: R$ 90,00"]]
+
+
+@pytest.mark.parametrize(
+    ("said", "wrong"),
+    [
+        ("hoje tem aula", True),
+        ("faltei no inglês hoje", False),
+        ("não consegui ir na aula hoje", False),
+        ("perdi a aula de hoje", False),
+    ],
+)
+def test_having_class_is_not_missing_it(said: str, wrong: bool) -> None:
+    args = AbsenceArgs(title="inglês", date=date(2026, 11, 17))
+    assert ("rotina_modo" in (mistake_in(args, FIXED_NOW, said) or "")) is wrong

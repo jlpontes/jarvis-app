@@ -42,6 +42,7 @@ class Proposal(BaseModel):
     changes: list[str]  # ["Prazo: 20/11/2026"]
     status: ProposalStatus
     result: str | None
+    position: int | None  # onde está em `actions`, se o que foi aprovado se desfaz
 
 
 class Turn(BaseModel):
@@ -94,6 +95,15 @@ class DecideArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     proposal_id: int
+    approve: bool
+
+
+class DecideAllArgs(BaseModel):
+    """Responde de uma vez a todos os cartões abertos de uma resposta."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    turn_id: int
     approve: bool
 
 

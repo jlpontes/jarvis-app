@@ -67,6 +67,16 @@ class ActionInfo:
     handler: ActionHandler
 
 
+@dataclass(frozen=True)
+class FollowUp:
+    """O que dá para fazer com o resultado de uma consulta. Só acontece com o ok da pessoa."""
+
+    command: Command
+    title: str
+    target: str
+    changes: list[str]
+
+
 _ACTION_ATTR = "__jarvis_action__"
 
 
@@ -140,6 +150,11 @@ class Module:
     def pin(self, ctx: Context, args: Any, sent: dict[str, Any]) -> dict[str, Any]:
         """`sent` com o número do item no lugar do nome, para o ok valer só para ele."""
         return sent
+
+    def follow_up(self, ctx: Context, action: str, data: Any) -> FollowUp | None:
+        """Um cartão que acompanha a resposta de uma consulta da IA. É o código que o monta, com o
+        resultado de verdade: não depende de a IA lembrar nem de ela copiar direito."""
+        return None
 
     def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
         """Como desfazer o que a IA vai fazer sozinha. Chamado ANTES da ação, para o módulo ver

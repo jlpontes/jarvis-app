@@ -9,10 +9,12 @@ from pydantic import ValidationError
 
 from jarvis.assistant.guards import (
     NOT_THIS_HABIT,
+    answer_to_all,
     asks_undo,
     doubt_about,
     false_claim,
     forgotten_time,
+    invented_plan,
     meant_to_correct,
     meant_to_move,
     mistake_in,
@@ -26,7 +28,7 @@ from jarvis.assistant.guards import (
     without_invented_time,
 )
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
-from jarvis.assistant.models import ActionDone, ProposalStatus, Turn, UndoState, Working
+from jarvis.assistant.models import ActionDone, Proposal, ProposalStatus, Turn, UndoState, Working
 from jarvis.assistant.progress import Desk, Progress, Stopped
 from jarvis.assistant.prompt import situation, system_prompt
 from jarvis.assistant.store import ConversationStore
@@ -71,6 +73,7 @@ MEMORY_TURNS = 8  # quantas perguntas anteriores a IA relê
 MAX_TOOL_TEXT = 6000
 
 NOTHING_DONE = "Não consegui fazer isso: nada mudou. Pode pedir de outro jeito?"
+NO_PLAN = "Não consegui montar o plano agora. Ele também está em Meu dia, em Ver o dia todo."
 WAITING = "Falta só o seu ok no cartão."
 WAITING_REST = "O que está no cartão ainda espera o seu ok."
 CHANGED = (
@@ -94,6 +97,11 @@ _CORRECTION = (
 )
 
 _LEFT_OUT = "Não foi feito: a pessoa pediu para parar antes."
+_INVENTED_PLAN = (
+    "[Aviso do sistema: esses horários não vieram de nenhuma ferramenta. Chame plano_dia agora, "
+    "com a data que a pessoa quer, e diga só o que ela devolver. A pessoa não vê este aviso.]"
+)
+
 _SILENCE = (
     "[Aviso do sistema: você não respondeu nada e nada mudou. Se a pessoa pediu uma mudança, "
     "chame a ferramenta que a faz; senão, responda a ela, sem falar deste aviso.]"
@@ -107,6 +115,7 @@ _PROPOSAL_NOTE = {
     ProposalStatus.failed: "A pessoa aprovou, mas deu erro.",
     ProposalStatus.expired: "O pedido venceu sem resposta. Nada mudou.",
 }
+_MARKED_NOTE = "(A pessoa aprovou o cartão que acompanhou isto: já foi feito.)"
 _UNDONE_NOTE = "(Depois a pessoa desfez isto: não vale mais.)"
 
 
@@ -263,6 +272,15 @@ class Assistant:
                     names = ", ".join(WEEKDAYS[day] for day in sorted(missing))
                     work.trace.append({"role": "assistant", "content": answer.text})
                     work.trace.append({"role": "user", "content": _MISSING.format(days=names)})
+                    continue
+                planned = any(a.module == "plano" and a.ok for a in work.actions)
+                if claim is None and not planned and invented_plan(answer.text, work.user_texts[0]):
+                    if work.corrected:
+                        log.warning("A IA insistiu em inventar os horários do dia.")
+                        return NO_PLAN
+                    work.corrected = True
+                    work.trace.append({"role": "assistant", "content": answer.text})
+                    work.trace.append({"role": "user", "content": _INVENTED_PLAN})
                     continue
                 if claim is None:
                     return self._honest(without_insides(answer.text), work) or self._fallback(work)
@@ -462,7 +480,14 @@ class Assistant:
             work.weekly.add(args.date.weekday())
         work.changed = work.changed or (response.ok and not info.reads)
         text = response.message if response.ok else f"Erro: {response.message}"
-        return {**result, "content": text[:MAX_TOOL_TEXT], "position": position}
+        result |= {"content": text[:MAX_TOOL_TEXT], "position": position}
+        module = self._registry.get(module_name)
+        if response.ok and module and (more := module.follow_up(ctx, info.name, response.data)):
+            # Não conta como pedido da pessoa: a resposta não fala em esperar o ok.
+            result["follow_up"] = store.propose(
+                work.turn_id, more.command, more.title, more.target, more.changes, ctx.now
+            )
+        return result
 
     @staticmethod
     def _other_item(ctx: Context, module: str, action: str, args: Any, work: _Work) -> str | None:
@@ -496,11 +521,21 @@ class Assistant:
         for turn in turns:
             status = {p.id: p.status for p in turn.proposals}
             undone = {i for i, a in enumerate(turn.actions) if a.undo is UndoState.done}
+            standing = {
+                p.id
+                for p in turn.proposals
+                if p.status is ProposalStatus.done and p.position not in undone
+            }
+            reverted = {p.id for p in turn.proposals if p.position in undone}
             messages.append({"role": "user", "content": turn.user_text})
             for message in store.trace(turn.id):
                 proposal_id = message.get("proposal_id")
                 if proposal_id in status:
                     message = {**message, "content": _PROPOSAL_NOTE[status[proposal_id]]}
+                if proposal_id in reverted:
+                    message = {**message, "content": f"{message['content']} {_UNDONE_NOTE}"}
+                if message.get("follow_up") in standing:
+                    message = {**message, "content": f"{message['content']}\n{_MARKED_NOTE}"}
                 if message.get("position") in undone:
                     message = {**message, "content": f"{message['content']} {_UNDONE_NOTE}"}
                 messages.append(message)
@@ -517,23 +552,25 @@ class Assistant:
         text: str,
         spoken: bool,
     ) -> Turn | None:
-        """Um "sim" ou "não" puro logo depois de UMA proposta vale como tocar no cartão.
+        """Um "sim" ou "não" puro logo depois de UM cartão vale como tocar nele. Com vários, só
+        "aprova tudo" ou "recusa tudo".
 
         Menos o "sim" falado: a TV ou outra pessoa também falam. Aprovar exige a mão.
         """
-        approve = plain_answer(text)
+        to_all = answer_to_all(text)
+        approve = plain_answer(text) if to_all is None else to_all
         if approve is None or not previous:
             return None
         pending = [p for p in previous[-1].proposals if p.status is ProposalStatus.pending]
-        if len(pending) != 1:
+        if not pending or (len(pending) > 1 and to_all is None):
             return None
         turn_id = store.start_turn(text, ctx.now)
         if approve and spoken:
             result = SPOKEN_YES
         else:
-            self.decide(ctx, pending[0].id, approve)
-            decided = store.proposal(pending[0].id)
-            result = decided[0].result if decided else None
+            decided = self.decide_all(ctx, previous[-1].id, approve)
+            ids = {p.id for p in pending}
+            result = "\n".join(p.result for p in decided.proposals if p.id in ids and p.result)
         store.finish_turn(turn_id, result or "Certo, deixei como estava.", [], [])
         turn = store.turn(turn_id)
         assert turn is not None
@@ -553,7 +590,8 @@ class Assistant:
         if not previous or not asks_undo(text):
             return None
         # Um "desfaz" anterior, falado ou sem efeito, não é o que a pessoa quer desfazer.
-        last = next((t for t in reversed(previous) if not asks_undo(t.user_text)), None)
+        # Nem o "sim" que aprovou os cartões: o que foi feito está na resposta de antes.
+        last = next((t for t in reversed(previous) if t.actions or not _only_answers(t)), None)
         if last is None:
             return None
         ready = [i for i, a in enumerate(last.actions) if a.undo is UndoState.ready]
@@ -614,12 +652,60 @@ class Assistant:
             # "Hoje" é o dia em que a pessoa pediu, mesmo aprovado depois da meia-noite.
             asked = store.asked_at(proposal_id)
             then = replace(ctx, now=asked)
-            response = self._registry.dispatch(cmd, ctx if then.today == ctx.today else then)
+            then = ctx if then.today == ctx.today else then
+            undo = self._undo_of(then, cmd)
+            response = self._registry.dispatch(cmd, then)
             status = ProposalStatus.done if response.ok else ProposalStatus.failed
             store.set_result(proposal_id, status, response.message)
+            if response.ok and undo and (back := undo(response.data)):
+                self._keep_approved(ctx, store, found, response.message, back)
         turn = store.turn(turn_id)
         assert turn is not None
         return turn
+
+    def _undo_of(self, ctx: Context, cmd: Command) -> Undo | None:
+        module = self._registry.get(cmd.module)
+        info = module.find_action(cmd.action) if module else None
+        try:
+            args = info.args.model_validate(cmd.args) if info else None
+        except ValidationError:  # a própria ação explica o que falta
+            return None
+        return self._undo_for(ctx, cmd.module, cmd.action, args)
+
+    def _keep_approved(
+        self,
+        ctx: Context,
+        store: ConversationStore,
+        found: tuple[Proposal, int, Command],
+        message: str,
+        back: Command,
+    ) -> None:
+        """O que se desfaz entra na conversa como qualquer ação, com o mesmo botão."""
+        proposal, turn_id, cmd = found
+        state = self._state(ctx, back)
+        if state is None:
+            return
+        done = ActionDone(module=cmd.module, action=cmd.action, ok=True, message=message)
+        position = store.add_action(turn_id, proposal.id, done)
+        store.keep_undo(turn_id, position, back, state, ctx.now)
+
+    def decide_all(self, ctx: Context, turn_id: int, approve: bool) -> Turn:
+        """Na ordem dos cartões. Um que não dá certo mostra o motivo e não impede os outros."""
+        store = ConversationStore(ctx.db)
+        store.expire(ctx.now)
+        turn = store.turn(turn_id)
+        pending = [p for p in turn.proposals if p.status is ProposalStatus.pending] if turn else []
+        if not pending:
+            raise JarvisError("Esses pedidos já foram respondidos ou venceram.")
+        for proposal in pending:
+            turn = self.decide(ctx, proposal.id, approve)
+        assert turn is not None
+        return turn
+
+
+def _only_answers(turn: Turn) -> bool:
+    text = turn.user_text
+    return asks_undo(text) or plain_answer(text) is not None or answer_to_all(text) is not None
 
 
 def _stopped(work: _Work) -> str:
@@ -646,6 +732,6 @@ def _with_dates(text: str, ctx: Context) -> str:
 
 
 def _without_marks(messages: list[Message]) -> list[Message]:
-    """`proposal_id` e `position` são anotações nossas; a IA não precisa delas."""
-    marks = {"proposal_id", "position"}
+    """`proposal_id`, `position` e `follow_up` são anotações nossas; a IA não precisa delas."""
+    marks = {"proposal_id", "position", "follow_up"}
     return [{k: v for k, v in message.items() if k not in marks} for message in messages]

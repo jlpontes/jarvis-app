@@ -65,7 +65,7 @@ def build_registry(
     registry.add(focus)
     registry.add(ReviewModule())
     registry.add(TrainingModule())
-    registry.add(DayPlanModule())
+    registry.add(DayPlanModule(registry.dispatch))
     registry.add(OutlookModule())
     registry.add(SearchModule())
     entrance = InboxModule(inbox, registry.dispatch)

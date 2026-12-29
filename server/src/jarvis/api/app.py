@@ -24,6 +24,7 @@ from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import (
     AskArgs,
     AssistantState,
+    DecideAllArgs,
     DecideArgs,
     StopArgs,
     Turn,
@@ -390,6 +391,20 @@ def create_app(
         return Response.success("Aprovado." if args.approve else "Recusado.", turn)
 
     @app.post(
+        "/api/assistant/decide_all",
+        operation_id="assistant_decide_all",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_decide_all(
+        args: DecideAllArgs,
+        ctx: Annotated[Context, Depends(get_context)],
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[Turn]:
+        turn = assistant.decide_all(ctx, args.turn_id, args.approve)
+        return Response.success("Respondido.", turn)
+
+    @app.post(
         "/api/assistant/undo",
         operation_id="assistant_undo",
         tags=["assistente"],
@@ -511,6 +526,7 @@ def create_app(
         "/api/copy": CopyArgs,
         "/api/assistant": AskArgs,
         "/api/assistant/decide": DecideArgs,
+        "/api/assistant/decide_all": DecideAllArgs,
         "/api/assistant/stop": StopArgs,
         "/api/assistant/undo": UndoArgs,
     }

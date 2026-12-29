@@ -150,6 +150,11 @@ class World:
             and all(any(w in self.reply for w in word.split("|")) for word in words)
         )
 
+    @property
+    def planned(self) -> bool:
+        """Só o cartão do plano do dia, que o código monta."""
+        return [action for action, _ in self.proposals] == ["plano.marcar"]
+
     def proposed(self, action: str, word: str) -> bool:
         return len(self.proposals) == 1 and any(
             a == action and word in text.lower() for a, text in self.proposals
@@ -299,8 +304,14 @@ CASES: list[tuple[list[str], Check]] = [
     (["todo dia 10 me lembra de emitir a nota"],
      lambda w: w.task("nota", "2027-01-10") and w.tasks[0].repeat == "todo dia 10"),
     # 1.0.6: plano do dia.
-    (["organiza meu dia de amanhã"], lambda w: w.quiet),
-    (["onde eu encaixo minhas tarefas hoje?"], lambda w: w.quiet),
+    (["organiza meu dia de amanhã"], lambda w: w.quiet or w.planned),
+    (["onde eu encaixo minhas tarefas hoje?"], lambda w: w.quiet or w.planned),
+    # 1.0.40: marcar o plano com um ok, e responder a vários cartões.
+    (["organiza meu dia"], lambda w: w.planned and "cartão" not in w.reply),
+    (["organiza meu dia", "pode"], lambda w: "marcado" in w.reply),
+    (["apaga a tarefa do dentista e a do passaporte", "aprova tudo"],
+     lambda w: {a for a, _ in w.proposals} == {"tarefas.remover"} and len(w.proposals) == 2
+     and w.reply.count("removida") == 2),
     # 1.0.10: posso comprar?
     (["posso comprar um celular de 2 mil em 10x?"],
      lambda w: w.quiet and "200" in w.reply and "não cabe" not in w.reply),

@@ -1,17 +1,30 @@
 """Módulo "plano": encaixa o que falta fazer nas horas livres do dia.
 
-Não grava nada. A pessoa vê a proposta e, se quiser, marca a hora de uma tarefa.
+Propor não grava nada. Com o ok da pessoa, `marcar` põe a hora nas tarefas e os hábitos na agenda.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
-from jarvis.core.command import Response
+from jarvis.core.command import Command, Response
 from jarvis.core.errors import JarvisError
-from jarvis.core.module import Context, Module, action
+from jarvis.core.module import Context, FollowUp, Module, Undo, action
 from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.module import events_between
-from jarvis.modules.dayplan.models import DayProposal, PlanArgs, Slot, SlotKind
+from jarvis.modules.agenda.repository import AgendaRepository
+from jarvis.modules.dayplan.models import (
+    DayProposal,
+    MarkArgs,
+    Marked,
+    MarkSlot,
+    PlanArgs,
+    Slot,
+    SlotKind,
+    TaskBefore,
+    UnmarkArgs,
+)
 from jarvis.modules.focus.repository import FocusRepository
 from jarvis.modules.routine.models import DayItem, Unit
 from jarvis.modules.routine.plan import KEPT, day_plan, level_of
@@ -281,8 +294,11 @@ def propose(ctx: Context, args: PlanArgs) -> DayProposal:
     return DayProposal(date=day, slots=sorted(slots, key=lambda s: s.start), left=left)
 
 
-def _text(data: DayProposal, today: bool) -> str:
-    name = "hoje" if today else f"{WEEKDAYS[data.date.weekday()]}, {data.date:%d/%m}"
+def _day_name(day: date, today: date) -> str:
+    return "hoje" if day == today else f"{WEEKDAYS[day.weekday()]}, {day:%d/%m}"
+
+
+def _text(data: DayProposal, name: str) -> str:
     if not data.slots and not data.left:
         return f"Nada pendente para {name}: o tempo é livre."
     lines = [f"Proposta para {name} (nada foi marcado):"]
@@ -295,8 +311,59 @@ def _text(data: DayProposal, today: bool) -> str:
     return "\n".join(lines)
 
 
+type Dispatch = Callable[[Command, Context], Response[Any]]
+
+
 class DayPlanModule(Module):
     name = "plano"
+
+    def __init__(self, dispatch: Dispatch) -> None:
+        self._dispatch = dispatch
+
+    def follow_up(self, ctx: Context, action: str, data: Any) -> FollowUp | None:
+        if action != "dia" or not isinstance(data, DayProposal):
+            return None
+        slots = [s for s in data.slots if s.proposed and s.id is not None]
+        if not slots:
+            return None
+        args = MarkArgs(
+            date=data.date,
+            slots=[
+                MarkSlot(kind=s.kind, id=s.id or 0, title=s.title, start=s.start, end=s.end)
+                for s in slots
+            ],
+        )
+        return FollowUp(
+            command=Command(module=self.name, action="marcar", args=args.model_dump(mode="json")),
+            title="Marcar este plano",
+            target=_day_name(data.date, ctx.today).capitalize(),
+            changes=[
+                f"{s.start} {s.title}: aviso na hora"
+                if s.kind is SlotKind.task
+                else f"{s.start} às {s.end} {s.title}: na agenda"
+                for s in slots
+            ],
+        )
+
+    def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
+        if action != "marcar":
+            return None
+
+        def back(made: Marked) -> Command | None:
+            if not made.marked:
+                return None
+            sent = made.undo.model_dump(mode="json")
+            return Command(module=self.name, action="desmarcar", args=sent)
+
+        return back
+
+    def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
+        args = UnmarkArgs.model_validate(undo.args)
+        tasks = [TaskRepository(ctx.db).find(t.id) for t in args.tasks]
+        events = [AgendaRepository(ctx.db).find(i) for i in args.events]
+        if not any([*tasks, *events]):
+            return None
+        return {"tasks": [str(t) for t in tasks], "events": [str(e) for e in events]}
 
     @action(
         "dia",
@@ -310,4 +377,84 @@ class DayPlanModule(Module):
     )
     def dia(self, ctx: Context, args: PlanArgs) -> Response[DayProposal]:
         data = propose(ctx, args)
-        return Response.success(_text(data, data.date == ctx.today), data)
+        return Response.success(_text(data, _day_name(data.date, ctx.today)), data)
+
+    @action(
+        "marcar",
+        "Marca o plano do dia: hora nas tarefas, e os hábitos na agenda",
+        args=MarkArgs,
+        result=Marked,
+        for_ai=False,
+    )
+    def marcar(self, ctx: Context, args: MarkArgs) -> Response[Marked]:
+        if args.date < ctx.today:
+            raise JarvisError("Esse dia já passou. Peça um plano novo.")
+        now = f"{ctx.local_now:%H:%M}" if args.date == ctx.today else ""
+        before, events = list[TaskBefore](), list[int]()
+        marked, skipped = list[str](), list[str]()
+        with ctx.db.transaction():  # o plano inteiro, ou nada
+            for slot in args.slots:
+                command = None if slot.start < now else self._command(ctx, args.date, slot)
+                if command is None:
+                    skipped.append(slot.title)
+                    continue
+                if slot.kind is SlotKind.task and (task := TaskRepository(ctx.db).find(slot.id)):
+                    before.append(
+                        TaskBefore(id=task.id, due_date=task.due_date, due_time=task.due_time)
+                    )
+                made = self._run(ctx, command)
+                if slot.kind is SlotKind.habit:
+                    events.append(made.id)
+                marked.append(f"{slot.start} {slot.title}")
+        data = Marked(marked=marked, skipped=skipped, undo=UnmarkArgs(tasks=before, events=events))
+        said = f"Marcado: {', '.join(marked)}." if marked else "Nada para marcar."
+        if skipped:
+            said += f" Ficou de fora, porque mudou ou a hora passou: {', '.join(skipped)}."
+        return Response.success(said, data)
+
+    @action(
+        "desmarcar",
+        "Desfaz um plano marcado: as tarefas voltam ao prazo de antes",
+        args=UnmarkArgs,
+        result=None,
+        for_ai=False,
+    )
+    def desmarcar(self, ctx: Context, args: UnmarkArgs) -> Response[None]:
+        with ctx.db.transaction():
+            for task in args.tasks:
+                if TaskRepository(ctx.db).find(task.id):  # apagada depois: não há o que desfazer
+                    sent = task.model_dump(mode="json")
+                    self._run(ctx, Command(module="tarefas", action="editar", args=sent))
+            for event in args.events:
+                if AgendaRepository(ctx.db).find(event):
+                    self._run(ctx, Command(module="agenda", action="remover", args={"id": event}))
+        return Response.success("O dia voltou a ser como era.", None)
+
+    def _run(self, ctx: Context, command: Command) -> Any:
+        response = self._dispatch(command, ctx)
+        if not response.ok:
+            raise JarvisError(response.message)
+        return response.data
+
+    @staticmethod
+    def _command(ctx: Context, day: date, slot: MarkSlot) -> Command | None:
+        """None = desde a proposta, isto já foi feito, apagado ou ganhou outra hora."""
+        if slot.kind is SlotKind.task:
+            task = TaskRepository(ctx.db).find(slot.id)
+            if task is None or task.done or (task.due_date == day and task.due_time):
+                return None
+            sent: dict[str, Any] = {"id": task.id, "due_time": slot.start}
+            if task.due_date != day:
+                sent["due_date"] = day.isoformat()
+            return Command(module="tarefas", action="editar", args=sent)
+        if slot.kind is not SlotKind.habit or plain(slot.title) in {
+            plain(e.title) for e in events_between(ctx, day, day) if e.start_time
+        }:
+            return None
+        sent = {
+            "title": slot.title,
+            "date": day.isoformat(),
+            "start_time": slot.start,
+            "end_time": slot.end,
+        }
+        return Command(module="agenda", action="criar", args=sent)

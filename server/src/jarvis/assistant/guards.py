@@ -406,6 +406,12 @@ _SOME = "|".join(word for word in NUMBER_WORDS if word not in ("um", "uma"))
 _HOUR_SAID = re.compile(rf"\d|\b(?:meio dia|meio-dia|meia|{_SOME})\b")
 
 
+_MISSED = re.compile(
+    r"\bfalt(?:ei|ou|ar|ando|as?)\b|\bnao (?:\w+ ){0,3}(?:fui|ir|vou)\b"
+    r"|\b(?:perdi|matei|cabulei|pulei)\b"
+)
+
+
 def mistake_in(
     args: BaseModel, now: datetime, said: str = "", earlier: Iterable[str] = ()
 ) -> str | None:
@@ -428,6 +434,16 @@ def mistake_in(
         )
     if type(args) is NewBillArgs and said and not _says_day(args.day, [said, *earlier], now.date()):
         return "a pessoa não disse o dia do vencimento. Pergunte, sem cadastrar nada"
+    if (
+        isinstance(args, AbsenceArgs)
+        and args.missed
+        and said
+        and not any(_MISSED.search(plain(text)) for text in (said, *earlier))
+    ):
+        return (
+            "a pessoa não disse que faltou. Se ela só contou que o dia tem aula, isso muda o modo:"
+            " use rotina_modo"
+        )
     if isinstance(args, AbsenceArgs) and (wrong := _other_absence(args, said, now.date())):
         return wrong
     if isinstance(args, RemindArgs) and args.time is None and not _STOP.search(plain(said)):
@@ -814,3 +830,34 @@ def plain_answer(text: str) -> bool | None:
     if words in _NO:
         return False
     return None
+
+
+_ALL = r"(?:tudo|todos|todas|os dois|as duas)"
+_YES_ALL = re.compile(
+    rf"(?:(?:sim|ok|pode|aprova|aprovo|aprovar|confirma|confirmo)(?: (?:para|pra))? )+{_ALL}"
+)
+_NO_ALL = re.compile(rf"(?:(?:nao|recusa|recuso|recusar|cancela)(?: (?:para|pra))? )+{_ALL}")
+
+
+def answer_to_all(text: str) -> bool | None:
+    """ "Aprova tudo" ou "recusa todos", sem mais nada. Um "sim" seco com vários cartões não diz
+    qual, e apagar o errado não tem volta."""
+    words = " ".join(re.sub(r"[^\w\s]", " ", plain(text)).split())
+    if _YES_ALL.fullmatch(words):
+        return True
+    return False if _NO_ALL.fullmatch(words) else None
+
+
+_ASKS_PLAN = re.compile(
+    r"\b(?:organiz|planej|arrum)\w*\b.{0,20}\b(?:dia|manha|tarde|noite|amanha)\b"
+    r"|\bencaix\w+\b.{0,30}\b(?:taref\w+|habito\w*|dia)\b"
+)
+_PLAN_HOUR = re.compile(r"\b\d{1,2}(?::\d{2}|h(?:\d{2})?)\b")
+
+
+def invented_plan(reply: str, said: str) -> bool:
+    """Um plano para o dia da pessoa sem ter consultado nada: ela seguiria um dia que não leva em
+    conta a agenda dela. Perguntar "o de hoje ou o de amanhã?" pode."""
+    if not _ASKS_PLAN.search(plain(said)):
+        return False
+    return "?" not in reply or len(_PLAN_HOUR.findall(reply)) >= 2
