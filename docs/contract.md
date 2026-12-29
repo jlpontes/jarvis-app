@@ -13,7 +13,8 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 |---|---|---|---|
 | `GET /api/health` | não | ✅ M0 | `{status, version}` (fora do formato `Response`) |
 | `POST /api/login` | não | ✅ M1 | `{password}` → cookie de sessão |
-| `POST /api/logout` | não | ✅ M1 | apaga o cookie |
+| `POST /api/logout` | não | ✅ M1 | apaga o cookie; desde a 1.0.36, uma cópia dele também deixa de valer |
+| `POST /api/logout/all` | sim | ✅ 1.0.36 | encerra a sessão em todos os aparelhos, inclusive neste |
 | `GET /api/me` | sim | ✅ M1 | `data: {method: "session" \| "token"}` |
 | `GET /api/modules` | sim | ✅ M1 | módulos, ações e o JSON Schema de argumentos e resultado |
 | `POST /api/{modulo}/{acao}` | sim | ✅ M1 | corpo = argumentos; resposta = `Response` |
@@ -41,6 +42,7 @@ Toda resposta em `/api` (menos `health` e o arquivo de `copy`), de sucesso **ou 
 | Status | Quando | `ok` |
 |---|---|---|
 | 200 | deu certo | `true` |
+| 413 | corpo grande demais: 1 MB, ou 12 MB nas rotas que recebem arquivo | `false` |
 | 400 | entrada inválida (JSON, campo faltando, tipo errado) ou erro de regra ("Tarefa #9 não encontrada") | `false` |
 | 401 | sem login, cookie inválido ou expirado, token errado, senha errada no login | `false` |
 | 404 | módulo, ação ou rota desconhecidos | `false` |
@@ -423,6 +425,18 @@ workouts, tasks_done, learnings, diary_days, ideas: [{category, total_cents, usu
 - O normal é a média de até 3 meses completos antes daquele, e só vale com 2 ou mais.
 - `places`: fora o que é de uma conta fixa. `ideas`: categorias sem limite, 30% e R$ 50 acima do normal; no máximo duas.
 - `invested_cents` não conta o saldo de um investimento cadastrado no próprio mês. `earned_cents` é uma estimativa.
+
+## Módulo `atividade`
+
+O registro do que mudou. Uma linha por ação que deu certo e não é só consulta; uma ação que chama outras conta uma vez. Fica por um ano.
+Não é ferramenta da IA.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `listar` | `{limit? = 50, before?, source?}` | `{id, at, source, module, action, summary}[]`, do mais novo para o mais antigo; `before` = continua a partir deste `id` |
+
+`source`: `screen`, `chat`, `terminal`, `shortcut` (com o token) ou `auto` (segundo plano). Em `memoria` e `revisao`, `summary` diz só o que foi
+feito, sem o texto da pessoa.
 
 ## Módulo `entrada`
 

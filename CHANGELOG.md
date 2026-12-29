@@ -2,6 +2,17 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.36 (2026-12-29)
+
+A fundação da 2.0.
+
+- **Atividade.** No sino → Atividade: tudo o que mudou no Jarvis, quando e por onde (tela, conversa, terminal, atalho ou ele sozinho). Apagar a
+  conversa não apaga esse registro. Da memória e do diário aparece só que algo mudou, sem o texto.
+- **A conversa não perde o que fez.** Se o computador desligar no meio de uma resposta, na volta ela mostra o que já tinha sido feito, com o
+  Desfazer.
+- **Sair é sair.** Uma sessão encerrada não volta a valer, e dá para sair de todos os aparelhos de uma vez, se perder o celular.
+- **Mais fechado:** o Jarvis recusa pedidos grandes demais antes de ler tudo, e a documentação técnica não abre mais em produção.
+
 ## 1.0.35 (2026-12-29)
 
 Faturas que dá para confiar.
