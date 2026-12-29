@@ -4,7 +4,8 @@ Só entra o que ela disse, e tudo aparece numa tela, para corrigir ou apagar.
 """
 
 import re
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, ClassVar
 
 from jarvis.core.command import Command, Response
 from jarvis.core.database import Database
@@ -58,6 +59,11 @@ def _refuse_secret(text: str) -> None:
 
 class MemoryModule(Module):
     name = "memoria"
+    private: ClassVar[Mapping[str, str]] = {  # "esquecer" não pode deixar o fato no registro
+        "guardar": "Algo novo na memória.",
+        "editar": "Algo corrigido na memória.",
+        "esquecer": "Algo esquecido.",
+    }
 
     def init(self, db: Database) -> None:
         for version, sql in enumerate(migrations.ALL, start=1):

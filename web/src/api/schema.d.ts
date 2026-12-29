@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/logout/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout All
+         * @description Para um aparelho perdido: todos precisam da senha de novo, inclusive este.
+         */
+        post: operations["logout_all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -2383,6 +2403,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/atividade/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** O que mudou no Jarvis, do mais novo para o mais antigo, e por onde o pedido chegou */
+        post: operations["atividade_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avisos/resumo": {
         parameters: {
             query?: never;
@@ -2689,6 +2726,23 @@ export interface components {
             result_schema: {
                 [key: string]: components["schemas"]["JsonValue"];
             };
+        };
+        /** Activity */
+        Activity: {
+            /** Id */
+            id: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            source: components["schemas"]["Source"];
+            /** Module */
+            module: string;
+            /** Action */
+            action: string;
+            /** Summary */
+            summary: string;
         };
         /** AddTaskArgs */
         AddTaskArgs: {
@@ -4179,15 +4233,6 @@ export interface components {
             /** Lançamento */
             transaction_id: number;
         };
-        /** ListArgs */
-        ListArgs: {
-            /**
-             * Procurar
-             * @description Vazio = tudo
-             * @default
-             */
-            text: string;
-        };
         /** ListTasksArgs */
         ListTasksArgs: {
             /**
@@ -5580,6 +5625,18 @@ export interface components {
             /** Data */
             data?: components["schemas"]["AccountImport"][] | null;
         };
+        /** Response[list[Activity]] */
+        Response_list_Activity__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Activity"][] | null;
+        };
         /** Response[list[Attendance]] */
         Response_list_Attendance__: {
             /**
@@ -5971,6 +6028,12 @@ export interface components {
          * @enum {string}
          */
         SlotKind: "event" | "routine" | "habit" | "task";
+        /**
+         * Source
+         * @description Por onde o pedido chegou.
+         * @enum {string}
+         */
+        Source: "screen" | "chat" | "terminal" | "shortcut" | "auto";
         /** StartArgs */
         StartArgs: {
             /**
@@ -6524,6 +6587,18 @@ export interface components {
          * @enum {string}
          */
         jarvis__modules__accounts__models__LineKind: "counts" | "card" | "saved" | "own";
+        /** ListArgs */
+        jarvis__modules__activity__module__ListArgs: {
+            /**
+             * Quantos
+             * @default 50
+             */
+            limit: number;
+            /** Antes do id */
+            before?: number | null;
+            /** Por onde */
+            source?: components["schemas"]["Source"] | null;
+        };
         /**
          * EditArgs
          * @description Só os campos enviados mudam. Um que se repete muda em todas as semanas.
@@ -6612,6 +6687,15 @@ export interface components {
             /**
              * O quê
              * @description Uma frase que faça sentido sozinha, ex.: a vaga é a 37
+             */
+            text: string;
+        };
+        /** ListArgs */
+        jarvis__modules__memory__models__ListArgs: {
+            /**
+             * Procurar
+             * @description Vazio = tudo
+             * @default
              */
             text: string;
         };
@@ -6744,6 +6828,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_NoneType_"];
+                };
+            };
+        };
+    };
+    logout_all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoneType_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -10266,7 +10388,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ListArgs"];
+                "application/json": components["schemas"]["jarvis__modules__memory__models__ListArgs"];
             };
         };
         responses: {
@@ -12461,6 +12583,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Setup_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    atividade_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["jarvis__modules__activity__module__ListArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Activity__"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

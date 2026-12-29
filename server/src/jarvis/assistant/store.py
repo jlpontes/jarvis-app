@@ -56,6 +56,8 @@ CREATE TABLE assistant_undos (
 
 ALL = [V1, V2]
 PROPOSAL_LIFETIME = timedelta(hours=24)
+INTERRUPTED = "Parei no meio desta resposta. O que já tinha feito está abaixo."
+UNSURE = "O Jarvis parou no meio desta ação. Confira se ela aconteceu antes de pedir de novo."
 
 
 def _stamp(moment: datetime) -> str:
@@ -94,6 +96,10 @@ class ConversationStore:
             )
         return int(cursor.lastrowid or 0)
 
+    def save_progress(self, turn_id: int, actions: list[ActionDone], trace: list[Message]) -> None:
+        """A cada ação feita: se o Jarvis parar agora, a conversa ainda sabe o que ele fez."""
+        self.finish_turn(turn_id, "", actions, trace)
+
     def finish_turn(
         self, turn_id: int, reply: str, actions: list[ActionDone], trace: list[Message]
     ) -> None:
@@ -106,6 +112,23 @@ class ConversationStore:
                     json.dumps(trace, ensure_ascii=False),
                     turn_id,
                 ),
+            )
+
+    def recover(self) -> None:
+        """Na subida: o que ficou pela metade porque o Jarvis parou no meio de uma resposta."""
+        with self._db.transaction():
+            self._db.execute(
+                "DELETE FROM assistant_turns WHERE reply = '' AND actions = '[]' AND NOT EXISTS"
+                " (SELECT 1 FROM assistant_proposals p WHERE p.turn_id = assistant_turns.id)"
+            )
+            self._db.execute(
+                "UPDATE assistant_turns SET reply = ? WHERE reply = ''", (INTERRUPTED,)
+            )
+            # Aprovado, mas sem resultado: não dá para saber se a ação terminou.
+            self._db.execute(
+                "UPDATE assistant_proposals SET status = 'failed', result = ?"
+                " WHERE status = 'done' AND result IS NULL",
+                (UNSURE,),
             )
 
     def drop_turn(self, turn_id: int) -> None:

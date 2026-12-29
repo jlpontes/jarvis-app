@@ -18,6 +18,7 @@ from jarvis import __version__
 from jarvis.api.auth import Auth, AuthMethod
 from jarvis.api.errors import ApiError, install_error_handlers
 from jarvis.api.headers import SecurityHeaders
+from jarvis.api.limits import BodyLimit
 from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn, UndoArgs
@@ -26,6 +27,7 @@ from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.core import backup as backups
+from jarvis.core.activity import Source
 from jarvis.core.command import Command, ErrorResponse, Response
 from jarvis.core.config import Environment, Settings, get_settings
 from jarvis.core.database import Database
@@ -41,6 +43,7 @@ from jarvis.voice.audio import MAX_BYTES
 from jarvis.voice.transcriber import Transcriber, WhisperTranscriber
 
 log = logging.getLogger(__name__)
+_TRANSCRIBE = "/api/voice/transcribe"
 
 
 class Health(BaseModel):
@@ -112,7 +115,7 @@ def _action_endpoint(
     registry: ModuleRegistry,
     module: str,
     info: ActionInfo,
-    get_context: Callable[[], Generator[Context]],
+    get_context: Callable[..., Generator[Context]],
     authenticate: Callable[..., AuthMethod],
 ) -> Callable[..., JSONResponse]:
     """Cria a função de uma rota POST /api/{module}/{action} com o corpo tipado."""
@@ -182,6 +185,8 @@ def create_app(
         with Database.open(settings.db_path) as db:
             registry.init_all(db)  # migrations, uma vez na subida
             ConversationStore.init(db)
+            ConversationStore(db).recover()
+        auth.load()
         notices, agenda = registry.get("avisos"), registry.get("agenda")
         investments = registry.get("investimentos")
         loops: list[Loop] = []
@@ -206,15 +211,36 @@ def create_app(
         for loop in loops:
             loop.stop()
 
-    app = FastAPI(title="Jarvis", version=__version__, lifespan=lifespan)
+    # O Swagger carrega código de um CDN: útil para desenvolver, fora de lugar em produção.
+    docs = settings.env is not Environment.production
+    app = FastAPI(
+        title="Jarvis",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
+    files = {
+        f"/api/{module.name}/{info.name}"
+        for module in registry.list()
+        for info in module.actions()
+        if info.args.model_fields.keys() & {"content", "backup"}  # recebem um arquivo
+    }
+    app.add_middleware(
+        BodyLimit,
+        large=files | {f"/api/assistant/{n}" for n in ("receipt", "payslip")} | {_TRANSCRIBE},
+    )
     app.add_middleware(SecurityHeaders)
     app.add_middleware(GZipMiddleware, minimum_size=1000)  # o celular baixa um terço
     auth = Auth(settings)
 
-    def get_context() -> Generator[Context]:
+    def get_context(request: Request) -> Generator[Context]:
         """Uma conexão por requisição, fechada no fim."""
+        by_token = "authorization" in request.headers
+        source = Source.shortcut if by_token else Source.screen
         with Database.open(settings.db_path) as db:
-            yield Context.create(db, settings.zone)
+            yield Context.create(db, settings.zone, source=source)
 
     authenticate = auth.authenticate
 
@@ -248,9 +274,17 @@ def create_app(
         return Response.success("Login feito.", None)
 
     @app.post("/api/logout", operation_id="logout", tags=["sessão"])
-    def logout(response: HttpResponse) -> Response[None]:
-        auth.end_session(response)
+    def logout(request: Request, response: HttpResponse) -> Response[None]:
+        auth.end_session(request, response)
         return Response.success("Você saiu.", None)
+
+    @app.post("/api/logout/all", operation_id="logout_all", tags=["sessão"], responses=_ERRORS)
+    def logout_all(
+        response: HttpResponse, _: Annotated[AuthMethod, Depends(authenticate)]
+    ) -> Response[None]:
+        """Para um aparelho perdido: todos precisam da senha de novo, inclusive este."""
+        auth.end_all_sessions(response)
+        return Response.success("Você saiu de todos os aparelhos.", None)
 
     @app.get("/api/me", operation_id="me", tags=["sessão"], responses=_ERRORS)
     def me(method: Annotated[AuthMethod, Depends(authenticate)]) -> Response[Me]:
@@ -419,7 +453,7 @@ def create_app(
         return Response.success("Confira antes de salvar.", payslip)
 
     @app.post(
-        "/api/voice/transcribe",
+        _TRANSCRIBE,
         operation_id="voice_transcribe",
         tags=["voz"],
         responses=_ERRORS,

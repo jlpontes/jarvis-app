@@ -1107,3 +1107,18 @@ test('PDF: o comprovante vira o rascunho de um lançamento', async ({ page }) =>
   await expect(sheet.getByLabel('Valor (R$)')).toHaveValue('47,80')
   await expect(sheet.getByAltText('Comprovante enviado')).toBeVisible()
 })
+
+test('atividade: o que mudou aparece, e sair de todos os aparelhos pede a senha de novo', async ({ page }) => {
+  const title = `Regar a planta ${Date.now()}`
+  await login(page)
+  await open(page, 'Tarefas')
+  await page.getByLabel('Nova tarefa').fill(title)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('checkbox', { name: `Concluir “${title}”` })).toBeEnabled()
+  await page.goto('/atividade')
+  await expect(page.getByRole('heading', { name: 'Atividade', level: 1 })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: title })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Sair de todos os aparelhos' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sair de todos os aparelhos' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+})

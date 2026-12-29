@@ -63,6 +63,7 @@ export type HitKind = Schemas['HitKind']
 export type SetupStep = Schemas['Step']
 export type Suggestion = Schemas['Suggestion']
 export type Turn = Schemas['Turn']
+export type Activity = Schemas['Activity']
 export type Proposal = Schemas['Proposal']
 export type ActionDone = Schemas['ActionDone']
 export type AssistantState = Schemas['AssistantState']
@@ -238,6 +239,11 @@ export async function login(password: string, fetchImpl: Fetch = fetch): Promise
 
 export async function logout(fetchImpl: Fetch = fetch): Promise<void> {
   await request('/api/logout', { method: 'POST' }, fetchImpl)
+}
+
+/** Encerra a sessão em todos os aparelhos, inclusive neste. */
+export async function logoutAll(fetchImpl: Fetch = fetch): Promise<void> {
+  await request('/api/logout/all', { method: 'POST' }, fetchImpl)
 }
 
 /** `true` se há sessão válida, `false` se a API respondeu 401. Outros erros sobem. */

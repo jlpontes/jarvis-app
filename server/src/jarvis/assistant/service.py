@@ -2,7 +2,7 @@
 
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from pydantic import ValidationError
@@ -37,6 +37,7 @@ from jarvis.assistant.tools import (
     tool_map,
     tool_schema,
 )
+from jarvis.core.activity import Source
 from jarvis.core.command import Command
 from jarvis.core.dates import date_notes, weekdays_in
 from jarvis.core.errors import JarvisError, friendly_validation_message
@@ -146,6 +147,7 @@ class Assistant:
     def ask(self, ctx: Context, text: str, *, spoken: bool = False) -> Turn:
         if self._model is None:
             raise JarvisError("A conversa está desligada: defina JARVIS_AI_MODEL no .env.")
+        ctx = replace(ctx, source=Source.chat)
         store = ConversationStore(ctx.db)
         store.expire(ctx.now)
         previous = store.recent(MEMORY_TURNS)
@@ -173,9 +175,12 @@ class Assistant:
                 raise
             # Algo já foi feito: a pessoa precisa saber, mesmo sem a frase final da IA.
             reply = f"Fiz o que está abaixo, mas parei no meio. {exc.message}"
-        except BaseException:
-            store.drop_turn(work.turn_id)
-            raise
+        except Exception:
+            if not work.actions and not work.proposed:
+                store.drop_turn(work.turn_id)
+                raise
+            log.exception("A resposta parou no meio.")
+            reply = "Fiz o que está abaixo, mas parei no meio por um erro meu. Veja o log."
         store.finish_turn(work.turn_id, reply, work.actions, work.trace)
         turn = store.turn(work.turn_id)
         if turn is None:  # a conversa foi apagada enquanto a IA pensava
@@ -244,7 +249,10 @@ class Assistant:
                 }
             )
             for call in answer.tool_calls:
+                done = len(work.actions)
                 work.trace.append(self._run(ctx, store, call, work))
+                if len(work.actions) > done:
+                    store.save_progress(work.turn_id, work.actions, work.trace)
         if work.corrected and not work.changed:
             return self._nothing_done(work)
         return self._fallback(work)
@@ -536,6 +544,7 @@ class Assistant:
         return f"Desfeito. {response.message}"
 
     def undo(self, ctx: Context, turn_id: int, position: int) -> tuple[str, Turn]:
+        ctx = replace(ctx, source=Source.chat)
         store = ConversationStore(ctx.db)
         store.expire(ctx.now)
         message = self._undo(ctx, store, turn_id, position)
@@ -544,6 +553,7 @@ class Assistant:
         return message, turn
 
     def decide(self, ctx: Context, proposal_id: int, approve: bool) -> Turn:
+        ctx = replace(ctx, source=Source.chat)
         store = ConversationStore(ctx.db)
         store.expire(ctx.now)
         found = store.proposal(proposal_id)
@@ -556,7 +566,7 @@ class Assistant:
         if approve:
             # "Hoje" é o dia em que a pessoa pediu, mesmo aprovado depois da meia-noite.
             asked = store.asked_at(proposal_id)
-            then = Context.create(ctx.db, ctx.tz, asked)
+            then = replace(ctx, now=asked)
             response = self._registry.dispatch(cmd, ctx if then.today == ctx.today else then)
             status = ProposalStatus.done if response.ok else ProposalStatus.failed
             store.set_result(proposal_id, status, response.message)

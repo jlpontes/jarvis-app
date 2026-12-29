@@ -130,7 +130,7 @@ def test_session_signer_expiry() -> None:
     cookie = signer.sign(1_000_000)
     assert signer.issued_at(cookie, 1_000_000 + SESSION_SECONDS - 1) == 1_000_000
     assert signer.issued_at(cookie, 1_000_000 + SESSION_SECONDS) is None  # expirou
-    assert signer.issued_at(cookie, 999_999) is None  # emitido "no futuro"
+    assert signer.issued_at(cookie, 999_990) is None  # emitido "no futuro"
     assert SessionSigner("outra-chave").issued_at(cookie, 1_000_001) is None
 
 

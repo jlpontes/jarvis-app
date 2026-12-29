@@ -22,6 +22,7 @@ from typing import Any, TextIO, get_args
 from pydantic.fields import FieldInfo
 
 from jarvis.core import backup as backups
+from jarvis.core.activity import Source
 from jarvis.core.command import Command
 from jarvis.core.config import Settings, get_settings
 from jarvis.core.database import Database
@@ -237,7 +238,8 @@ def main(
 
         with Database.open(settings.db_path) as db:
             registry.init_all(db)
-            response = registry.dispatch(cmd, Context.create(db, settings.zone))
+            ctx = Context.create(db, settings.zone, source=Source.terminal)
+            response = registry.dispatch(cmd, ctx)
     except JarvisError as exc:
         print(f"Erro: {exc.message}", file=err)
         return 1

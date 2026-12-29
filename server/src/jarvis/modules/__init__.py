@@ -8,6 +8,7 @@ from pydantic import SecretStr
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.accounts.module import AccountsModule
 from jarvis.modules.accounts.repository import AccountsRepository
+from jarvis.modules.activity.module import ActivityModule
 from jarvis.modules.agenda.module import AgendaModule
 from jarvis.modules.cards.module import CardsModule
 from jarvis.modules.cards.repository import CardsRepository
@@ -71,6 +72,7 @@ def build_registry(
     registry.add(MonthModule())
     registry.add(SuggestionsModule(registry.dispatch, [entrance.offers, month_closed]))
     registry.add(SetupModule(registry.dispatch))
+    registry.add(ActivityModule())
     mac = MacModule(mac_bin, notifier_app)
     registry.add(NoticesModule(mac.notify, [focus.notices, routine.notices]))
     registry.add(mac)

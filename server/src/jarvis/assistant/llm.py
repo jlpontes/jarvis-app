@@ -13,6 +13,8 @@ from jarvis.core.errors import JarvisError
 
 log = logging.getLogger(__name__)
 
+CONTEXT = 16384  # tokens; instruções e ferramentas já usam uns 10 mil
+NEARLY_FULL = CONTEXT - 1500
 KEEP_ALIVE = "15m"  # depois disso o Ollama libera a memória do Mac
 
 type Message = dict[str, Any]
@@ -149,9 +151,13 @@ class OllamaModel:
             "think": False,  # pensar em voz alta deixa a resposta lenta e não ajudou aqui
             "keep_alive": KEEP_ALIVE,
             # num_predict: às vezes o modelo entra em repetição; sem limite, só para no timeout.
-            "options": {"num_ctx": 16384, "num_predict": 800},
+            "options": {"num_ctx": CONTEXT, "num_predict": 800},
         }
         payload = self._post_until_readable(body)
+        used = payload.get("prompt_eval_count")
+        if isinstance(used, int) and used > NEARLY_FULL:
+            # Acima do limite, o Ollama corta o começo da conversa sem avisar.
+            log.warning("A conversa ocupa %d de %d tokens da IA.", used, CONTEXT)
         message: dict[str, Any] = payload.get("message") or {}
         return ModelReply(
             text=_BOLD.sub(r"\1", _LEAK.sub("", str(message.get("content") or ""))).strip(),
@@ -172,7 +178,7 @@ class OllamaModel:
         }
         for temperature in (0, 0.4):
             # O mesmo num_ctx da conversa: outro valor faria o Ollama carregar o modelo de novo.
-            options = {"num_ctx": 16384, "num_predict": limit, "temperature": temperature}
+            options = {"num_ctx": CONTEXT, "num_predict": limit, "temperature": temperature}
             try:
                 message: dict[str, Any] = self._post({**body, "options": options})["message"]
                 answer = json.loads(message["content"])
