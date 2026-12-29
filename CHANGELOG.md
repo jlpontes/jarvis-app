@@ -2,6 +2,18 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.34 (2026-12-29)
+
+Holerite, fatura e comprovante em PDF.
+
+- **Mande o PDF pelo clipe da Conversa** ou deixe na pasta `Jarvis-entrada`: o Jarvis descobre o que é e abre a tela certa.
+- **PDF com senha:** ele pede a senha, usa só para abrir e não a guarda.
+- **Fatura em PDF:** compras, parcelas, estornos e vencimento. A soma das linhas é comparada com o total escrito na fatura; se não bate, a
+  tela avisa e vale o total escrito.
+- **Holerite em PDF ou foto:** em Finanças → Salário → Preencher com o holerite. A IA do computador copia as linhas, o Jarvis confere se elas
+  somam o líquido, e você confirma antes de guardar.
+- **O extrato da conta em PDF ainda não é lido:** use CSV, Excel ou OFX.
+
 ## 1.0.33 (2026-12-29)
 
 Uma cópia do Jarvis que pode ficar fora do computador.

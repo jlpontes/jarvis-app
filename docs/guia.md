@@ -10,7 +10,7 @@ Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, con
 | Para | Diga |
 |---|---|
 | Renda | "meu salário é 5200 e cai todo dia 5" |
-| Salário bruto | "meu bruto é 8 mil, 40 horas por semana", ou **Finanças → Lançar → Receita → Configurar**, com os descontos e as horas extras |
+| Salário bruto | mande o holerite (PDF ou foto) em **Finanças → Salário**, diga "meu bruto é 8 mil, 40 horas por semana", ou use **Finanças → Lançar → Receita → Configurar**, com os descontos e as horas extras |
 | Contas | "pago 1200 de aluguel dia 10 e 95 de celular dia 15" |
 | Aulas | "tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho" |
 | Hábitos | "quero ir na academia 3 vezes por semana", "quero começar a correr 2x por semana" |
@@ -20,6 +20,7 @@ Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, con
 | Você | "lembra que eu calço 42", "o aniversário da minha mãe é 12 de março" |
 
 Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deixe os arquivos na pasta `Jarvis-entrada`.
+A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da **Conversa**. O extrato da conta, só em CSV, Excel ou OFX.
 
 ## No dia a dia
 

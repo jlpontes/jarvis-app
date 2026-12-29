@@ -24,6 +24,7 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois; 400 se aquilo mudou desde então |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
 | `POST /api/assistant/receipt` | sim | ✅ 1.0.9 | corpo com a imagem (JPEG, PNG ou WebP, até 8 MB) → `Receipt`: rascunho de lançamento; nada é gravado. `null` = não deu para ler; `sideways` = a foto está de lado, nada foi aproveitado |
+| `POST /api/assistant/payslip` | sim | ✅ 1.0.34 | corpo com o holerite (PDF sem senha ou imagem, até 8 MB) → `Payslip`: rascunho do salário; nada é gravado. `checked` = as linhas somam o líquido; `usual: false` = tem férias, 13º ou bônus; `sideways` como em `receipt` |
 | `POST /api/voice/transcribe` | sim | ✅ 0.4.0 | corpo `audio/wav` (mono, 16 bits, 16 kHz, até 60 s) → `{text}` |
 | `POST /api/assistant/clear` | sim | ✅ 0.1.0 | apaga a conversa (não mexe em tarefas nem finanças) |
 
@@ -241,7 +242,7 @@ Só leitura do backup JSON do GymApp (formatos 1 a 3). O id do treino é o de l�
 
 ## Módulo `faturas`
 
-Lê o arquivo que o banco exporta. `content` é o arquivo em base64 (até 3 MB); nada dele fica guardado além
+Lê o arquivo que o banco exporta (CSV, XLSX, OFX ou PDF sem senha). `content` é o arquivo em base64 (até 8 MB); nada dele fica guardado além
 das linhas. Uma fatura é única por cartão e vencimento. Se mais da metade das linhas já está
 em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou vencimento.
 
@@ -260,6 +261,8 @@ nos próximos meses, e o estorno acompanha o lugar.
 
 `total_cents` é o que há para pagar: tudo menos `previous` e `payment`, ou o valor de `corrigir_total`. `counted_cents` é sempre a
 soma do arquivo, e `pending_cents` é o que ele diz que ficou do mês anterior, fora do total.
+Num PDF, `stated_cents` da prévia é o total escrito na fatura (`null` = não achado). Se ele for diferente da soma, `importar` já o guarda como
+`corrigir_total`.
 
 ## Módulo `salario`
 
@@ -270,9 +273,9 @@ Do bruto ao líquido. Tudo é estimativa, menos `actual_cents`; nada vira lança
 | `ver` | `{month?}` | `{current, paid, fixed_income, pension_plan}`; `current: null` = falta informar o bruto |
 | `definir` | `{gross?, weekly_hours?, taxed?, dependents?, pension_percent? ou pension?, other?, pays_extra?, extra_rate?, from_month?}` | como `ver`; só os campos enviados mudam, e valem desse mês em diante. Na primeira vez, `gross` e `weekly_hours` são obrigatórios |
 | `mes` | `{month?, worked?, expected?, special?, actual?}` | como `ver`; `null` volta ao cálculo automático |
-
 | `simular` | como `definir`, com `gross` e `weekly_hours` | o mês calculado, sem guardar nada |
 | `receita` | como `definir`, mais `{day, name? = "Salário", category?, bill?}` | como `ver`; guarda o salário e cria a receita fixa com o líquido, ou atualiza a `bill`. Não é ferramenta da IA |
+| `holerite` | como `definir`, mais `{month?, actual?}` | como `ver`; guarda o combinado e o que caiu no mês, de uma vez. Não é ferramenta da IA |
 
 `fixed_income` é a receita ligada por `receita`; sem ligação, a que tem "salário" no nome. `pension_plan` é o aporte automático da
 previdência, quando há exatamente uma.
@@ -427,9 +430,10 @@ e parados há 5 segundos. Backups do GymApp (`.json`) são importados sozinhos, 
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas e os extratos (`.csv`, `.xlsx`, `.ofx`) que esperam |
+| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas, os extratos e os holerites (`.csv`, `.xlsx`, `.ofx`, `.pdf`) que esperam |
 | `abrir` | `{name}` | `{name, content}`, com `content` em base64 |
 | `guardar` | `{name}` | como `listar`; move o arquivo para `Lidos` |
+| `reconhecer` | `{content, password?}` | `{kind, content, page}`: o PDF sem senha e a primeira página em PNG, os dois em base64. `kind`: `payslip`, `card`, `account`, `receipt`, `scan` (só imagem) ou `locked` (falta a senha; `content` e `page` vazios). Senha errada é 400. Nada é gravado. Não é ferramenta da IA |
 
 ## Módulo `planejamento`
 
