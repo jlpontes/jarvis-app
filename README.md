@@ -11,11 +11,12 @@ escreve ou fala sai dele. A única consulta automática à internet é a do CDI 
 | **Quando o dia muda** | modos (normal, aula, viagem, caótico, fim de semana) trocam a meta sem quebrar o hábito |
 | **À noite** | fecha o dia com um botão: os hábitos que faltavam e uma linha sobre ele |
 | **Quando ele percebe algo** | feriado, aula nova, tarefas para trás: oferece resolver com um toque |
-| **Quando você paga algo** | lê a foto ou o print do comprovante e preenche o lançamento para você conferir |
+| **Quando você paga algo** | lê a foto, o print ou o PDF do comprovante e preenche o lançamento para você conferir |
 | **Quando você conta algo** | guarda ("a minha vaga é a 37", o aniversário da mãe) e usa depois; você vê e apaga tudo |
 | **Antes de comprar** | diz se cabe, à vista ou parcelado, e quanto deve sobrar no mês |
-| **Quando a fatura fecha** | lê o CSV ou o Excel do banco: para onde foi, o que dá para cortar e as parcelas dos próximos meses |
+| **Quando a fatura fecha** | lê o PDF, o CSV ou o Excel do banco: para onde foi, o que dá para cortar e as parcelas dos próximos meses |
 | **Quando o mês passou** | lê o extrato da conta: salário, Pix e boletos entram de uma vez, sem repetir o que você já lançou |
+| **Quando sai o holerite** | lê o PDF ou a foto, confere se as linhas somam o líquido e preenche o salário para você confirmar |
 | **Quando o dinheiro rende** | estima os investimentos pelo CDI do dia e acerta a conta quando você informa o saldo real |
 | **No domingo** | revisão da semana: o que você manteve, aprendeu e quer para a próxima |
 | **A qualquer hora** | `⌘K` abre, procura e pede; `⌘J` ouve você |
@@ -100,7 +101,8 @@ uv run jarvis tarefas feito '#1'        # ou só 1 (no zsh, '#' precisa de aspas
 uv run jarvis tarefas editar 1 --due-date ""   # "" apaga o campo
 uv run jarvis import-cpp-tasks          # copia, só lendo, as tarefas de ~/.jarvis/jarvis.db
 uv run jarvis backup                    # backup consistente em $JARVIS_DATA_DIR/backups
-uv run jarvis restore ARQUIVO.db        # troca o banco pelo backup (guarda o atual antes)
+uv run jarvis backup --copia PASTA      # cópia cifrada, para guardar fora do computador
+uv run jarvis restore ARQUIVO           # troca o banco pelo backup ou pela cópia (guarda o atual antes)
 ```
 
 O CLI usa o mesmo banco da API (`$JARVIS_DATA_DIR/jarvis.db`).
@@ -127,7 +129,8 @@ O CLI usa o mesmo banco da API (`$JARVIS_DATA_DIR/jarvis.db`).
 | `make install` | instala ou atualiza o Jarvis neste Mac (http://localhost:8700) |
 | `make senha` | escolhe a senha do Jarvis instalado |
 | `make agenda` | assina um calendário (Google, iCloud), só leitura |
-| `make restaurar` | volta o Jarvis instalado para um backup |
+| `make copia` | liga a cópia cifrada diária, fora do Mac |
+| `make restaurar` | volta o Jarvis instalado para um backup, ou para uma cópia: `ARQUIVO=...` |
 | `make install-logs` / `make uninstall` | logs / desliga (os dados ficam) |
 | `make deploy` | produção no Docker: constrói a imagem e sobe o app + backup diário |
 | `make stop` / `make logs` | para / mostra os logs do Docker |
@@ -176,6 +179,8 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_ENV` | `development` | `production` faz a API servir também o web compilado |
 | `JARVIS_DATA_DIR` | `~/.jarvis-app` | banco SQLite (e backups, se `JARVIS_BACKUP_DIR` não for definido) |
 | `JARVIS_BACKUP_DIR` | `$JARVIS_DATA_DIR/backups` | onde `jarvis backup` grava |
+| `JARVIS_COPY_DIR` | vazio | pasta da cópia cifrada diária (precisa já existir) |
+| `JARVIS_COPY_PASSWORD` | vazio | senha dessa cópia, com 12 caracteres ou mais |
 | `JARVIS_TZ` | `America/Sao_Paulo` | fuso que define "hoje" e "atrasada" |
 | `JARVIS_PASSWORD` | — | senha de login no navegador |
 | `JARVIS_API_TOKEN` | — | `Authorization: Bearer ...` para outros clientes |
@@ -188,7 +193,7 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_CALENDARS` | — | calendários assinados, `Nome=endereço iCal`; use `make agenda` |
 | `JARVIS_NOTICES` | ligado em produção | avisar sozinho na hora marcada |
 | `JARVIS_COOKIE_SECURE` | ligado em produção | `false` só para abrir em http://localhost |
-| `JARVIS_INBOX_DIR` | `~/Jarvis-entrada` em produção | pasta em que você deixa faturas, extratos e backups do GymApp |
+| `JARVIS_INBOX_DIR` | `~/Jarvis-entrada` em produção | pasta em que você deixa faturas, extratos, holerites e backups do GymApp |
 | `JARVIS_CDI` | ligado em produção | `false` = não buscar o CDI e a inflação no Banco Central |
 | `JARVIS_CPP_DB_PATH` | `~/.jarvis/jarvis.db` | origem do `import-cpp-tasks` |
 

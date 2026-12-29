@@ -58,7 +58,9 @@ class FakeModel:
             raise reply
         return reply
 
-    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+    def look(
+        self, prompt: str, image: str, schema: dict[str, Any], limit: int = 400
+    ) -> dict[str, Any]:
         raise NotImplementedError
 
 

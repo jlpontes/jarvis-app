@@ -174,6 +174,13 @@ class IncomeArgs(TermsArgs):
     bill: Annotated[int | None, Field(title="Receita fixa que já existe", gt=0)] = None
 
 
+class PayslipArgs(TermsArgs):
+    """O que a pessoa conferiu do holerite: o combinado e, se quiser, o que caiu no mês."""
+
+    month: Annotated[Month, Field(title="Mês do holerite")] = None
+    actual: Annotated[Amount | None, Field(title="Valor que caiu na conta")] = None
+
+
 class MonthArgs(_Args):
     """Só os campos enviados mudam; null volta ao cálculo automático."""
 

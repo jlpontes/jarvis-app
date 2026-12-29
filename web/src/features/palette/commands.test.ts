@@ -13,7 +13,7 @@ describe('matchCommands', () => {
     expect(labels('agenda')).toEqual(['Agenda', 'Marcar compromisso'])
   })
   it('com duas letras, só pelo nome', () => {
-    expect(labels('de')).toEqual([])
+    expect(labels('cd')).toEqual([])
     expect(labels('des')).toEqual(['Lançar gasto ou receita'])
   })
   it('não atrapalha uma frase para o Jarvis', () => {

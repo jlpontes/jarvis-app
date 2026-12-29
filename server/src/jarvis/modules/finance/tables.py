@@ -93,7 +93,9 @@ def read_rows(data: bytes) -> list[Row]:
             raise JarvisError("Arquivo grande demais.")
         return rows
     if data.startswith(b"%PDF"):
-        raise JarvisError("PDF ainda não leio. No app do banco, exporte em CSV, OFX ou Excel.")
+        raise JarvisError(
+            "Extrato em PDF ainda não leio. No app do banco, exporte em CSV, OFX ou Excel."
+        )
     rows = _from_csv(data)
     if len(rows) > MAX_ROWS:
         raise JarvisError("Arquivo grande demais.")

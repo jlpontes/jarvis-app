@@ -2,10 +2,10 @@ import { ArrowUp, Check, Mic, Paperclip, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { ACCEPTED, handOver } from '@/features/cards/incoming'
+import { ACCEPTED, handOver, pageFor } from '@/features/cards/incoming'
 import { stopSpeaking, useSpeaking } from '@/features/voice/speech'
 import { useVoice } from '@/features/voice/useVoice'
-import { isPhoto, photoIn } from '@/lib/photo'
+import { photoIn } from '@/lib/photo'
 import { useFocusShortcut } from '@/lib/useFocusShortcut'
 import { useAsk, useAssistant } from './useAssistant'
 
@@ -62,10 +62,9 @@ export function AskBox({ onSent, disabled = false }: Props) {
     onSent?.()
   }
 
-  /** Uma foto vira lançamento; uma planilha, fatura. */
   const take = (file: File) => {
     handOver(file)
-    void navigate(isPhoto(file) ? '/financas' : '/faturas')
+    void navigate(pageFor(file))
   }
   const onPaste = (event: ClipboardEvent) => {
     const photo = photoIn(event.clipboardData)
@@ -115,7 +114,7 @@ export function AskBox({ onSent, disabled = false }: Props) {
       }}
       className="flex items-end gap-2 rounded-2xl border border-input bg-card p-1.5 shadow-xs transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
     >
-      <Button type="button" variant="ghost" size="icon" className="-mr-2 size-11 rounded-xl text-muted-foreground" aria-label="Enviar comprovante ou fatura" title="Foto de um comprovante, ou fatura em CSV ou Excel" onClick={() => fileRef.current?.click()}>
+      <Button type="button" variant="ghost" size="icon" className="-mr-2 size-11 rounded-xl text-muted-foreground" aria-label="Enviar um arquivo" title="Comprovante, fatura ou holerite: foto, PDF, CSV ou Excel" onClick={() => fileRef.current?.click()}>
         <Paperclip className="size-5" aria-hidden />
       </Button>
       <input

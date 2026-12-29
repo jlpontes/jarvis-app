@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from jarvis.core.errors import JarvisError
+from jarvis.core.pdf import is_pdf
 from jarvis.core.text import plain
 from jarvis.modules.finance.tables import (
     SHORT_MONTHS,
@@ -112,7 +113,7 @@ def _columns(row: Row) -> _Columns | None:
 
 def is_account(data: bytes) -> bool:
     """É o extrato da conta, e não a fatura do cartão?"""
-    if is_ofx_card(data):
+    if is_ofx_card(data) or is_pdf(data):
         return False
     columns: _Columns | None = None
     titles: list[str] = []

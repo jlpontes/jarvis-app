@@ -10,7 +10,7 @@ Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, con
 | Para | Diga |
 |---|---|
 | Renda | "meu salário é 5200 e cai todo dia 5" |
-| Salário bruto | "meu bruto é 8 mil, 40 horas por semana", ou **Finanças → Lançar → Receita → Configurar**, com os descontos e as horas extras |
+| Salário bruto | mande o holerite (PDF ou foto) em **Finanças → Salário**, diga "meu bruto é 8 mil, 40 horas por semana", ou use **Finanças → Lançar → Receita → Configurar**, com os descontos e as horas extras |
 | Contas | "pago 1200 de aluguel dia 10 e 95 de celular dia 15" |
 | Aulas | "tenho aula de cálculo segunda e quarta das 19 às 22 até 10 de julho" |
 | Hábitos | "quero ir na academia 3 vezes por semana", "quero começar a correr 2x por semana" |
@@ -20,6 +20,7 @@ Abra **Hoje** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, con
 | Você | "lembra que eu calço 42", "o aniversário da minha mãe é 12 de março" |
 
 Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deixe os arquivos na pasta `Jarvis-entrada`.
+A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da **Conversa**. O extrato da conta, só em CSV, Excel ou OFX.
 
 ## No dia a dia
 
@@ -47,6 +48,6 @@ Depois, traga a fatura do cartão e o extrato da conta em **Finanças**, ou deix
 ## O que ele não faz
 
 - **Não entra no seu banco nem lê e-mail.** Extratos e faturas chegam pelo arquivo que você baixa.
-- **O total da fatura não é um gasto.** As compras dela já contam, uma a uma. Em **Faturas** aparecem os dois: o que há para pagar e o que foi gasto. Se o total do banco for outro, toque em **Corrigir total**.
+- **O total da fatura não é um gasto.** As compras dela já contam, uma a uma. Em **Faturas** aparecem os dois: o que há para pagar e o que foi gasto. Toque em **Conferir com o banco** e digite o total do app: se não bater, ele mostra de onde pode vir a diferença.
 - **Não substitui o holerite.** O salário líquido é uma estimativa. Férias, 13º e as regras do acordo da empresa ficam de fora.
 - **Não adivinha.** Sem o dia, o valor ou a hora, ele pergunta. Quando a frase deixa dúvida, vem um cartão.

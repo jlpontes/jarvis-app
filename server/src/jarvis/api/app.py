@@ -4,6 +4,7 @@ import inspect
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Request
@@ -11,7 +12,7 @@ from fastapi import Response as HttpResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, Field, JsonValue
 
 from jarvis import __version__
 from jarvis.api.auth import Auth, AuthMethod
@@ -20,9 +21,11 @@ from jarvis.api.headers import SecurityHeaders
 from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn, UndoArgs
+from jarvis.assistant.payslip import Payslip, read_payslip
 from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
+from jarvis.core import backup as backups
 from jarvis.core.command import Command, ErrorResponse, Response
 from jarvis.core.config import Environment, Settings, get_settings
 from jarvis.core.database import Database
@@ -51,6 +54,10 @@ class LoginArgs(BaseModel):
 
 class Me(BaseModel):
     method: Literal["session", "token"]
+
+
+class CopyArgs(BaseModel):
+    password: str = Field(title="Senha da cópia", max_length=200)
 
 
 class Transcript(BaseModel):
@@ -253,6 +260,31 @@ def create_app(
     def modules(_: Annotated[AuthMethod, Depends(authenticate)]) -> Response[list[ModuleInfo]]:
         return Response.success("Módulos disponíveis.", _module_info(registry))
 
+    @app.post(
+        "/api/copy",
+        operation_id="copy",
+        tags=["sistema"],
+        response_class=HttpResponse,
+        responses={
+            **_ERRORS,
+            200: {
+                "description": "O banco inteiro, cifrado com a senha",
+                "content": {
+                    "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+                },
+            },
+        },
+    )
+    def copy(args: CopyArgs, _: Annotated[AuthMethod, Depends(authenticate)]) -> HttpResponse:
+        """A cópia cifrada, para guardar fora deste computador. A senha não fica guardada aqui."""
+        blob = backups.sealed_copy(settings.db_path, args.password)
+        name = backups.sealed_name(datetime.now(settings.zone))
+        return HttpResponse(
+            blob,
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
     @app.get("/api/assistant", operation_id="assistant", tags=["assistente"], responses=_ERRORS)
     def assistant_state(
         ctx: Annotated[Context, Depends(get_context)],
@@ -340,7 +372,7 @@ def create_app(
         return read
 
     read_audio = body_up_to(MAX_BYTES, "Áudio longo demais: fale por até um minuto.")
-    read_image = body_up_to(MAX_IMAGE, "Imagem grande demais: o limite é 8 MB.")
+    read_image = body_up_to(MAX_IMAGE, "Arquivo grande demais: o limite é 8 MB.")
 
     @app.post(
         "/api/assistant/receipt",
@@ -365,6 +397,28 @@ def create_app(
         return Response.success("Confira antes de salvar.", receipt)
 
     @app.post(
+        "/api/assistant/payslip",
+        operation_id="assistant_payslip",
+        tags=["assistente"],
+        responses=_ERRORS,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {
+                    kind: {"schema": {"type": "string", "format": "binary"}}
+                    for kind in ("application/pdf", "image/jpeg")
+                },
+            }
+        },
+    )
+    async def assistant_payslip(data: Annotated[bytes, Depends(read_image)]) -> Response[Payslip]:
+        """Só lê e sugere, como o comprovante."""
+        if model is None:
+            raise ApiError(400, "A IA local está desligada: preencha o salário à mão.")
+        payslip = await run_in_threadpool(read_payslip, model, data)
+        return Response.success("Confira antes de salvar.", payslip)
+
+    @app.post(
         "/api/voice/transcribe",
         operation_id="voice_transcribe",
         tags=["voz"],
@@ -387,6 +441,7 @@ def create_app(
         return Response.success(text or "Não ouvi nada.", Transcript(text=text))
 
     args_models: dict[str, type[BaseModel]] = {
+        "/api/copy": CopyArgs,
         "/api/assistant": AskArgs,
         "/api/assistant/decide": DecideArgs,
         "/api/assistant/undo": UndoArgs,

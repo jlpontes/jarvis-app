@@ -6,10 +6,12 @@ jarvis tarefas listar todas
 jarvis tarefas feito #3
 jarvis import-cpp-tasks [--from CAMINHO]
 jarvis backup [--keep 14] [--daily]
+jarvis backup --copia PASTA
 jarvis restore ARQUIVO
 """
 
 import argparse
+import getpass
 import sys
 from collections.abc import Sequence
 from datetime import datetime
@@ -26,6 +28,7 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import ActionInfo, Context
 from jarvis.core.registry import ModuleRegistry
+from jarvis.core.sealed import check_passphrase
 from jarvis.modules import build_registry
 from jarvis.modules.tasks.cpp_import import import_cpp_tasks
 
@@ -79,6 +82,7 @@ def format_help(registry: ModuleRegistry) -> str:
         "Outros comandos:",
         "  import-cpp-tasks [--from CAMINHO] - copia as tarefas do Jarvis em C++ (só leitura)",
         "  backup [--keep 14] [--daily] - grava um backup do banco (--daily: um por dia)",
+        "  backup --copia PASTA - grava uma cópia cifrada, para guardar fora daqui",
         "  restore ARQUIVO - troca o banco pelo backup (guarda o atual antes; pare a API)",
         "",
         'Use "" para apagar um campo, ex.: jarvis tarefas editar 3 --due-date ""',
@@ -132,20 +136,54 @@ def _run_import(settings: Settings, argv: Sequence[str], out: TextIO) -> int:
     return 0
 
 
+def _new_passphrase() -> str:
+    print(
+        "Escolha a senha da cópia. Sem ela, ninguém abre o arquivo, nem você: guarde-a num "
+        "gerenciador de senhas.",
+        file=sys.stderr,
+    )
+    passphrase = getpass.getpass("Senha da cópia: ")
+    check_passphrase(passphrase)
+    if getpass.getpass("Repita: ") != passphrase:
+        raise JarvisError("As senhas não são iguais. Nada foi gravado.")
+    return passphrase
+
+
+def _daily_copy(settings: Settings, now: datetime, keep: int, out: TextIO) -> None:
+    """A cópia cifrada do dia, se a pessoa configurou uma pasta. Tenta de novo a cada hora."""
+    if settings.copy_dir is None or settings.copy_password is None:
+        return
+    if backups.has_backup_for(settings.copy_dir, now.date(), backups.SEALED_SUFFIX):
+        return
+    result = backups.save_sealed(
+        settings.db_path, settings.copy_dir, settings.copy_password.get_secret_value(), now, keep
+    )
+    print(f"Cópia cifrada gravada: {result.path}", file=out)
+
+
 def _run_backup(settings: Settings, argv: Sequence[str], out: TextIO) -> int:
     parser = argparse.ArgumentParser(prog="jarvis backup")
     parser.add_argument("--keep", type=int, default=backups.DEFAULT_KEEP)
-    parser.add_argument("--daily", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--daily", action="store_true")
+    mode.add_argument("--copia", type=Path, metavar="PASTA")
     options = parser.parse_args(argv)
     now = datetime.now(settings.zone)
+    if options.copia is not None:
+        folder: Path = options.copia.expanduser()
+        saved = backups.save_sealed(settings.db_path, folder, _new_passphrase(), now, options.keep)
+        print(f"Cópia cifrada gravada: {saved.path}", file=out)
+        return 0
     target = settings.backups_path
     if options.daily and backups.has_backup_for(target, now.date()):
         print("Backup de hoje já existe; nada a fazer.", file=out)
-        return 0
-    result = backups.backup(settings.db_path, target, now, keep=options.keep)
-    print(f"Backup gravado: {result.path}", file=out)
-    for old in result.removed:
-        print(f"Backup antigo removido: {old.name}", file=out)
+    else:
+        result = backups.backup(settings.db_path, target, now, keep=options.keep)
+        print(f"Backup gravado: {result.path}", file=out)
+        for old in result.removed:
+            print(f"Backup antigo removido: {old.name}", file=out)
+    if options.daily:
+        _daily_copy(settings, now, options.keep, out)
     return 0
 
 
@@ -153,12 +191,16 @@ def _run_restore(settings: Settings, argv: Sequence[str], out: TextIO) -> int:
     parser = argparse.ArgumentParser(prog="jarvis restore")
     parser.add_argument("source", type=Path)
     options = parser.parse_args(argv)
-    safety = backups.restore(
-        options.source, settings.db_path, settings.backups_path, datetime.now(settings.zone)
-    )
+    source: Path = options.source.expanduser()
+    target, now = settings.backups_path, datetime.now(settings.zone)
+    if backups.is_sealed(source):
+        passphrase = getpass.getpass("Senha da cópia: ")
+        safety = backups.restore_sealed(source, passphrase, settings.db_path, target, now)
+    else:
+        safety = backups.restore(source, settings.db_path, target, now)
     if safety is not None:
         print(f"Banco anterior guardado em: {safety}", file=out)
-    print(f"Banco restaurado a partir de {options.source.name}.", file=out)
+    print(f"Banco restaurado a partir de {source.name}.", file=out)
     return 0
 
 

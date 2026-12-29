@@ -89,6 +89,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy
+         * @description A cópia cifrada, para guardar fora deste computador. A senha não fica guardada aqui.
+         */
+        post: operations["copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant": {
         parameters: {
             query?: never;
@@ -195,6 +215,26 @@ export interface paths {
          * @description Só lê e sugere: quem grava é a pessoa, com o Salvar do formulário.
          */
         post: operations["assistant_receipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/payslip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assistant Payslip
+         * @description Só lê e sugere, como o comprovante.
+         */
+        post: operations["assistant_payslip"];
         delete?: never;
         options?: never;
         head?: never;
@@ -924,7 +964,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Troca o total a pagar de uma fatura pelo que o banco mostra. O gasto não muda */
+        /** Compara o total a pagar de uma fatura com o que o banco mostra, e fica com o do banco. O gasto não muda */
         post: operations["faturas_corrigir_total"];
         delete?: never;
         options?: never;
@@ -1283,6 +1323,23 @@ export interface paths {
         put?: never;
         /** Cadastra o salário como receita fixa: guarda o bruto e os descontos e usa o líquido */
         post: operations["salario_receita"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/salario/holerite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guarda o salário lido de um holerite e o valor que caiu naquele mês */
+        post: operations["salario_holerite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2156,6 +2213,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entrada/reconhecer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abre um PDF, com a senha se tiver, e diz se é holerite, fatura, extrato ou comprovante */
+        post: operations["entrada_reconhecer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mes/resumo": {
         parameters: {
             query?: never;
@@ -2862,6 +2936,8 @@ export interface components {
              * @default 0
              */
             total_cents: number;
+            /** Stated Cents */
+            stated_cents?: number | null;
             /**
              * Account
              * @default false
@@ -3002,6 +3078,11 @@ export interface components {
              * Format: date
              */
             date: string;
+        };
+        /** CopyArgs */
+        CopyArgs: {
+            /** Senha da cópia */
+            password: string;
         };
         /** CorrectArgs */
         CorrectArgs: {
@@ -3233,6 +3314,29 @@ export interface components {
              */
             forever: boolean;
         };
+        /**
+         * Document
+         * @description O que é um PDF, já sem senha.
+         */
+        Document: {
+            kind: components["schemas"]["DocumentKind"];
+            /** Content */
+            content: string;
+            /** Page */
+            page: string;
+        };
+        /** DocumentArgs */
+        DocumentArgs: {
+            /** Arquivo em base64 */
+            content: string;
+            /** Senha do PDF */
+            password?: string | null;
+        };
+        /**
+         * DocumentKind
+         * @enum {string}
+         */
+        DocumentKind: "payslip" | "card" | "account" | "receipt" | "scan" | "locked";
         /** EditBillArgs */
         EditBillArgs: {
             /** Nome da conta */
@@ -3742,6 +3846,11 @@ export interface components {
              * @default false
              */
             remind: boolean;
+            /**
+             * Total no app do banco
+             * @description Para conferir a leitura
+             */
+            bank_total?: (number | string) | null;
             /**
              * É fatura
              * @description A pessoa disse que é fatura, mesmo sem parecer
@@ -4647,6 +4756,98 @@ export interface components {
             month?: string | null;
         };
         /**
+         * Payslip
+         * @description O rascunho para a pessoa conferir. `None` = não deu para ler.
+         */
+        Payslip: {
+            /** Month */
+            month: string | null;
+            /** Gross Cents */
+            gross_cents: number | null;
+            /** Weekly Hours */
+            weekly_hours: number | null;
+            /** Taxed */
+            taxed: boolean;
+            /** Pension Cents */
+            pension_cents: number;
+            /** Pension Rate */
+            pension_rate: number | null;
+            /** Other Cents */
+            other_cents: number;
+            /** Advance Cents */
+            advance_cents: number;
+            /** Net Cents */
+            net_cents: number | null;
+            /** Received Cents */
+            received_cents: number | null;
+            /** Usual */
+            usual: boolean;
+            /** Checked */
+            checked: boolean;
+            /** Lines */
+            lines: components["schemas"]["PayslipLine"][];
+            /**
+             * Sideways
+             * @default false
+             */
+            sideways: boolean;
+        };
+        /**
+         * PayslipArgs
+         * @description O que a pessoa conferiu do holerite: o combinado e, se quiser, o que caiu no mês.
+         */
+        PayslipArgs: {
+            /** Salário bruto por mês */
+            gross?: (number | string) | null;
+            /**
+             * Horas por semana no contrato
+             * @description 44, 40, 36...
+             */
+            weekly_hours?: number | null;
+            /**
+             * Desconta INSS e imposto de renda
+             * @description CLT = true
+             */
+            taxed?: boolean | null;
+            /** Dependentes */
+            dependents?: number | null;
+            /** Previdência privada, % do bruto */
+            pension_percent?: (number | string) | null;
+            /** Previdência privada, valor fixo por mês */
+            pension?: number | string | null;
+            /**
+             * Outros descontos por mês
+             * @description Plano de saúde, empréstimo...
+             */
+            other?: number | string | null;
+            /**
+             * A empresa paga hora extra
+             * @description false = banco de horas
+             */
+            pays_extra?: boolean | null;
+            /** Adicional da hora extra, % */
+            extra_rate?: number | null;
+            /**
+             * Vale a partir de
+             * @description AAAA-MM; vazio = mês atual
+             */
+            from_month?: string | null;
+            /**
+             * Mês do holerite
+             * @description AAAA-MM; vazio = mês atual
+             */
+            month?: string | null;
+            /** Valor que caiu na conta */
+            actual?: (number | string) | null;
+        };
+        /** PayslipLine */
+        PayslipLine: {
+            /** Name */
+            name: string;
+            /** Amount Cents */
+            amount_cents: number;
+        };
+        /**
          * PensionPlan
          * @description O aporte automático da previdência nos Investimentos, para bater com o holerite.
          */
@@ -4970,6 +5171,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["DaySummary"] | null;
         };
+        /** Response[Document] */
+        Response_Document_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Document"] | null;
+        };
         /** Response[Event] */
         Response_Event_: {
             /**
@@ -5168,6 +5380,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Payroll"] | null;
+        };
+        /** Response[Payslip] */
+        Response_Payslip_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Payslip"] | null;
         };
         /** Response[Portfolio] */
         Response_Portfolio_: {
@@ -5807,6 +6030,10 @@ export interface components {
             counted_cents: number;
             /** Pending Cents */
             pending_cents: number;
+            /** Checked */
+            checked: boolean;
+            /** Clues */
+            clues: string[];
             /** Categories */
             categories: components["schemas"]["CategoryTotal"][];
             /** Merchants */
@@ -6597,6 +6824,48 @@ export interface operations {
             };
         };
     };
+    copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyArgs"];
+            };
+        };
+        responses: {
+            /** @description O banco inteiro, cifrado com a senha */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     assistant: {
         parameters: {
             query?: never;
@@ -6857,6 +7126,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Receipt_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_payslip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payslip_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
@@ -9567,6 +9879,48 @@ export interface operations {
             };
         };
     };
+    salario_holerite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayslipArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Payroll_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     salario_mes: {
         parameters: {
             query?: never;
@@ -11687,6 +12041,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_InboxFile__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    entrada_reconhecer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Document_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

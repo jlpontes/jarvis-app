@@ -22,9 +22,12 @@ navegador ──▶ 127.0.0.1:8700 (br.jarvis.app) ──▶ Ollama 127.0.0.1:11
 | desligar | `make uninstall` (os dados ficam) |
 | usar pelo terminal | `~/.jarvis-app/bin/jarvis tarefas listar` |
 | anotar pelos Atalhos do Mac | crie um atalho com "Solicitar Entrada" e "Executar Script Shell": `~/.jarvis-app/bin/jarvis tarefas anotar "$1"` (passar a entrada como argumento) |
-| trazer arquivos | deixe a fatura, o extrato ou o backup do GymApp em `~/Jarvis-entrada` |
+| trazer arquivos | deixe a fatura, o extrato, o holerite ou o backup do GymApp em `~/Jarvis-entrada` |
 | backup agora | `~/.jarvis-app/bin/jarvis backup` |
 | voltar para um backup | `make restaurar` |
+| cópia cifrada, uma vez | no app: Avisos (o sino) → Cópia de segurança |
+| cópia cifrada todo dia | `make copia` |
+| voltar para uma cópia cifrada | `make restaurar ARQUIVO=~/Downloads/jarvis-....jarvis` |
 | trocar o modelo de IA | mude `JARVIS_AI_MODEL` em `~/.jarvis-app/production.env` e rode `make install` |
 
 **Restaurar um backup:** `make restaurar` mostra a lista e pergunta. O estado de antes fica guardado como
@@ -33,7 +36,17 @@ Jarvis atualiza o formato ao subir.
 
 **O que fica guardado em `~/Jarvis-backups`:** um backup por dia nos últimos 14 dias, um por mês para
 sempre e um antes de cada atualização. A pasta está **no mesmo Mac**: se o disco quebrar, ela vai junto.
-Tenha uma cópia fora, com o Time Machine ou copiando a pasta para um disco externo.
+Tenha uma cópia fora dele: a cifrada, abaixo.
+
+**Cópia cifrada (`.jarvis`):** o banco inteiro num arquivo que só abre com a senha escolhida por você. Pode
+ficar na nuvem ou num pendrive, e abre em qualquer computador com o Jarvis instalado (`jarvis restore`).
+
+- **Sem a senha não há como abrir.** Guarde-a num gerenciador de senhas, fora deste computador.
+- Pelo app, o Jarvis não guarda a senha. Com `make copia`, ela fica em `production.env`, ao lado do banco,
+  porque a cópia diária sai sozinha.
+- O macOS pode proibir o serviço de gravar em Documentos, na Mesa ou num disco externo. O `make copia` faz
+  um teste de verdade e desfaz a mudança se não der.
+- A cópia leva os dados, e não a configuração: a senha de entrada e os calendários ficam em `production.env`.
 
 **Mostrar outro calendário** (só leitura):
 

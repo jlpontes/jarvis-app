@@ -2,6 +2,38 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.35 (2026-12-29)
+
+Faturas que dá para confiar.
+
+- **Conferir com o banco.** Ao trazer um CSV ou Excel, digite o total que o app do banco mostra. A fatura diz se está conferida ou se ainda é
+  só a soma do arquivo. O PDF traz o total escrito e se confere sozinho.
+- **De onde vem a diferença.** Se não bate, o Jarvis procura a linha que explica: o que ficou do mês anterior, um pagamento, um estorno, uma
+  compra que o banco não contou.
+- **Parcela esperada que não veio** aparece em Vale atenção, comparando com a fatura do mês anterior.
+- **A mesma fatura em PDF e em CSV** não entra mais duas vezes, mesmo com outro nome de cartão.
+
+## 1.0.34 (2026-12-29)
+
+Holerite, fatura e comprovante em PDF.
+
+- **Mande o PDF pelo clipe da Conversa** ou deixe na pasta `Jarvis-entrada`: o Jarvis descobre o que é e abre a tela certa.
+- **PDF com senha:** ele pede a senha, usa só para abrir e não a guarda.
+- **Fatura em PDF:** compras, parcelas, estornos e vencimento. A soma das linhas é comparada com o total escrito na fatura; se não bate, a
+  tela avisa e vale o total escrito.
+- **Holerite em PDF ou foto:** em Finanças → Salário → Preencher com o holerite. A IA do computador copia as linhas, o Jarvis confere se elas
+  somam o líquido, e você confirma antes de guardar.
+- **O extrato da conta em PDF ainda não é lido:** use CSV, Excel ou OFX.
+
+## 1.0.33 (2026-12-29)
+
+Uma cópia do Jarvis que pode ficar fora do computador.
+
+- **Cópia de segurança cifrada.** No sino da tela Hoje → Cópia de segurança, escolha uma senha e salve um arquivo com tudo o que está no
+  Jarvis. Sem a senha, ninguém abre. Funciona também no celular.
+- **Cópia automática por dia:** `make copia` escolhe a pasta (disco externo ou nuvem pessoal) e testa se dá para gravar nela.
+- **Leva o Jarvis para outro computador:** `make restaurar ARQUIVO=...` pede a senha e traz tudo de volta. O estado anterior fica guardado.
+
 ## 1.0.32 (2026-12-27)
 
 O salário no cadastro de receita, e a análise dos juros.

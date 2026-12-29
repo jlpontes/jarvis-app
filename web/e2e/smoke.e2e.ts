@@ -1,4 +1,4 @@
-import { utimes, writeFile } from 'node:fs/promises'
+import { readFile, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
@@ -610,11 +610,20 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   await expect(preview).toBeHidden()
 
   await expect(page.getByText('R$ 100,50', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Corrigir total' }).click()
-  await page.getByLabel('Total (R$)').fill('100,57')
+  // Conferir com o banco: a diferença aponta a linha, e o total certo encerra o assunto.
+  await expect(page.getByText(/ainda sem conferir/)).toBeVisible()
+  await page.getByRole('button', { name: 'Conferir com o banco' }).click()
+  await expect(page.getByLabel('Total (R$)')).toHaveValue('')
+  await page.getByLabel('Total (R$)').fill('88,00')
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByText('R$ 100,57', { exact: true })).toBeVisible()
+  await expect(page.getByText('R$ 88,00', { exact: true })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'De onde pode vir a diferença' })).toContainText('Quitanda Sol')
+  await page.getByRole('button', { name: 'Corrigir total' }).click()
+  await page.getByLabel('Total (R$)').fill('100,50')
+  await page.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByText(/Confere com o banco/)).toBeVisible()
   await expect(page.getByRole('list', { name: 'Vale atenção' })).toContainText('Atraso custou R$ 8,00')
   const next = page.getByRole('list', { name: 'Próximas faturas' }).getByRole('listitem')
   await expect(next).toHaveCount(2)
@@ -639,8 +648,7 @@ test('faturas: do clipe na conversa às parcelas dos próximos meses', async ({ 
   // O lembrete de pagar, e o erro claro para o arquivo errado.
   await page.getByRole('link', { name: /Faturas do cartão/ }).click()
   await page.getByLabel('Arquivo da fatura').setInputFiles({ name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') })
-  await expect(page.getByRole('alert')).toContainText('PDF ainda não leio')
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('alert')).toContainText('Não consegui abrir este PDF')
   await open(page, 'Tarefas')
   await expect(page.getByRole('checkbox', { name: 'Concluir “Pagar a fatura Banco”' })).toBeVisible()
 })
@@ -1010,4 +1018,92 @@ test('receita: o salário é configurado no cadastro e continua sendo uma só', 
   await expect(sheet.getByText(/Você já tem a receita “Salário”/)).toBeVisible()
   await sheet.getByLabel('É meu salário: calcular do bruto').click()
   await expect(sheet.getByLabel('Valor (R$)')).toBeVisible()
+})
+
+test('cópia de segurança: pede a senha duas vezes e baixa um arquivo cifrado', async ({ page }) => {
+  await login(page)
+  await page.getByRole('button', { name: 'Avisos' }).click()
+  await page.getByRole('link', { name: 'Cópia de segurança' }).click()
+  await expect(page.getByRole('heading', { name: 'Cópia de segurança', level: 1 })).toBeVisible()
+
+  const prepare = page.getByRole('button', { name: 'Preparar a cópia' })
+  await page.getByLabel('Senha da cópia').fill('uma frase bem comprida')
+  await page.getByLabel('Repita a senha').fill('uma frase bem diferente')
+  await expect(page.getByRole('alert')).toHaveText('As senhas não são iguais.')
+  await expect(prepare).toBeDisabled()
+  await page.getByLabel('Repita a senha').fill('uma frase bem comprida')
+  await prepare.click()
+  await expect(page.getByRole('status')).toContainText('A cópia está pronta')
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Salvar o arquivo' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^jarvis-\d{4}-\d{2}-\d{2}-\d{6}\.jarvis$/)
+  const content = await readFile(await file.path())
+  expect(content.subarray(0, 6).toString()).toBe('JARVIS')
+  expect(content.includes('SQLite format')).toBe(false)
+  await expect(page.getByRole('status')).toContainText('Entregue')
+})
+
+/** Um PDF de verdade, desenhado pelo próprio navegador do teste. */
+async function pdfOf(page: Page, name: string, html: string) {
+  const blank = await page.context().newPage()
+  await blank.setContent(html)
+  const buffer = await blank.pdf()
+  await blank.close()
+  return { name, mimeType: 'application/pdf', buffer }
+}
+
+test('PDF: o holerite preenche o salário, com a conta conferida', async ({ page }) => {
+  await login(page)
+  const file = await pdfOf(
+    page,
+    'holerite.pdf',
+    `<h3>Demonstrativo de Pagamento de Salário 11/2026</h3><p>Salário base 6.500,00</p>
+     <table><tr><td>Salário mensal</td><td>6.500,00</td></tr><tr><td>INSS</td><td>718,42</td></tr><tr><td>IRRF</td><td>561,20</td></tr>
+     <tr><td>Previdência privada</td><td>325,00</td></tr></table><p>Total 6.500,00</p><p>Descontos 1.604,62</p><p>Líquido a receber 4.895,38</p>`,
+  )
+  await page.getByLabel('Arquivo para o Jarvis').setInputFiles(file)
+  await expect(page).toHaveURL(/\/salario$/)
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByText('As linhas somam o líquido do holerite.')).toBeVisible()
+  await expect(sheet.getByLabel('Salário bruto (R$)')).toHaveValue('6500,00')
+  await expect(sheet.getByLabel('Horas por semana')).toHaveValue('40')
+  await expect(sheet.getByLabel('Quantos %')).toHaveValue('5')
+  await expect(sheet.getByLabel('Mês do holerite')).toHaveValue('2026-11')
+  await expect(sheet.getByLabel(/Anotar que caíram R\$ 4\.895,38/)).toBeChecked()
+  await sheet.getByRole('button', { name: 'Guardar o salário' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByLabel('Valor real (R$)')).toHaveValue('4895,38')
+})
+
+test('PDF: a fatura com senha abre, e o total escrito nela é conferido', async ({ page }) => {
+  await login(page)
+  await page.goto('/faturas')
+  await page.getByLabel('Arquivo da fatura').setInputFiles(join(import.meta.dirname, 'fatura-com-senha.pdf'))
+  await page.getByLabel('Senha do PDF').fill('00000')
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('A senha deste PDF não é essa.')
+  await page.getByLabel('Senha do PDF').fill('12345')
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click()
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByText('Confere com o total escrito na fatura.')).toBeVisible()
+  await expect(sheet.getByLabel('Vencimento', { exact: true })).toHaveValue('2027-01-20')
+  await sheet.getByLabel('Cartão').fill('Cartão do PDF')
+  await sheet.getByRole('button', { name: 'Gravar a fatura' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText('Quitanda do Teste')).toBeVisible()
+  await page.getByRole('button', { name: 'Apagar esta fatura' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: /Apagar/ }).click()
+  await expect(page.getByText('Quitanda do Teste')).toBeHidden()
+})
+
+test('PDF: o comprovante vira o rascunho de um lançamento', async ({ page }) => {
+  await login(page)
+  const file = await pdfOf(page, 'pix.pdf', '<h2>Comprovante de Pix</h2><p>Valor R$ 47,80</p><p>Padaria do Sol</p><p>ID da transação: E0001</p>')
+  await page.getByLabel('Arquivo para o Jarvis').setInputFiles(file)
+  await expect(page).toHaveURL(/\/financas$/)
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByLabel('Valor (R$)')).toHaveValue('47,80')
+  await expect(sheet.getByAltText('Comprovante enviado')).toBeVisible()
 })

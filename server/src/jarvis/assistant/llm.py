@@ -36,7 +36,9 @@ class ChatModel(Protocol):
 
     def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply: ...
 
-    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+    def look(
+        self, prompt: str, image: str, schema: dict[str, Any], limit: int = 400
+    ) -> dict[str, Any]:
         """Lê uma imagem (base64) e responde no formato pedido."""
         ...
 
@@ -156,7 +158,9 @@ class OllamaModel:
             tool_calls=_parse_calls(message.get("tool_calls")),
         )
 
-    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+    def look(
+        self, prompt: str, image: str, schema: dict[str, Any], limit: int = 400
+    ) -> dict[str, Any]:
         content = f"{prompt}\n{_ONE_LINE}"
         body: dict[str, Any] = {
             "model": self._model,
@@ -168,7 +172,7 @@ class OllamaModel:
         }
         for temperature in (0, 0.4):
             # O mesmo num_ctx da conversa: outro valor faria o Ollama carregar o modelo de novo.
-            options = {"num_ctx": 16384, "num_predict": 400, "temperature": temperature}
+            options = {"num_ctx": 16384, "num_predict": limit, "temperature": temperature}
             try:
                 message: dict[str, Any] = self._post({**body, "options": options})["message"]
                 answer = json.loads(message["content"])

@@ -12,6 +12,24 @@ from typing import Any
 
 def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
     last = messages[-1]
+    if last.get("images") and "holerite: true" in last["content"]:
+        slip = {
+            "holerite": True,
+            "deitada": False,
+            "mes": "11/2026",
+            "salario_base": "6.500,00",
+            "horas_mes": "200",
+            "vencimentos": [{"nome": "Salário mensal", "valor": "6.500,00"}],
+            "descontos": [
+                {"nome": "INSS", "valor": "718,42"},
+                {"nome": "IRRF", "valor": "561,20"},
+                {"nome": "Previdência privada", "valor": "325,00"},
+            ],
+            "total_vencimentos": "6.500,00",
+            "total_descontos": "1.604,62",
+            "liquido": "4.895,38",
+        }
+        return {"content": json.dumps(slip)}
     if last.get("images"):
         read = {
             "comprovante": True,

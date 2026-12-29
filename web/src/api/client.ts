@@ -20,6 +20,8 @@ export type Overview = Schemas['Overview']
 export type Budget = Schemas['Budget']
 export type Bill = Schemas['Bill']
 export type Receipt = Schemas['Receipt']
+export type Payslip = Schemas['Payslip']
+export type DocumentKind = Schemas['DocumentKind']
 export type Freedom = Schemas['Freedom']
 export type NoticeSettings = Schemas['NoticeSettings']
 export type Notice = Schemas['Notice']
@@ -177,6 +179,31 @@ export async function clearAssistant(fetchImpl: Fetch = fetch): Promise<void> {
   await request('/api/assistant/clear', { method: 'POST' }, fetchImpl)
 }
 
+// --- Cópia de segurança ---
+
+/** O banco inteiro, cifrado com a senha que a pessoa escolheu. O servidor não guarda a senha. */
+export async function getCopy(password: string, fetchImpl: Fetch = fetch): Promise<File> {
+  const args: Schemas['CopyArgs'] = { password }
+  let response: Response
+  try {
+    response = await fetchImpl('/api/copy', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(args),
+    })
+  } catch {
+    throw new ApiError(UNREACHABLE, null)
+  }
+  if (!response.ok) {
+    if (response.status === 401) onUnauthorized()
+    const body: unknown = await response.json().catch(() => null)
+    throw new ApiError(messageOf(body) ?? UNREACHABLE, response.status)
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'copia.jarvis'
+  return new File([await response.blob()], name, { type: 'application/octet-stream' })
+}
+
 // --- Voz ---
 
 /** O microfone abriu: o servidor já vai carregando os modelos. */
@@ -194,6 +221,12 @@ export async function transcribe(audio: Blob, fetchImpl: Fetch = fetch): Promise
 export async function readReceipt(image: Blob, fetchImpl: Fetch = fetch): Promise<Receipt> {
   const { body } = await request('/api/assistant/receipt', { method: 'POST', body: image }, fetchImpl)
   return (body as { data: Receipt }).data
+}
+
+/** Um holerite em PDF ou foto → rascunho do salário. Nada é gravado. */
+export async function readPayslip(file: Blob, fetchImpl: Fetch = fetch): Promise<Payslip> {
+  const { body } = await request('/api/assistant/payslip', { method: 'POST', body: file }, fetchImpl)
+  return (body as { data: Payslip }).data
 }
 
 // --- Sessão ---

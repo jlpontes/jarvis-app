@@ -39,7 +39,9 @@ class Reader:
     def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
         raise NotImplementedError
 
-    def look(self, prompt: str, image: str, schema: dict[str, Any]) -> dict[str, Any]:
+    def look(
+        self, prompt: str, image: str, schema: dict[str, Any], limit: int = 400
+    ) -> dict[str, Any]:
         self.image = image
         return self.read
 

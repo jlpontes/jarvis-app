@@ -11,24 +11,26 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 
 | Rota | Auth | Estado | Para quê |
 |---|---|---|---|
-| `GET /api/health` | não | ✅ M0 | `{status, version}` (único corpo fora do formato `Response`) |
+| `GET /api/health` | não | ✅ M0 | `{status, version}` (fora do formato `Response`) |
 | `POST /api/login` | não | ✅ M1 | `{password}` → cookie de sessão |
 | `POST /api/logout` | não | ✅ M1 | apaga o cookie |
 | `GET /api/me` | sim | ✅ M1 | `data: {method: "session" \| "token"}` |
 | `GET /api/modules` | sim | ✅ M1 | módulos, ações e o JSON Schema de argumentos e resultado |
 | `POST /api/{modulo}/{acao}` | sim | ✅ M1 | corpo = argumentos; resposta = `Response` |
+| `POST /api/copy` | sim | ✅ 1.0.33 | `{password}` (12 caracteres ou mais) → o banco inteiro cifrado, em `application/octet-stream`. É a única resposta de sucesso fora do formato `Response`, além de `health` |
 | `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
 | `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
 | `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois; 400 se aquilo mudou desde então |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
 | `POST /api/assistant/receipt` | sim | ✅ 1.0.9 | corpo com a imagem (JPEG, PNG ou WebP, até 8 MB) → `Receipt`: rascunho de lançamento; nada é gravado. `null` = não deu para ler; `sideways` = a foto está de lado, nada foi aproveitado |
+| `POST /api/assistant/payslip` | sim | ✅ 1.0.34 | corpo com o holerite (PDF sem senha ou imagem, até 8 MB) → `Payslip`: rascunho do salário; nada é gravado. `checked` = as linhas somam o líquido; `usual: false` = tem férias, 13º ou bônus; `sideways` como em `receipt` |
 | `POST /api/voice/transcribe` | sim | ✅ 0.4.0 | corpo `audio/wav` (mono, 16 bits, 16 kHz, até 60 s) → `{text}` |
 | `POST /api/assistant/clear` | sim | ✅ 0.1.0 | apaga a conversa (não mexe em tarefas nem finanças) |
 
 ## Formato `Response`
 
-Toda resposta em `/api` (menos `health`), de sucesso **ou de erro**:
+Toda resposta em `/api` (menos `health` e o arquivo de `copy`), de sucesso **ou de erro**:
 
 ```json
 { "ok": true, "message": "Tarefa #3 adicionada: Comprar pão", "data": { "id": 3, "...": "..." } }
@@ -240,7 +242,7 @@ Só leitura do backup JSON do GymApp (formatos 1 a 3). O id do treino é o de l�
 
 ## Módulo `faturas`
 
-Lê o arquivo que o banco exporta. `content` é o arquivo em base64 (até 3 MB); nada dele fica guardado além
+Lê o arquivo que o banco exporta (CSV, XLSX, OFX ou PDF sem senha). `content` é o arquivo em base64 (até 8 MB); nada dele fica guardado além
 das linhas. Uma fatura é única por cartão e vencimento. Se mais da metade das linhas já está
 em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou vencimento.
 
@@ -248,7 +250,7 @@ em outra fatura, `importar` é 400: é o mesmo arquivo com outro cartão ou venc
 |---|---|---|
 | `resumo` | `{month?, statement?}` (`month` = mês do vencimento; padrão: a mais nova) | faturas, a escolhida, próximos meses (previsão), parcelamentos e avisos |
 | `ler` | `{name, content, card?, due_date?, is_card?}` | prévia, sem gravar nada; `account: true` = o arquivo parece o extrato da conta: use `extrato.ler`, ou mande `is_card: true` se for mesmo fatura |
-| `importar` | `{name, content, card, due_date, remind?, is_card?}` | como `resumo`; repetir atualiza só a diferença |
+| `importar` | `{name, content, card, due_date, remind?, is_card?, bank_total?}` | como `resumo`; repetir atualiza só a diferença |
 | `classificar` | `{merchant, category}` (`null` = não é gasto) | como `resumo`; vale para todas as faturas |
 | `corrigir_total` | `{id, amount}` (`null` = a soma do arquivo) | como `resumo`; o gasto não muda |
 | `remover` | `{id}` | como `resumo`; apaga também os lançamentos que a fatura criou |
@@ -259,6 +261,9 @@ nos próximos meses, e o estorno acompanha o lugar.
 
 `total_cents` é o que há para pagar: tudo menos `previous` e `payment`, ou o valor de `corrigir_total`. `counted_cents` é sempre a
 soma do arquivo, e `pending_cents` é o que ele diz que ficou do mês anterior, fora do total.
+Num PDF, `stated_cents` da prévia é o total escrito na fatura (`null` = não achado). `importar` compara a soma com `bank_total` ou, sem ele, com o
+total escrito: fica o do banco, e `checked` vira `true`. `corrigir_total` faz o mesmo depois. Se as linhas mudam num novo arquivo, `checked` volta a
+`false`. `clues` são frases que explicam a diferença; vazio = nenhuma linha explica.
 
 ## Módulo `salario`
 
@@ -269,9 +274,9 @@ Do bruto ao líquido. Tudo é estimativa, menos `actual_cents`; nada vira lança
 | `ver` | `{month?}` | `{current, paid, fixed_income, pension_plan}`; `current: null` = falta informar o bruto |
 | `definir` | `{gross?, weekly_hours?, taxed?, dependents?, pension_percent? ou pension?, other?, pays_extra?, extra_rate?, from_month?}` | como `ver`; só os campos enviados mudam, e valem desse mês em diante. Na primeira vez, `gross` e `weekly_hours` são obrigatórios |
 | `mes` | `{month?, worked?, expected?, special?, actual?}` | como `ver`; `null` volta ao cálculo automático |
-
 | `simular` | como `definir`, com `gross` e `weekly_hours` | o mês calculado, sem guardar nada |
 | `receita` | como `definir`, mais `{day, name? = "Salário", category?, bill?}` | como `ver`; guarda o salário e cria a receita fixa com o líquido, ou atualiza a `bill`. Não é ferramenta da IA |
+| `holerite` | como `definir`, mais `{month?, actual?}` | como `ver`; guarda o combinado e o que caiu no mês, de uma vez. Não é ferramenta da IA |
 
 `fixed_income` é a receita ligada por `receita`; sem ligação, a que tem "salário" no nome. `pension_plan` é o aporte automático da
 previdência, quando há exatamente uma.
@@ -426,9 +431,10 @@ e parados há 5 segundos. Backups do GymApp (`.json`) são importados sozinhos, 
 
 | Ação | Corpo | `data` |
 |---|---|---|
-| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas e os extratos (`.csv`, `.xlsx`, `.ofx`) que esperam |
+| `listar` | `{}` | `{name, size_bytes, arrived_at}[]`: as faturas, os extratos e os holerites (`.csv`, `.xlsx`, `.ofx`, `.pdf`) que esperam |
 | `abrir` | `{name}` | `{name, content}`, com `content` em base64 |
 | `guardar` | `{name}` | como `listar`; move o arquivo para `Lidos` |
+| `reconhecer` | `{content, password?}` | `{kind, content, page}`: o PDF sem senha e a primeira página em PNG, os dois em base64. `kind`: `payslip`, `card`, `account`, `receipt`, `scan` (só imagem) ou `locked` (falta a senha; `content` e `page` vazios). Senha errada é 400. Nada é gravado. Não é ferramenta da IA |
 
 ## Módulo `planejamento`
 

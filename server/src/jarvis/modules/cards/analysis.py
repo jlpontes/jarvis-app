@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date
 from statistics import median
 
+from jarvis.modules.cards.checking import clues, missing_plans, plan_label
 from jarvis.modules.cards.models import (
     CardItem,
     Insight,
@@ -95,7 +96,9 @@ def by_merchant(items: Items) -> list[MerchantTotal]:
     return sorted(totals, key=lambda m: (-m.total_cents, m.name))
 
 
-def describe(statement: StoredStatement, items: Items) -> Statement:
+def describe(statement: StoredStatement, items: Items, last_month: Items = ()) -> Statement:
+    """`last_month`: a fatura do mesmo cartão que venceu no mês anterior."""
+
     def total(kind: ItemKind) -> int:
         return sum(i.amount_cents for i in items if i.kind is kind)
 
@@ -107,6 +110,13 @@ def describe(statement: StoredStatement, items: Items) -> Statement:
         total_cents=total_of(statement, items),
         counted_cents=billed(items),
         pending_cents=pending(items),
+        checked=statement.checked,
+        clues=clues(
+            items,
+            missing_plans(last_month, items),
+            pending(items),
+            total_of(statement, items) - billed(items),
+        ),
         first_day=min(i.date for i in items),
         last_day=max(i.date for i in items),
         fees_cents=total(ItemKind.fee),
@@ -221,6 +231,27 @@ def _new_plans(statement: StoredStatement, items: Items) -> Insight | None:
         group=InsightGroup.attention,
         title=f"{what}: {format_brl(total)} no total",
         detail=f"{_names(new)}. A última parcela cai em {_month(last)}.",
+        amount_cents=total,
+    )
+
+
+def not_continued(last_month: Items, items: Items) -> Insight | None:
+    missing = missing_plans(last_month, items)
+    if not missing:
+        return None
+    total = sum(i.amount_cents for i in missing)
+    what = (
+        "1 parcela esperada não veio"
+        if len(missing) == 1
+        else (f"{len(missing)} parcelas esperadas não vieram")
+    )
+    names = ", ".join(plan_label(i) for i in missing[:3])
+    more = f" e mais {len(missing) - 3}" if len(missing) > 3 else ""
+    return Insight(
+        group=InsightGroup.attention,
+        title=f"{what}: {format_brl(total)}",
+        detail=f"{names}{more}. Se você antecipou, está certo. Se não, o arquivo pode estar"
+        " incompleto.",
         amount_cents=total,
     )
 

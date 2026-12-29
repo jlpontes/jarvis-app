@@ -8,6 +8,7 @@ Os backups são arquivos SQLite completos e autossuficientes em `~/Jarvis-backup
 
 ```bash
 make restaurar      # mostra a lista, pergunta e religa o Jarvis
+make restaurar ARQUIVO=~/Downloads/jarvis-....jarvis   # uma cópia cifrada: pede a senha
 ```
 
 ## Passo a passo (Docker)
