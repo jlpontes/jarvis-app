@@ -147,6 +147,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/working": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assistant Working
+         * @description O que o Jarvis está respondendo agora. A tela lê isto enquanto espera.
+         */
+        get: operations["assistant_working"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assistant Stop
+         * @description Para no próximo ponto seguro: a ação que já começou termina, e nada mais é feito.
+         */
+        post: operations["assistant_stop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant/decide": {
         parameters: {
             query?: never;
@@ -2742,6 +2782,11 @@ export interface components {
              * @default false
              */
             reads: boolean;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
             undo?: components["schemas"]["UndoState"] | null;
         };
         /** ActionSchema */
@@ -5831,6 +5876,18 @@ export interface components {
             /** Data */
             data?: components["schemas"]["Transaction"][] | null;
         };
+        /** Response[list[Working]] */
+        Response_list_Working__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Working"][] | null;
+        };
         /** Response[list[str]] */
         Response_list_str__: {
             /**
@@ -6212,6 +6269,11 @@ export interface components {
          * @enum {string}
          */
         StepState: "todo" | "done" | "skipped";
+        /** StopArgs */
+        StopArgs: {
+            /** Turn Id */
+            turn_id: number;
+        };
         /**
          * Suggestion
          * @description Algo que o Jarvis percebeu. Nada acontece antes do toque.
@@ -6596,6 +6658,32 @@ export interface components {
          * @enum {string}
          */
         Where: "all" | "weekdays" | "weekend";
+        /**
+         * WorkStep
+         * @description Algo que o Jarvis já fez numa resposta que ainda não terminou.
+         */
+        WorkStep: {
+            /** Text */
+            text: string;
+            /** Ok */
+            ok: boolean;
+            /** Waiting */
+            waiting: boolean;
+        };
+        /**
+         * Working
+         * @description Uma pergunta que ainda está sendo respondida.
+         */
+        Working: {
+            /** Turn Id */
+            turn_id: number;
+            /** Text */
+            text: string;
+            /** Steps */
+            steps: components["schemas"]["WorkStep"][];
+            /** Stopping */
+            stopping: boolean;
+        };
         /**
          * YieldItem
          * @description Os juros de um investimento na taxa de HOJE. Taxas por ano, em centésimos de por cento.
@@ -7106,6 +7194,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Turn_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_working: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Working__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assistant_stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_NoneType_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

@@ -270,6 +270,43 @@ test('voz: ouve, manda para o Jarvis e mostra a resposta', async ({ page }) => {
   await page.unrouteAll({ behavior: 'ignoreErrors' }) // a tela ainda pode estar buscando dados
 })
 
+test('progresso: mostra o que já fez e para quando a pessoa pede', async ({ page }) => {
+  await login(page)
+  await page.getByLabel('Falar com o Jarvis').fill('vê devagar as minhas tarefas')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('list', { name: 'Até agora' })).toHaveText('Olhei as tarefas')
+  await page.getByRole('button', { name: 'Parar a resposta' }).click()
+  await expect(page.getByText('Parei. Nada mudou.').last()).toBeVisible({ timeout: 2000 }) // sem esperar a IA
+  await expect(page.getByRole('list', { name: 'Até agora' })).toBeHidden()
+})
+
+test('progresso: recarregar a página ou perder a ligação não perde a resposta', async ({ page }) => {
+  await login(page)
+  const done = page.getByText('Terminei com calma.')
+  await page.getByLabel('Falar com o Jarvis').fill('olha devagar o que falta')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('list', { name: 'Até agora' })).toBeVisible()
+  await page.goto('/conversa')
+  await expect(page.getByRole('list', { name: 'Até agora' })).toHaveText('Olhei as tarefas')
+  await expect(page.getByText('olha devagar o que falta')).toHaveCount(1)
+  await expect(done).toHaveCount(1)
+  await expect(page.getByText('olha devagar o que falta')).toHaveCount(1)
+
+  // O celular bloqueia a tela: o pedido chegou, mas a resposta não tem por onde voltar.
+  await page.route('**/api/assistant', async (route) => {
+    if (route.request().method() === 'GET') return route.continue()
+    void route.fetch().catch(() => {})
+    await page.waitForTimeout(500)
+    return route.abort()
+  })
+  await page.getByLabel('Falar com o Jarvis').fill('de novo, devagar')
+  await page.keyboard.press('Enter')
+  await expect(done).toHaveCount(2)
+  await expect(page.getByText('de novo, devagar')).toHaveCount(1) // uma vez, e não de volta na caixa
+  await expect(page.getByLabel('Falar com o Jarvis')).toHaveValue('')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 test('rotina: cria hábito, monta o modo, registra e troca de modo', async ({ page }) => {
   await login(page)
   await open(page, 'Rotina')

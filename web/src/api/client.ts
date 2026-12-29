@@ -67,6 +67,7 @@ export type Activity = Schemas['Activity']
 export type Block = Schemas['Block']
 export type Proposal = Schemas['Proposal']
 export type ActionDone = Schemas['ActionDone']
+export type Working = Schemas['Working']
 export type AssistantState = Schemas['AssistantState']
 
 /** Erro de chamada à API, com uma mensagem pronta para mostrar à pessoa. */
@@ -77,6 +78,11 @@ export class ApiError extends Error {
     super(message)
     this.name = 'ApiError'
     this.status = status
+  }
+
+  /** O Jarvis não respondeu: sem rede, ou desligado. */
+  get unreachable(): boolean {
+    return this.status === null || GATEWAY_ERRORS.has(this.status)
   }
 }
 
@@ -140,7 +146,9 @@ export async function getHealth(fetchImpl: Fetch = fetch): Promise<Health> {
 // --- Ações dos módulos: POST /api/{modulo}/{acao}, tipado a partir do schema gerado. ---
 
 /** Caminhos de ação, como "/api/tarefas/add" (os de sessão não têm a segunda barra). */
-type ActionPath = Extract<keyof paths, `/api/${string}/${string}`>
+type ActionPath = {
+  [P in Extract<keyof paths, `/api/${string}/${string}`>]: paths[P] extends { post: object } ? P : never
+}[Extract<keyof paths, `/api/${string}/${string}`>]
 type Op<P extends ActionPath> = paths[P]['post']
 export type ActionArgs<P extends ActionPath> = Op<P> extends {
   requestBody: { content: { 'application/json': infer B } }
@@ -175,6 +183,17 @@ export async function ask(text: string, spoken = false, fetchImpl: Fetch = fetch
   const args: Schemas['AskArgs'] = { text, spoken }
   const { body } = await request('/api/assistant', { method: 'POST', body: JSON.stringify(args) }, fetchImpl)
   return (body as { data: Turn }).data
+}
+
+/** O que o Jarvis está respondendo agora, mesmo pedido de outro aparelho. */
+export async function getWorking(fetchImpl: Fetch = fetch): Promise<Working[]> {
+  const { body } = await request('/api/assistant/working', { method: 'GET' }, fetchImpl)
+  return (body as { data: Working[] }).data
+}
+
+export async function stopAnswer(turn_id: number, fetchImpl: Fetch = fetch): Promise<void> {
+  const args: Schemas['StopArgs'] = { turn_id }
+  await request('/api/assistant/stop', { method: 'POST', body: JSON.stringify(args) }, fetchImpl)
 }
 
 export async function clearAssistant(fetchImpl: Fetch = fetch): Promise<void> {

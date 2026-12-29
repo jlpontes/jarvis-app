@@ -5,9 +5,17 @@ O teste cobre o caminho inteiro (tela, API, banco, cartões) sem baixar um model
 
 import json
 import os
+import select
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler
-from socketserver import TCPServer
+from socketserver import ThreadingTCPServer
 from typing import Any
+
+
+def slow(messages: list[dict[str, Any]]) -> bool:
+    """ "devagar" na pergunta: olha as tarefas e demora a responder, para dar tempo de parar."""
+    asked = [m["content"] for m in messages if m["role"] == "user"]
+    return "devagar" in asked[-1].lower()
 
 
 def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
@@ -39,10 +47,14 @@ def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
             "entrou": "",
         }
         return {"content": json.dumps(read)}
+    if slow(messages) and last["role"] == "tool":
+        return {"content": "Terminei com calma."}
     if last["role"] == "tool":
         waiting = "esperando o ok" in last["content"]
         return {"content": "É só aprovar no cartão." if waiting else "Feito."}
     text = last["content"].lower()
+    if slow(messages):
+        return {"tool_calls": [{"function": {"name": "tarefas_listar", "arguments": {}}}]}
     if "gastei" in text:
         args = {"description": "almoço", "amount": 32.5, "category": "alimentação"}
         return {"tool_calls": [{"function": {"name": "financas_add", "arguments": args}}]}
@@ -56,6 +68,12 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
         message = {"role": "assistant", "content": "", **reply(body["messages"])}
         payload = json.dumps({"message": message}).encode()
+        if slow(body["messages"]) and body["messages"][-1]["role"] == "tool":
+            select.select([self.connection], [], [], 3)  # acorda antes se o Jarvis desligar
+        with suppress(OSError):  # desligou: ninguém espera a resposta
+            self.answer(payload)
+
+    def answer(self, payload: bytes) -> None:
         self.send_response(200)
         self.send_header("content-length", str(len(payload)))
         self.end_headers()
@@ -65,7 +83,8 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-# TCPServer, e não HTTPServer: este procura o nome da máquina na rede ao subir, o que pode levar
-# vários segundos.
-TCPServer.allow_reuse_address = True
-TCPServer(("127.0.0.1", int(os.environ["FAKE_OLLAMA_PORT"])), Handler).serve_forever()
+# Não é HTTPServer porque este procura o nome da máquina na rede ao subir, o que pode levar vários
+# segundos.
+ThreadingTCPServer.allow_reuse_address = True
+ThreadingTCPServer.daemon_threads = True
+ThreadingTCPServer(("127.0.0.1", int(os.environ["FAKE_OLLAMA_PORT"])), Handler).serve_forever()

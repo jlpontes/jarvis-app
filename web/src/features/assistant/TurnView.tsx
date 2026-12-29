@@ -1,9 +1,9 @@
-import { Check, TriangleAlert, Undo2, X } from 'lucide-react'
-import type { ActionDone, Proposal, Turn } from '@/api/client'
+import { Check, Eye, Hourglass, TriangleAlert, Undo2, X } from 'lucide-react'
+import type { ActionDone, Proposal, Turn, Working } from '@/api/client'
 import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useDecide, useUndo } from './useAssistant'
+import { useDecide, useStop, useUndo } from './useAssistant'
 
 export function UserBubble({ children }: { children: string }) {
   return (
@@ -13,11 +13,35 @@ export function UserBubble({ children }: { children: string }) {
   )
 }
 
-export function Thinking() {
+/** O que o Jarvis já fez nesta resposta, e o jeito de parar. Só passos que aconteceram de verdade. */
+export function Thinking({ working }: { working?: Working }) {
+  const stop = useStop()
+  const stopping = stop.isPending || working?.stopping === true
   return (
-    <output aria-label="O Jarvis está pensando" className="flex h-8 items-center">
-      <Logo className="size-7 animate-pulse motion-reduce:animate-none" />
-    </output>
+    <div className="flex max-w-[92%] flex-col gap-2">
+      {working && working.steps.length > 0 && (
+        <ul aria-label="Até agora" className="flex flex-col gap-1.5">
+          {working.steps.map((step, i) => {
+            const Icon = step.waiting ? Hourglass : step.ok ? Check : TriangleAlert
+            return (
+              <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground animate-in fade-in-0 motion-reduce:animate-none">
+                <Icon className={cn('mt-0.5 size-3.5 shrink-0', step.ok && 'text-primary')} aria-hidden />
+                <span className="min-w-0 break-words">{step.text}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div className="flex min-h-11 items-center gap-2.5">
+        <Logo className="size-7 animate-pulse motion-reduce:animate-none" />
+        <output className="text-sm text-muted-foreground">{stopping ? 'Parando…' : 'Pensando…'}</output>
+        {working && !stopping && (
+          <Button variant="ghost" className="h-11 px-3 text-sm text-primary" aria-label="Parar a resposta" onClick={() => stop.mutate(working.turn_id)}>
+            Parar
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -29,6 +53,7 @@ export function TurnView({ turn }: { turn: Turn }) {
   const visible = turn.actions
     .map((action, position) => ({ action, position }))
     .filter(({ action }) => !action.ok || !(action.reads || READ_ONLY.has(action.action)))
+  const sources = [...new Set(turn.actions.filter(({ ok, source }) => ok && source).map(({ source }) => source))]
   return (
     <li className="flex flex-col gap-3">
       <UserBubble>{turn.user_text}</UserBubble>
@@ -40,6 +65,12 @@ export function TurnView({ turn }: { turn: Turn }) {
               <Done key={position} action={action} turnId={turn.id} position={position} />
             ))}
           </ul>
+        )}
+        {sources.length > 0 && (
+          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+            <Eye className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0">Olhei {new Intl.ListFormat('pt-BR').format(sources)}</span>
+          </p>
         )}
         {turn.proposals.map((proposal) => (
           <ProposalCard key={proposal.id} proposal={proposal} />

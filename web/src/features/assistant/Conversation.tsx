@@ -15,7 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { VoiceSheet } from '@/features/voice/VoiceSheet'
 import { Thinking, TurnView, UserBubble } from './TurnView'
-import { useAsk, useAssistant, useClearConversation, usePendingQuestions } from './useAssistant'
+import { useAsk, useAssistant, useClearConversation, useOpenQuestions } from './useAssistant'
 
 const EXAMPLES = ['Organiza meu dia', 'Quanto gastei esse mês?', 'Me lembra de pagar a luz sexta']
 
@@ -23,10 +23,10 @@ const EXAMPLES = ['Organiza meu dia', 'Quanto gastei esse mês?', 'Me lembra de 
 export function Turns() {
   const assistant = useAssistant()
   const ask = useAsk()
-  const pending = usePendingQuestions()
+  const open = useOpenQuestions()
   const turns = assistant.data?.turns ?? []
   const off = assistant.data?.enabled === false
-  const empty = assistant.data && turns.length === 0 && pending.length === 0
+  const empty = assistant.data && turns.length === 0 && open.length === 0
 
   return (
     <>
@@ -49,15 +49,15 @@ export function Turns() {
           </div>
         </div>
       )}
-      {(turns.length > 0 || pending.length > 0) && (
+      {(turns.length > 0 || open.length > 0) && (
         <ol aria-label="Conversa" aria-live="polite" className="flex flex-col gap-8">
           {turns.map((turn) => (
             <TurnView key={turn.id} turn={turn} />
           ))}
-          {pending.map((text, i) => (
-            <li key={`pending-${i}`} className="flex flex-col gap-3">
+          {open.map(({ key, text, working }, i) => (
+            <li key={key} className="flex flex-col gap-3">
               <UserBubble>{text}</UserBubble>
-              {i === 0 && <Thinking />}
+              {(i === 0 || working) && <Thinking working={working} />}
             </li>
           ))}
         </ol>
@@ -66,8 +66,16 @@ export function Turns() {
   )
 }
 
-/** Rola até o fim ao nascer. Com uma chave que muda a cada pergunta ou resposta, acompanha a conversa. */
+/** Deixa o fim da conversa à vista a cada pergunta, passo ou resposta. */
 export function ScrollHere() {
+  const last = useAssistant().data?.turns.at(-1)?.id
+  const open = useOpenQuestions()
+  const steps = open.reduce((sum, { working }) => sum + (working?.steps.length ?? 0), 0)
+  return <ScrollOnce key={`${last}-${open.length}-${steps}`} />
+}
+
+/** Rola até aqui ao nascer. */
+function ScrollOnce() {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     // Com chaves: o Chrome novo devolve uma Promise daqui, e o React a tomaria por limpeza.

@@ -6,7 +6,7 @@ import { Logo } from '@/components/Logo'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
 import { AssistantProvider, SideDock } from '@/features/assistant/AssistantDock'
 import { useDock } from '@/features/assistant/dock'
-import { useAssistant, usePendingQuestions } from '@/features/assistant/useAssistant'
+import { useAssistant, useOpenQuestions } from '@/features/assistant/useAssistant'
 import { useLogout, useSession } from '@/features/auth/session'
 import { useFocusWatch } from '@/features/focus/useFocus'
 import { NoticesSheet } from '@/features/notices/NoticesSheet'
@@ -47,7 +47,7 @@ function useJarvis() {
   const dock = useDock()
   const { pathname } = useLocation()
   const { data } = useAssistant()
-  const busy = usePendingQuestions().length > 0
+  const busy = useOpenQuestions().length > 0
   const speaking = useSpeaking()
   const latest = data ? (data.turns.at(-1)?.id ?? 0) : null
   const visible = dock.open || pathname === '/conversa'

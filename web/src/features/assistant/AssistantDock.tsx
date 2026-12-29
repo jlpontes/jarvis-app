@@ -9,7 +9,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery'
 import { AskBox } from './AskBox'
 import { ConversationTools, ScrollHere, Turns } from './Conversation'
 import { DockContext, useDock, type AskHandle, type Dock, type Intent } from './dock'
-import { useAssistant, usePendingQuestions } from './useAssistant'
+import { useAssistant, useFollowAnswers } from './useAssistant'
 
 /** A tela inteira da conversa já é o assistente: ali o painel não abre por cima. */
 const FULL = '/conversa'
@@ -18,6 +18,7 @@ const WIDE = '(min-width: 1280px)'
 
 /** Um assistente só, em volta de todas as telas: `/` escreve e ⌘J fala, onde a pessoa estiver. */
 export function AssistantProvider({ children }: { children: ReactNode }) {
+  useFollowAnswers()
   const { pathname } = useLocation()
   const [asked, setAsked] = useState(false)
   const [draft, setDraft] = useState('')
@@ -126,7 +127,6 @@ export function SideDock() {
 function Panel() {
   const { hide } = useDock()
   const assistant = useAssistant()
-  const pending = usePendingQuestions()
 
   return (
     <>
@@ -148,7 +148,7 @@ function Panel() {
       </header>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 py-5">
         <Turns />
-        <ScrollHere key={`${assistant.data?.turns.at(-1)?.id}-${pending.length}`} />
+        <ScrollHere />
       </div>
       <div className="px-3 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <AskBox disabled={assistant.data?.enabled === false} />
