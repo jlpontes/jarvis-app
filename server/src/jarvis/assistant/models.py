@@ -29,6 +29,7 @@ class ActionDone(BaseModel):
     ok: bool
     message: str
     reads: bool = False  # só consultou
+    source: str = ""  # o que ele olhou para responder: "a agenda". Vazio nas conversas antigas.
     undo: UndoState | None = None
 
 
@@ -54,6 +55,23 @@ class Turn(BaseModel):
     created_at: datetime
 
 
+class WorkStep(BaseModel):
+    """Algo que o Jarvis já fez numa resposta que ainda não terminou."""
+
+    text: str
+    ok: bool
+    waiting: bool  # virou um cartão, que espera o ok da pessoa
+
+
+class Working(BaseModel):
+    """Uma pergunta que ainda está sendo respondida."""
+
+    turn_id: int  # o mesmo `id` do Turn, quando ele ficar pronto
+    text: str
+    steps: list[WorkStep]
+    stopping: bool  # a pessoa já pediu para parar
+
+
 class AssistantState(BaseModel):
     enabled: bool
     voice: bool  # dá para falar em vez de digitar
@@ -77,6 +95,12 @@ class DecideArgs(BaseModel):
 
     proposal_id: int
     approve: bool
+
+
+class StopArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    turn_id: int
 
 
 class UndoArgs(BaseModel):

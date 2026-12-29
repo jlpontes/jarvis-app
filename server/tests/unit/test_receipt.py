@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from jarvis.api.app import create_app
 from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool
+from jarvis.assistant.progress import Stop
 from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.core.config import Settings
 from jarvis.core.database import Database
@@ -36,7 +37,9 @@ class Reader:
         }
         self.image = ""
 
-    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
+    def chat(
+        self, messages: list[Message], tools: list[Tool], stop: Stop | None = None
+    ) -> ModelReply:
         raise NotImplementedError
 
     def look(

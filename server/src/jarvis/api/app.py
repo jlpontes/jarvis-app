@@ -21,7 +21,15 @@ from jarvis.api.headers import SecurityHeaders
 from jarvis.api.limits import BodyLimit
 from jarvis.api.loop import Loop
 from jarvis.assistant.llm import ChatModel, OllamaModel
-from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn, UndoArgs
+from jarvis.assistant.models import (
+    AskArgs,
+    AssistantState,
+    DecideArgs,
+    StopArgs,
+    Turn,
+    UndoArgs,
+    Working,
+)
 from jarvis.assistant.payslip import Payslip, read_payslip
 from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.assistant.service import Assistant
@@ -342,6 +350,31 @@ def create_app(
         turn = assistant.ask(ctx, args.text, spoken=args.spoken)
         return Response.success(turn.reply, turn)
 
+    @app.get(
+        "/api/assistant/working",
+        operation_id="assistant_working",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_working(
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[list[Working]]:
+        """O que o Jarvis está respondendo agora. A tela lê isto enquanto espera."""
+        return Response.success("Em andamento.", assistant.working())
+
+    @app.post(
+        "/api/assistant/stop",
+        operation_id="assistant_stop",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_stop(
+        args: StopArgs, _: Annotated[AuthMethod, Depends(authenticate)]
+    ) -> Response[None]:
+        """Para no próximo ponto seguro: a ação que já começou termina, e nada mais é feito."""
+        found = assistant.stop(args.turn_id)
+        return Response.success("Parando." if found else "Já tinha terminado.", None)
+
     @app.post(
         "/api/assistant/decide",
         operation_id="assistant_decide",
@@ -478,6 +511,7 @@ def create_app(
         "/api/copy": CopyArgs,
         "/api/assistant": AskArgs,
         "/api/assistant/decide": DecideArgs,
+        "/api/assistant/stop": StopArgs,
         "/api/assistant/undo": UndoArgs,
     }
     for module in registry.list():

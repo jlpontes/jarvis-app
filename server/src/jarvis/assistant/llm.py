@@ -3,12 +3,15 @@
 import json
 import logging
 import re
+import socket
 import threading
-import urllib.error
-import urllib.request
+from contextlib import suppress
 from dataclasses import dataclass, field
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from typing import Any, Protocol, cast
+from urllib.parse import urlsplit
 
+from jarvis.assistant.progress import Stop
 from jarvis.core.errors import JarvisError
 
 log = logging.getLogger(__name__)
@@ -36,7 +39,11 @@ class ModelReply:
 class ChatModel(Protocol):
     """O que o assistente precisa de uma IA. Nos testes, uma versão falsa cumpre este contrato."""
 
-    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply: ...
+    def chat(
+        self, messages: list[Message], tools: list[Tool], stop: Stop | None = None
+    ) -> ModelReply:
+        """`stop` interrompe no meio: a espera acaba na hora, com `Stopped`."""
+        ...
 
     def look(
         self, prompt: str, image: str, schema: dict[str, Any], limit: int = 400
@@ -79,40 +86,57 @@ class _BadOutput(Exception):
     """O Ollama recebeu do modelo algo que não conseguiu ler."""
 
 
+def _hang_up(line: socket.socket) -> None:
+    """Acorda quem está esperando a resposta. O Ollama percebe e para de gerar."""
+    with suppress(OSError):  # já tinha terminado
+        line.shutdown(socket.SHUT_RDWR)
+
+
 class OllamaModel:
     def __init__(self, url: str, model: str, timeout: float = 90) -> None:
-        self._url = url.rstrip("/") + "/api/chat"
+        parts = urlsplit(url.rstrip("/") + "/api/chat")
+        self._connection = HTTPSConnection if parts.scheme == "https" else HTTPConnection
+        self._host = parts.netloc
+        self._path = parts.path
         self._model = model
         self._timeout = timeout
 
-    def _post(self, body: dict[str, Any]) -> dict[str, Any]:
-        request = urllib.request.Request(
-            self._url,
-            data=json.dumps(body).encode(),
-            headers={"content-type": "application/json"},
-        )
+    def _post(self, body: dict[str, Any], stop: Stop | None = None) -> dict[str, Any]:
+        stop = stop or Stop()
+        connection = self._connection(self._host, timeout=self._timeout)
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
-                return cast(dict[str, Any], json.load(response))
-        except urllib.error.HTTPError as exc:
-            log.warning("Ollama respondeu %s: %s", exc.code, exc.read()[:500])
-            if exc.code == 404:
-                raise JarvisError(
-                    f"O modelo {self._model} não está instalado. Rode: ollama pull {self._model}"
-                ) from exc
-            if exc.code == 500:
-                raise _BadOutput from exc
-            raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.") from exc
+            connection.connect()
+            line = connection.sock  # o http.client o solta antes de terminar de ler
+            with stop.during(lambda: _hang_up(line)):
+                headers = {"content-type": "application/json", "connection": "close"}
+                connection.request("POST", self._path, json.dumps(body).encode(), headers)
+                response = connection.getresponse()
+                status, content = response.status, response.read()
+            if status == 200:
+                return cast(dict[str, Any], json.loads(content))
         except TimeoutError as exc:
             raise JarvisError("A IA local demorou demais para responder. Tente de novo.") from exc
-        except (OSError, ValueError) as exc:
+        except (OSError, HTTPException, ValueError) as exc:
+            stop.check()  # fomos nós que desligamos
             log.warning("Ollama inacessível: %r", exc)
             raise JarvisError(
                 "Não consegui falar com a IA local. O Ollama está ligado? "
                 "Tente: brew services start ollama"
             ) from exc
+        finally:
+            connection.close()
+        log.warning("Ollama respondeu %s: %s", status, content[:500])
+        if status == 404:
+            raise JarvisError(
+                f"O modelo {self._model} não está instalado. Rode: ollama pull {self._model}"
+            )
+        if status == 500:
+            raise _BadOutput
+        raise JarvisError("A IA local respondeu com erro. Veja o log do Jarvis.")
 
-    def _post_until_readable(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _post_until_readable(
+        self, body: dict[str, Any], stop: Stop | None = None
+    ) -> dict[str, Any]:
         """Às vezes o modelo escreve uma chamada torta e o Ollama não a entende (erro 500).
 
         Repetir igual, ou só com mais variação, falha de novo na metade das vezes. Um lembrete no
@@ -122,7 +146,7 @@ class OllamaModel:
         for messages, temperature in ((body["messages"], 0.1), (nudged, 0.1), (nudged, 0.6)):
             options = {**body["options"], "temperature": temperature}
             try:
-                payload = self._post({**body, "messages": messages, "options": options})
+                payload = self._post({**body, "messages": messages, "options": options}, stop)
             except _BadOutput:
                 continue
             message: dict[str, Any] = payload.get("message") or {}
@@ -142,7 +166,9 @@ class OllamaModel:
 
         threading.Thread(target=load, name="ollama", daemon=True).start()
 
-    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
+    def chat(
+        self, messages: list[Message], tools: list[Tool], stop: Stop | None = None
+    ) -> ModelReply:
         body: dict[str, Any] = {
             "model": self._model,
             "messages": messages,
@@ -153,7 +179,7 @@ class OllamaModel:
             # num_predict: às vezes o modelo entra em repetição; sem limite, só para no timeout.
             "options": {"num_ctx": CONTEXT, "num_predict": 800},
         }
-        payload = self._post_until_readable(body)
+        payload = self._post_until_readable(body, stop)
         used = payload.get("prompt_eval_count")
         if isinstance(used, int) and used > NEARLY_FULL:
             # Acima do limite, o Ollama corta o começo da conversa sem avisar.

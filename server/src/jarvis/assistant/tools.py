@@ -143,6 +143,35 @@ CARD_TITLES = {
     "rotina.modo": "Muda o modo do dia",
     "rotina.registrar": "Registra um hábito",
 }
+# O que cada consulta olha, para a pessoa saber de onde veio a resposta.
+SOURCES = {
+    "agenda.faltas": "as faltas",
+    "agenda.ver": "a agenda",
+    "aprendizado.buscar": "suas anotações de estudo",
+    "avisos.configuracao": "a configuração dos avisos",
+    "avisos.resumo": "o resumo do dia",
+    "faturas.resumo": "a fatura do cartão",
+    "financas.buscar": "seus lançamentos",
+    "financas.categorias": "as categorias",
+    "financas.listar": "seus lançamentos",
+    "financas.resumo": "o resumo do mês",
+    "inicio.passos": "o que falta configurar",
+    "investimentos.juros": "o rendimento dos investimentos",
+    "investimentos.resumo": "os investimentos",
+    "memoria.listar": "o que você me pediu para lembrar",
+    "mes.resumo": "o mês inteiro",
+    "planejamento.panorama": "limites e contas fixas",
+    "plano.dia": "seu dia",
+    "previsao.sobra": "a previsão do mês",
+    "revisao.historico": "as revisões passadas",
+    "revisao.semana": "a revisão da semana",
+    "rotina.dia": "a rotina do dia",
+    "rotina.semana": "os hábitos da semana",
+    "salario.ver": "o salário",
+    "sugestoes.listar": "as sugestões",
+    "tarefas.listar": "as tarefas",
+    "treino.resumo": "os treinos",
+}
 _LOUD = re.compile(r"\b[A-ZÀ-Ú]{4,}\b")
 
 

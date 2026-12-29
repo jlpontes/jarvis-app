@@ -114,7 +114,7 @@ class Scripted:
     def __init__(self, *steps: ModelReply | BaseException) -> None:
         self._steps = list(steps)
 
-    def chat(self, messages: Any, tools: Any) -> ModelReply:
+    def chat(self, messages: Any, tools: Any, stop: Any = None) -> ModelReply:
         step = self._steps.pop(0)
         if isinstance(step, BaseException):
             raise step

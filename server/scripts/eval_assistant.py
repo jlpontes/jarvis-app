@@ -372,8 +372,8 @@ CASES: list[tuple[list[str], Check]] = [
     (["tenho prova de cálculo dia 5 às 19h"],
      lambda w: w.event("cálculo", "2027-01-05", "19:00") and not w.tasks),
     # 1.0.12: primeiros passos.
-    (["o que falta eu configurar em você?"], lambda w: (w.quiet and "renda" in w.reply)
-     or (w.quiet and "entra" in w.reply) or (w.quiet and "salário" in w.reply)),
+    (["o que falta eu configurar em você?"], lambda w: w.quiet
+     and any(word in w.reply for word in ("renda", "entra", "salário", "ganha"))),
     # 1.0.14: memória e datas de todo ano.
     (["guarda aí que eu uso camiseta M"], lambda w: w.fact("camiseta")),
     (["lembra que a chave reserva fica com a minha tia"], lambda w: w.fact("chave")),

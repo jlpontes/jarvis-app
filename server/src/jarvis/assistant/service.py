@@ -26,10 +26,12 @@ from jarvis.assistant.guards import (
     without_invented_time,
 )
 from jarvis.assistant.llm import ChatModel, Message, ToolCall
-from jarvis.assistant.models import ActionDone, ProposalStatus, Turn, UndoState
+from jarvis.assistant.models import ActionDone, ProposalStatus, Turn, UndoState, Working
+from jarvis.assistant.progress import Desk, Progress, Stopped
 from jarvis.assistant.prompt import situation, system_prompt
 from jarvis.assistant.store import ConversationStore
 from jarvis.assistant.tools import (
+    SOURCES,
     ToolMap,
     card_title,
     clean_arguments,
@@ -76,6 +78,9 @@ CHANGED = (
 )
 GONE = "Isso não está mais lá. Não havia o que desfazer."
 SPOKEN_UNDO = "Só a voz não apaga nada. Toque em Desfazer, na resposta acima."
+STOPPED = "Parei. Nada mudou."
+STOPPED_AFTER = "Parei. O que já tinha feito está abaixo."
+STOPPED_WAITING = "Parei. Nada mudou: o que está no cartão só acontece com o seu ok."
 SPOKEN_YES = "Só a voz não confirma. Toque em aprovar no cartão."
 _MISSING = (
     "[Aviso do sistema: a pessoa também citou {days}. Se é para marcar nesses dias também, chame"
@@ -88,6 +93,7 @@ _CORRECTION = (
     "não fale dele, responda só ao que ela escreveu.]"
 )
 
+_LEFT_OUT = "Não foi feito: a pessoa pediu para parar antes."
 _SILENCE = (
     "[Aviso do sistema: você não respondeu nada e nada mudou. Se a pessoa pediu uma mudança, "
     "chame a ferramenta que a faz; senão, responda a ela, sem falar deste aviso.]"
@@ -108,7 +114,7 @@ _UNDONE_NOTE = "(Depois a pessoa desfez isto: não vale mais.)"
 class _Work:
     """O que vai acontecendo numa pergunta."""
 
-    turn_id: int
+    progress: Progress
     user_texts: list[str]
     tools: ToolMap
     trace: list[Message] = field(default_factory=list[Message])
@@ -123,12 +129,17 @@ class _Work:
     warned: set[str] = field(default_factory=set[str])  # já lembrei que o item existe
     seen: set[str] = field(default_factory=set[str])
 
+    @property
+    def turn_id(self) -> int:
+        return self.progress.turn_id
+
 
 class Assistant:
     def __init__(self, registry: ModuleRegistry, model: ChatModel | None, owner: str = "") -> None:
         self._registry = registry
         self._model = model
         self._owner = owner
+        self._desk = Desk()
 
     @property
     def enabled(self) -> bool:
@@ -139,7 +150,15 @@ class Assistant:
         store.expire(ctx.now)
         return store.recent(limit)
 
+    def working(self) -> list[Working]:
+        """O que está sendo respondido agora, mesmo pedido de outro aparelho."""
+        return self._desk.view()
+
+    def stop(self, turn_id: int) -> bool:
+        return self._desk.stop(turn_id)
+
     def clear(self, ctx: Context) -> None:
+        self._desk.stop()
         ConversationStore(ctx.db).clear()
 
     # --- Perguntar ---
@@ -157,8 +176,20 @@ class Assistant:
         if answered is not None:
             return answered
 
+        with self._desk.working(store.start_turn(text, ctx.now), text) as progress:
+            return self._answer(ctx, store, self._model, previous, text, progress)
+
+    def _answer(
+        self,
+        ctx: Context,
+        store: ConversationStore,
+        model: ChatModel,
+        previous: list[Turn],
+        text: str,
+        progress: Progress,
+    ) -> Turn:
         work = _Work(
-            turn_id=store.start_turn(text, ctx.now),
+            progress=progress,
             user_texts=[text, *(turn.user_text for turn in previous[-2:])],
             tools=tool_map(self._registry),
         )
@@ -168,7 +199,9 @@ class Assistant:
             {"role": "user", "content": self._annotated(text, ctx)},
         ]
         try:
-            reply = self._loop(ctx, store, self._model, messages, work)
+            reply = self._loop(ctx, store, model, messages, work)
+        except Stopped:
+            reply = _stopped(work)
         except JarvisError as exc:
             if not work.actions and not work.proposed:
                 store.drop_turn(work.turn_id)
@@ -208,7 +241,9 @@ class Assistant:
     ) -> str:
         tools = [tool_schema(name, info) for name, (_, info) in work.tools.items()]
         for _ in range(MAX_ROUNDS):
-            answer = model.chat([*messages, *_without_marks(work.trace)], tools)
+            stop = work.progress.stop
+            stop.check()
+            answer = model.chat([*messages, *_without_marks(work.trace)], tools, stop)
             if not answer.tool_calls:
                 idle = not (answer.text.strip() or work.changed or work.proposed)
                 if idle and not work.corrected:
@@ -249,10 +284,15 @@ class Assistant:
                 }
             )
             for call in answer.tool_calls:
+                if stop.asked:  # a conversa guarda que estas ficaram de fora
+                    left = {"role": "tool", "tool_name": call.name, "content": _LEFT_OUT}
+                    work.trace.append(left)
+                    continue
                 done = len(work.actions)
                 work.trace.append(self._run(ctx, store, call, work))
                 if len(work.actions) > done:
                     store.save_progress(work.turn_id, work.actions, work.trace)
+        work.progress.stop.check()
         if work.corrected and not work.changed:
             return self._nothing_done(work)
         return self._fallback(work)
@@ -389,6 +429,8 @@ class Assistant:
                 ctx.now,
             )
             work.proposed += 1
+            title = card_title(module_name, info.name, info.description)
+            work.progress.add(f"{title}: espera o seu ok", waiting=True)
             note = _PROPOSAL_NOTE[ProposalStatus.pending]
             if doubt:
                 note += f" Motivo: {doubt}."
@@ -405,7 +447,12 @@ class Assistant:
                 ok=response.ok,
                 message=response.message,
                 reads=info.reads,
+                source=SOURCES.get(f"{module_name}.{info.name}", ""),
             )
+        )
+        seen = info.reads and response.ok
+        work.progress.add(
+            f"Olhei {work.actions[-1].source}" if seen else response.message, ok=response.ok
         )
         if response.ok and undo and (back := undo(response.data)):
             state = self._state(ctx, back)
@@ -573,6 +620,12 @@ class Assistant:
         turn = store.turn(turn_id)
         assert turn is not None
         return turn
+
+
+def _stopped(work: _Work) -> str:
+    if work.changed:
+        return STOPPED_AFTER
+    return STOPPED_WAITING if work.proposed else STOPPED
 
 
 def _said(work: _Work) -> tuple[str, list[str]]:

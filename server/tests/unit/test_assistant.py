@@ -25,6 +25,7 @@ from jarvis.assistant.guards import (
 )
 from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool, ToolCall
 from jarvis.assistant.models import ProposalStatus
+from jarvis.assistant.progress import Stop
 from jarvis.assistant.prompt import system_prompt
 from jarvis.assistant.service import NOTHING_DONE, WAITING, WAITING_REST, Assistant
 from jarvis.assistant.store import ConversationStore
@@ -50,7 +51,9 @@ class FakeModel:
         self.requests: list[list[Message]] = []
         self.tools: list[Tool] = []
 
-    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
+    def chat(
+        self, messages: list[Message], tools: list[Tool], stop: Stop | None = None
+    ) -> ModelReply:
         self.requests.append(messages)
         self.tools = tools
         reply = self.replies.pop(0)
