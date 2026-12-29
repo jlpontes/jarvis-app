@@ -197,7 +197,7 @@ function AppShell() {
   const [more, setMore] = useState(false)
   const [notices, setNotices] = useState(false)
   const { open } = useDock()
-  const home = pathname === '/hoje' || pathname === '/dia'
+  const wide = ['/hoje', '/dia', '/financas'].includes(pathname)
   useFocusWatch()
 
   return (
@@ -221,7 +221,7 @@ function AppShell() {
           key={`${pathname}${handed}`}
           className={cn(
             '@container mx-auto w-full max-w-[40rem] flex-1 px-4 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] animate-in fade-in-0 duration-200 motion-reduce:animate-none md:px-8 md:pt-10 md:pb-16',
-            home && 'xl:max-w-[68rem]',
+            wide && 'xl:max-w-[68rem]',
           )}
         >
           <Suspense fallback={<LoadingRows />}>

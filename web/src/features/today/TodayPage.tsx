@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { AgendaEvent, DayItem, Task } from '@/api/client'
 import { ErrorState, LoadingRows } from '@/components/StatusViews'
@@ -18,6 +18,7 @@ import { EmptyRoutine } from '@/features/routine/EmptyRoutine'
 import { HabitRow } from '@/features/routine/HabitList'
 import { NowCard } from '@/features/routine/NowCard'
 import { useDay } from '@/features/routine/useRoutine'
+import { Customize } from '@/features/screen/Customize'
 import { SetupCard } from '@/features/setup/SetupCard'
 import { Suggestions } from '@/features/suggestions/Suggestions'
 import { useSuggestions } from '@/features/suggestions/useSuggestions'
@@ -28,6 +29,9 @@ import { clockOf, groupTasks, todayISO } from '@/lib/dates'
 import { useNow } from '@/lib/useNow'
 import { dayInWords, openLines, type Line } from './next'
 import { SectionLink } from './SectionLink'
+
+/** À parte: quem não escolheu nenhum bloco não carrega o código deles antes da hora. */
+const Blocks = lazy(async () => ({ default: (await import('@/features/screen/Blocks')).Blocks }))
 
 function greeting(hour: number): string {
   if (hour >= 5 && hour < 12) return 'Bom dia.'
@@ -74,6 +78,10 @@ export function TodayPage() {
           <MoneyGlance />
         </div>
       </div>
+      <Suspense>
+        <Blocks />
+      </Suspense>
+      <Customize />
     </section>
   )
 }

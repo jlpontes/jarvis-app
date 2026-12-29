@@ -107,3 +107,47 @@ test('⌘J fala de qualquer tela, Esc só cancela a gravação e um erro devolve
   await expect(box).toHaveValue('nem isto')
   await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
+
+test('Meu dia do jeito da pessoa: põe, muda a ordem e continua igual em outro aparelho', async ({ page, browser, baseURL }) => {
+  await login(page)
+  const post = (path: string, data: object) => page.request.post(`/api/${path}`, { data })
+  await post('tela/guardar', { blocks: [] })
+  await post('financas/add', { description: 'Sabão', amount: 12, category: 'limpeza de teste' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Personalizar' }).click()
+  await page.getByRole('button', { name: 'Pôr Seis meses' }).click()
+  await page.getByRole('button', { name: 'Pôr Onde o dinheiro foi' }).click()
+  await expect(page.getByRole('list', { name: 'Na tela' }).getByRole('listitem')).toHaveText(['Seis meses', 'Onde o dinheiro foi'])
+  const saved = page.waitForResponse('**/api/tela/guardar')
+  await page.getByRole('button', { name: 'Subir Onde o dinheiro foi' }).click()
+  await saved
+  await expect(page.getByRole('list', { name: 'Na tela' }).getByRole('listitem')).toHaveText(['Onde o dinheiro foi', 'Seis meses'])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('main').getByText('Limpeza de teste')).toBeVisible()
+
+  const other = await browser.newPage({ baseURL })
+  await login(other)
+  const titles = other.getByRole('main').getByRole('link', { name: /^(Seis meses|Onde o dinheiro foi)$/ })
+  await expect(titles).toHaveText(['Onde o dinheiro foi', 'Seis meses'])
+  await other.close()
+  await post('tela/guardar', { blocks: [] })
+})
+
+test('gráfico: tocar num mês mostra os valores, e a categoria leva aos gastos dela', async ({ page }) => {
+  await login(page)
+  await page.request.post('/api/financas/add', { data: { description: 'Pilha', amount: 9, category: 'miudezas' } })
+  await side(page).getByRole('link', { name: 'Dinheiro' }).click()
+  const chart = page.getByRole('figure')
+  const first = chart.getByRole('button', { name: /entrou/ }).first()
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
+  await expect(chart.getByRole('button', { name: 'Abrir o mês' })).toBeHidden() // já é o mês da tela
+  await first.click()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await expect(chart).toContainText('saiu R$')
+  await expect(chart.getByRole('button', { name: 'Abrir o mês' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Limite de miudezas' }).click()
+  await page.getByRole('link', { name: /^Ver os gastos de miudezas/ }).click()
+  await expect(page.getByRole('heading', { name: 'Procurar gastos', level: 1 })).toBeVisible()
+  await expect(page.getByLabel('Lugar ou categoria')).toHaveValue('miudezas')
+})

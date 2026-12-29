@@ -2420,6 +2420,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tela/ver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Os blocos que a pessoa escolheu para Meu dia */
+        post: operations["tela_ver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tela/guardar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guarda os blocos de Meu dia, na ordem recebida */
+        post: operations["tela_guardar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/avisos/resumo": {
         parameters: {
             query?: never;
@@ -2907,6 +2941,11 @@ export interface components {
              */
             month?: string | null;
         };
+        /**
+         * Block
+         * @enum {string}
+         */
+        Block: "habits" | "agenda" | "north" | "recall" | "categories" | "months" | "investments" | "freedom";
         /** Budget */
         Budget: {
             /** Category */
@@ -5481,6 +5520,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["RoutineConfig"] | null;
         };
+        /** Response[Screen] */
+        Response_Screen_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Screen"] | null;
+        };
         /** Response[Setup] */
         Response_Setup_: {
             /**
@@ -5955,6 +6005,16 @@ export interface components {
             learned?: string | null;
             /** Tema da próxima semana */
             focus?: string | null;
+        };
+        /** Screen */
+        Screen: {
+            /** Blocks */
+            blocks: components["schemas"]["Block"][];
+        };
+        /** ScreenArgs */
+        ScreenArgs: {
+            /** Blocos, na ordem */
+            blocks: components["schemas"]["Block"][];
         };
         /** SearchArgs */
         SearchArgs: {
@@ -12625,6 +12685,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_list_Activity__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tela_ver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Screen_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tela_guardar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreenArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Screen_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */
