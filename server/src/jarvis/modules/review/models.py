@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 from jarvis.modules.agenda.models import Event
+from jarvis.modules.finance.models import CategoryTotal
 from jarvis.modules.learning.models import Note
 from jarvis.modules.routine.models import DayDot, Week
 
@@ -32,11 +33,23 @@ class Rituals(BaseModel):
     usual: list[int]  # hábitos que quase sempre são feitos: já vêm marcados ao fechar o dia
 
 
+class WeekFacts(BaseModel):
+    """O que ficou registrado numa semana, fora a rotina."""
+
+    spent_cents: int
+    categories: list[CategoryTotal]  # as maiores primeiro
+    tasks_done: int
+    workouts: int
+
+
 class WeekReview(BaseModel):
     week: Week
     kept: int  # hábitos mantidos na semana, somando os dias
     kept_before: int  # na semana anterior
     north_before: int  # minutos do Norte na semana anterior
+    ongoing: bool  # a semana ainda não acabou: comparar com a anterior seria injusto
+    facts: WeekFacts
+    facts_before: WeekFacts
     notes: list[DayNote]
     learnings: list[Note]  # o que entrou no diário de aprendizado na semana
     next_days: list[DayDot]

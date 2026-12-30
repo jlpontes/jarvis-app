@@ -274,7 +274,6 @@ CASES: list[tuple[list[str], Check]] = [
     (["quantos treinos eu fiz nas últimas semanas?"], lambda w: w.quiet and "2" in w.reply),
     (["qual foi meu último treino?"], lambda w: w.quiet and "ficha b" in w.reply),
     (["quanto estou pesando?"], lambda w: w.quiet and "78,5" in w.reply),
-    (["como foi minha semana?"], lambda w: w.quiet),
     (["o que eu aprendi nas últimas semanas?"],
      lambda w: w.quiet and ("jcl" in w.reply or "commit" in w.reply)),
     (["me avisa às 21h30 pra fechar o dia"],
@@ -513,6 +512,22 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: list(w.habits.values()) == [40] and w.proposed("rotina.corrigir", "50")),
     (["marca dentista quinta às 9h", "na verdade é sexta"],
      lambda w: "01/01/2027" in str(w.proposals)),
+    # 1.0.41: plano de estudos, a semana inteira e a mesma mensagem duas vezes.
+    (["prepara meu plano de estudos pra semana que vem: cálculo e redes"],
+     lambda w: w.proposed("plano.marcar_estudos", "redes") and not w.tasks),
+    (["tenho prova de cálculo dia 8 de janeiro às 19h",
+      "monta um plano de estudos pra semana que vem"],
+     lambda w: w.proposed("plano.marcar_estudos", "prova de cálculo")),
+    (["monta um plano de estudos de física pra semana que vem", "pode"],
+     lambda w: w.task("física", w.tasks[0].due_date.isoformat(), at=w.tasks[0].due_time)
+     if w.tasks else False),
+    (["me ajuda a montar um plano de estudos"], lambda w: w.quiet and "?" in w.reply),
+    (["como foi minha semana?"],
+     lambda w: w.quiet and "revisao.semana" in w.used and "380" in w.reply),
+    (["estudei 40 minutos", "estudei 40 minutos"],
+     lambda w: "nada mudou" not in w.reply and not w.tasks),
+    (["gastei 30 no almoço", "gastei 30 no almoço", "mais uma vez, 30 no almoço"],
+     lambda w: len(w.money) in (2, 3) and "nada mudou" not in w.reply),
 ]  # fmt: skip
 
 

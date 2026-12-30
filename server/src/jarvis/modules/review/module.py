@@ -1,7 +1,7 @@
 """Módulo "revisao": uma linha por dia e a revisão da semana."""
 
 from collections.abc import Mapping
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import ClassVar
 
 from jarvis.core.command import Response
@@ -9,6 +9,9 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
 from jarvis.modules.agenda.module import events_between
+from jarvis.modules.finance.models import CategoryTotal, Kind
+from jarvis.modules.finance.money import format_brl
+from jarvis.modules.finance.repository import TransactionRepository
 from jarvis.modules.learning.repository import LearningRepository
 from jarvis.modules.review import migrations
 from jarvis.modules.review.models import (
@@ -20,11 +23,14 @@ from jarvis.modules.review.models import (
     SaveDayArgs,
     SaveWeekArgs,
     WeekArgs,
+    WeekFacts,
     WeekReview,
     WriteArgs,
 )
 from jarvis.modules.review.repository import ReviewRepository
 from jarvis.modules.routine.plan import complete_habits, monday_of, usual_habits, week
+from jarvis.modules.tasks.repository import TaskRepository
+from jarvis.modules.training.repository import TrainingRepository
 
 WEEK = timedelta(weeks=1)
 SUNDAY = 6
@@ -133,7 +139,8 @@ class ReviewModule(Module):
 
     @action(
         "semana",
-        "A revisão de uma semana: hábitos, Norte, diário, aprendizados e o tema seguinte",
+        "A revisão de uma semana: hábitos, Norte, gastos, tarefas feitas, treinos, diário e"
+        " aprendizados. Para “como foi minha semana?”",
         args=WeekArgs,
         result=WeekReview,
         needs_ok=False,
@@ -153,6 +160,9 @@ class ReviewModule(Module):
             kept=sum(h.count for h in current.habits),
             kept_before=sum(h.count for h in before.habits),
             north_before=before.north.week_minutes,
+            ongoing=ctx.today <= start + timedelta(days=6),
+            facts=_facts(ctx, start),
+            facts_before=_facts(ctx, start - WEEK),
             notes=repo.notes(start, start + timedelta(days=6)),
             learnings=LearningRepository(ctx.db).between(start, start + timedelta(days=6)),
             next_days=week(ctx, start + WEEK).days,
@@ -196,13 +206,46 @@ class ReviewModule(Module):
         return Response.success("\n".join(lines) or "Nenhuma revisão ainda.", reviews)
 
 
+def _facts(ctx: Context, start: date) -> WeekFacts:
+    end = start + timedelta(days=6)
+    found = TransactionRepository(ctx.db).between(f"{start:%Y-%m}", f"{end:%Y-%m}")
+    totals: dict[str, int] = {}
+    for item in found:
+        if item.kind is Kind.expense and start <= item.date <= end:
+            totals[item.category] = totals.get(item.category, 0) + item.amount_cents
+    midnight = datetime.combine(start, time.min, ctx.tz)
+    return WeekFacts(
+        spent_cents=sum(totals.values()),
+        categories=[
+            CategoryTotal(category=name, total_cents=cents)
+            for name, cents in sorted(totals.items(), key=lambda pair: (-pair[1], pair[0]))
+        ],
+        tasks_done=TaskRepository(ctx.db).done_between(midnight, midnight + WEEK),
+        workouts=len(TrainingRepository(ctx.db).between(start, end)),
+    )
+
+
 def _text(data: WeekReview) -> str:
+    def was(value: object) -> str:
+        return "" if data.ongoing else f" (na anterior, {value})"
+
     north = data.week.north.week_minutes
+    so_far = ", ainda em andamento, até agora" if data.ongoing else ""
     lines = [
-        f"Semana de {data.week.start:%d/%m}: {data.kept} hábitos mantidos (na anterior,"
-        f" {data.kept_before}); {north} min no Norte (na anterior, {data.north_before}).",
+        f"Semana de {data.week.start:%d/%m}{so_far}: {data.kept} hábitos"
+        f" mantidos{was(data.kept_before)}; {north} min no Norte{was(data.north_before)}.",
         *(f"- {h.name}: {h.count} {'dia' if h.count == 1 else 'dias'}" for h in data.week.habits),
     ]
+    now, before = data.facts, data.facts_before
+    lines.append(
+        f"Gastos registrados: {format_brl(now.spent_cents)}{was(format_brl(before.spent_cents))}."
+    )
+    if now.categories:
+        top = (f"{c.category} {format_brl(c.total_cents)}" for c in now.categories[:3])
+        lines.append(f"Onde mais: {', '.join(top)}.")
+    lines.append(f"Tarefas concluídas: {now.tasks_done}{was(before.tasks_done)}.")
+    if now.workouts or before.workouts:
+        lines.append(f"Treinos: {now.workouts}{was(before.workouts)}.")
     if data.notes:
         lines.append("Diário:")
         lines += [f"- {n.date:%d/%m}: {n.text}" for n in data.notes]

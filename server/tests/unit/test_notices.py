@@ -24,6 +24,7 @@ from jarvis.modules.planning.module import PlanningModule
 from jarvis.modules.review.module import ReviewModule
 from jarvis.modules.routine.module import RoutineModule
 from jarvis.modules.tasks.module import TasksModule
+from jarvis.modules.training.module import TrainingModule
 from tests.conftest import make_settings
 
 
@@ -59,6 +60,7 @@ class World:
             LearningModule(),
             RoutineModule(),
             ReviewModule(),
+            TrainingModule(),
             self.notices,
         ):
             self.registry.add(module)

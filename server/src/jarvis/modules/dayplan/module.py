@@ -8,10 +8,13 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from jarvis.core.command import Command, Response
+from pydantic import JsonValue
+
+from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.errors import JarvisError
+from jarvis.core.holidays import holiday
 from jarvis.core.module import Context, FollowUp, Module, Undo, action
-from jarvis.core.text import WEEKDAYS, plain
+from jarvis.core.text import WEEKDAYS, from_outside, plain
 from jarvis.modules.agenda.module import events_between
 from jarvis.modules.agenda.repository import AgendaRepository
 from jarvis.modules.dayplan.models import (
@@ -19,12 +22,17 @@ from jarvis.modules.dayplan.models import (
     MarkArgs,
     Marked,
     MarkSlot,
+    MarkStudyArgs,
     PlanArgs,
     Slot,
     SlotKind,
+    StudyArgs,
+    StudyPlan,
     TaskBefore,
     UnmarkArgs,
 )
+from jarvis.modules.dayplan.study import LENGTH as STUDY_LENGTH
+from jarvis.modules.dayplan.study import plan_week
 from jarvis.modules.focus.repository import FocusRepository
 from jarvis.modules.routine.models import DayItem, Unit
 from jarvis.modules.routine.plan import KEPT, day_plan, level_of
@@ -42,6 +50,8 @@ ITEM_LENGTH = 30  # horário da rotina sem fim, como "Acordar"
 TASK_LENGTH = 30
 SHORTEST = 10
 PAUSE = 10  # entre uma coisa e outra
+GET_READY = 30
+WORK_END, REST_START = 18 * 60, 9 * 60  # nos dias úteis, só depois do expediente
 MOST_TASKS = 6  # mais que isso num dia não é plano, é lista
 
 
@@ -120,7 +130,14 @@ def _fixed(ctx: Context, items: list[DayItem], tasks: list[Task], args: PlanArgs
     """O que já tem hora."""
     day = args.date or ctx.today
     slots = [
-        _slot(e.start_time, e.end_time, EVENT_LENGTH, e.title, SlotKind.event, note=e.place)
+        _slot(
+            e.start_time,
+            e.end_time,
+            EVENT_LENGTH,
+            from_outside(e.title) if e.source else e.title,
+            SlotKind.event,
+            note=from_outside(e.place) if e.source and e.place else e.place,
+        )
         for e in events_between(ctx, day, day)
         if e.start_time
     ]
@@ -220,6 +237,15 @@ def free_time(ctx: Context, day: date, start: int, length: int) -> int | None:
     return next((_round_up(a) for a, b in windows if b - _round_up(a) >= length), None)
 
 
+def quiet_time(ctx: Context, day: date, length: int) -> int | None:
+    """A primeira hora livre: nos dias úteis, depois do expediente; hoje, daqui a pouco."""
+    start = REST_START if day.weekday() > 4 or holiday(day) else WORK_END
+    if day == ctx.today:
+        now = ctx.local_now
+        start = max(start, now.hour * 60 + now.minute + GET_READY)
+    return free_time(ctx, day, start, length)
+
+
 def _spot(windows: list[list[int]], wish: _Wish) -> list[int] | None:
     """A primeira janela em que cabe inteiro; senão a maior, se der ao menos o mínimo."""
     whole = next((w for w in windows if w[1] - w[0] >= wish.length), None)
@@ -311,6 +337,28 @@ def _text(data: DayProposal, name: str) -> str:
     return "\n".join(lines)
 
 
+def _study_text(data: StudyPlan, today: date) -> str:
+    until = f"de {data.start:%d/%m} a {data.end:%d/%m}"
+    more: list[str] = []
+    if data.ready:
+        more.append(f"Já estava marcado: {'; '.join(from_outside(r) for r in data.ready)}.")
+    if data.left:
+        more.append(f"Não coube: {', '.join(from_outside(name) for name in data.left)}.")
+    if data.sessions:
+        lines = [f"Proposta de estudo {until}, em sessões de {data.minutes} min, sem marcar nada:"]
+        lines += [
+            f"- {_day_name(s.date, today)}, às {s.start}: {from_outside(s.title)} ({s.reason})"
+            for s in data.sessions
+        ]
+        return "\n".join([*lines, *more])
+    if more:
+        return "\n".join([f"Nada novo a propor {until}.", *more])
+    return (
+        f"Não achei prova, entrega nem aula na agenda {until}."
+        " Quais matérias entram no plano de estudos?"
+    )
+
+
 type Dispatch = Callable[[Command, Context], Response[Any]]
 
 
@@ -321,6 +369,22 @@ class DayPlanModule(Module):
         self._dispatch = dispatch
 
     def follow_up(self, ctx: Context, action: str, data: Any) -> FollowUp | None:
+        if action == "estudos" and isinstance(data, StudyPlan) and data.sessions:
+            sessions: list[JsonValue] = [
+                {"title": s.title, "date": s.date.isoformat(), "start": s.start}
+                for s in data.sessions
+            ]
+            return FollowUp(
+                command=Command(
+                    module=self.name, action="marcar_estudos", args={"sessions": sessions}
+                ),
+                title="Marcar os estudos",
+                target=f"De {data.start:%d/%m} a {data.end:%d/%m}",
+                changes=[
+                    f"{_day_name(s.date, ctx.today).capitalize()}, {s.start} {s.title}"
+                    for s in data.sessions
+                ],
+            )
         if action != "dia" or not isinstance(data, DayProposal):
             return None
         slots = [s for s in data.slots if s.proposed and s.id is not None]
@@ -346,7 +410,7 @@ class DayPlanModule(Module):
         )
 
     def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
-        if action != "marcar":
+        if action not in ("marcar", "marcar_estudos"):
             return None
 
         def back(made: Marked) -> Command | None:
@@ -359,7 +423,8 @@ class DayPlanModule(Module):
 
     def state_of(self, ctx: Context, undo: Command) -> dict[str, Any] | None:
         args = UnmarkArgs.model_validate(undo.args)
-        tasks = [TaskRepository(ctx.db).find(t.id) for t in args.tasks]
+        ids = [*(t.id for t in args.tasks), *args.created]
+        tasks = [TaskRepository(ctx.db).find(i) for i in ids]
         events = [AgendaRepository(ctx.db).find(i) for i in args.events]
         if not any([*tasks, *events]):
             return None
@@ -413,6 +478,57 @@ class DayPlanModule(Module):
         return Response.success(said, data)
 
     @action(
+        "estudos",
+        "Monta o plano de estudos da semana, com as provas, as entregas e as horas livres, sem"
+        " marcar nada. Para “prepara meu plano de estudos”",
+        args=StudyArgs,
+        result=StudyPlan,
+        needs_ok=False,
+        reads=True,
+    )
+    def estudos(self, ctx: Context, args: StudyArgs) -> Response[StudyPlan]:
+        def free(day: date) -> str | None:
+            at = quiet_time(ctx, day, STUDY_LENGTH)
+            return None if at is None else _clock(at)
+
+        data = plan_week(ctx, args, free)
+        return Response.success(_study_text(data, ctx.today), data)
+
+    @action(
+        "marcar_estudos",
+        "Marca o plano de estudos: uma tarefa com hora para cada sessão",
+        args=MarkStudyArgs,
+        result=Marked,
+        for_ai=False,
+    )
+    def marcar_estudos(self, ctx: Context, args: MarkStudyArgs) -> Response[Marked]:
+        now = f"{ctx.local_now:%Y-%m-%d %H:%M}"
+        pending = TaskRepository(ctx.db).list(TaskFilter.pending, ctx.today)
+        there = {(plain(t.title), t.due_date) for t in pending}
+        created, marked, skipped = list[int](), list[str](), list[str]()
+        with ctx.db.transaction():  # o plano inteiro, ou nada
+            for item in args.sessions:
+                name = f"{item.date:%d/%m} {item.start} {item.title}"
+                past = f"{item.date} {item.start}" < now
+                if past or (plain(item.title), item.date) in there:
+                    skipped.append(name)
+                    continue
+                sent: Arguments = {
+                    "title": item.title,
+                    "due_date": item.date.isoformat(),
+                    "due_time": item.start,
+                }
+                created.append(
+                    self._run(ctx, Command(module="tarefas", action="add", args=sent)).id
+                )
+                marked.append(name)
+        undo = UnmarkArgs(tasks=[], events=[], created=created)
+        said = f"Marcado: {'; '.join(marked)}." if marked else "Nada para marcar."
+        if skipped:
+            said += f" Ficou de fora, porque já existe ou a hora passou: {'; '.join(skipped)}."
+        return Response.success(said, Marked(marked=marked, skipped=skipped, undo=undo))
+
+    @action(
         "desmarcar",
         "Desfaz um plano marcado: as tarefas voltam ao prazo de antes",
         args=UnmarkArgs,
@@ -428,7 +544,13 @@ class DayPlanModule(Module):
             for event in args.events:
                 if AgendaRepository(ctx.db).find(event):
                     self._run(ctx, Command(module="agenda", action="remover", args={"id": event}))
-        return Response.success("O dia voltou a ser como era.", None)
+            for task_id in args.created:
+                if TaskRepository(ctx.db).find(task_id):
+                    self._run(
+                        ctx, Command(module="tarefas", action="remover", args={"id": task_id})
+                    )
+        said = "Os estudos saíram das tarefas." if args.created else "O dia voltou a ser como era."
+        return Response.success(said, None)
 
     def _run(self, ctx: Context, command: Command) -> Any:
         response = self._dispatch(command, ctx)

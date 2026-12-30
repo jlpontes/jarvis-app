@@ -64,3 +64,38 @@ def test_review_waits_on_sunday_and_monday_only(db: Database, settings: Settings
     assert waiting(24) is None  # na terça já passou: sem cobrança
     ReviewRepository(db).save_review(ending, None, None, datetime(2026, 11, 22, 20, tzinfo=UTC))
     assert waiting(22) is None and waiting(23) is None
+
+
+def test_review_shows_money_and_tasks_of_the_week(dispatch: Dispatch) -> None:
+    def spend(amount: str, day: str, category: str) -> None:
+        ok(
+            dispatch,
+            "add",
+            "financas",
+            kind="expense",
+            amount=amount,
+            description=category,
+            category=category,
+            date=day,
+        )
+
+    spend("100", "2026-11-09", "mercado")  # segunda
+    spend("30", "2026-11-15", "lazer")  # domingo
+    spend("50", "2026-11-08", "lazer")  # o domingo da semana anterior
+    ok(dispatch, "add", "tarefas", title="Lavar o carro")
+    monday = datetime(2026, 11, 16, 2, 30, tzinfo=UTC)  # ainda é domingo, 23:30, em São Paulo
+    ok(dispatch, "feito", "tarefas", id=1, now=monday)
+
+    found = ok(dispatch, "semana", date="2026-11-15")
+    data = found.data
+    assert not data.ongoing
+    assert (data.facts.spent_cents, data.facts_before.spent_cents) == (130_00, 50_00)
+    assert [(c.category, c.total_cents) for c in data.facts.categories] == [
+        ("mercado", 100_00),
+        ("lazer", 30_00),
+    ]
+    assert (data.facts.tasks_done, data.facts_before.tasks_done) == (1, 0)
+    assert "Onde mais: mercado" in found.message and "Treinos" not in found.message
+    current = ok(dispatch, "semana")
+    assert current.data.ongoing and "em andamento" in current.message
+    assert "na anterior" not in current.message

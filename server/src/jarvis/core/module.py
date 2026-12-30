@@ -140,6 +140,11 @@ class Module:
         """
         return None
 
+    def outside_texts(self, ctx: Context) -> list[str]:
+        """O que outras pessoas escreveram e a IA pode ler, como o título de um convite. Serve para
+        recusar uma gravação que saiu dali, e não do que a pessoa pediu."""
+        return []
+
     def describe_target(self, ctx: Context, args: Any) -> str | None:
         """O item que `args` vai mudar, para a pessoa conferir antes de dar o ok.
 

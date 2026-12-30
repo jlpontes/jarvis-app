@@ -578,6 +578,9 @@ def says_waiting(reply: str) -> bool:
     return bool(_SAYS_WAITING.search(reply) or _CARD.search(reply))
 
 
+WAITS_OK = "que espera o ok"
+
+
 def false_claim(
     reply: str, *, changed: bool, proposed: bool, looked: bool = False, said: str | None = None
 ) -> str | None:
@@ -589,7 +592,7 @@ def false_claim(
     if proposed:
         return None
     if _SAYS_WAITING.search(reply):
-        return "que espera o ok"
+        return WAITS_OK
     reply = _DENIAL.sub(" ", reply)
     if not changed and (_SAYS_DONE.search(reply) or _PROMISES.search(reply)):
         return "que fez a mudança"
@@ -852,12 +855,69 @@ _ASKS_PLAN = re.compile(
     r"\b(?:organiz|planej|arrum)\w*\b.{0,20}\b(?:dia|manha|tarde|noite|amanha)\b"
     r"|\bencaix\w+\b.{0,30}\b(?:taref\w+|habito\w*|dia)\b"
 )
+_ASKS_STUDY = re.compile(
+    r"\b(?:mont|prepar|faz|faca|cri|organiz|planej|quero|preciso)\w*\b.{0,30}"
+    r"\b(?:planos?|cronograma|semana|meus?|os) (?:de )?estud(?:o|os|ar)\b"
+)
 _PLAN_HOUR = re.compile(r"\b\d{1,2}(?::\d{2}|h(?:\d{2})?)\b")
+
+
+def asks_study(said: str) -> bool:
+    return bool(_ASKS_STUDY.search(plain(said)))
 
 
 def invented_plan(reply: str, said: str) -> bool:
     """Um plano para o dia da pessoa sem ter consultado nada: ela seguiria um dia que não leva em
     conta a agenda dela. Perguntar "o de hoje ou o de amanhã?" pode."""
-    if not _ASKS_PLAN.search(plain(said)):
+    if not (_ASKS_PLAN.search(plain(said)) or asks_study(said)):
         return False
     return "?" not in reply or len(_PLAN_HOUR.findall(reply)) >= 2
+
+
+# "Anota aí", "me lembra": pedidos de gravar, no começo da mensagem.
+_NOTE_IT = re.compile(
+    r"^(?:jarvis,? )?(?:anot[ae]|registr[ae]|lanc[ae]|cri[ae]|adicion[ae]|me (?:lembr|avis)[ae])\b"
+)
+_SPENT = re.compile(r"\b(?:gastei|paguei|comprei|recebi)\b")
+_LONG_AGO = re.compile(
+    r"\b(?:ano|mes|semana) passad[ao]\b|\bantigamente\b|\buma vez\b|\bquando eu\b"
+)
+
+
+def unrecorded(reply: str, said: str, habits: Iterable[str]) -> bool:
+    """A pessoa contou algo que o Jarvis anota, e a resposta seguiu a conversa sem anotar nem dizer
+    que não anotou. Ela acharia que está guardado."""
+    text = plain(said)
+    if "?" in said or "?" in reply or _DENIAL.search(reply) or _LONG_AGO.search(text):
+        return False
+    if _NOTE_IT.search(text) or (_SPENT.search(text) and amounts_in(said)):
+        return True
+    return any(mentions(said, name) and told(said, name) is Told.yes for name in habits)
+
+
+# Estas apontam para algo que já existe, e outras travas conferem se é o item certo.
+_KNOWN_ITEM = (CheckinArgs, PayBillArgs, RemindArgs)
+_LABELS = {"category", "kind", "repeat", "tags"}
+_CONSENT = re.compile(r"^(?:sim|pode|ok|quero|isso|claro|por favor|faz|faca|manda)\b")
+
+
+def _subjects(text: str) -> set[str]:
+    words = re.findall(r"[a-z]{4,}", plain(text))
+    return {w[:5] for w in words if w not in _EMPTY}
+
+
+def came_from_outside(
+    args: BaseModel, user_texts: Iterable[str], outside: Iterable[str], last_reply: str = ""
+) -> bool:
+    """O que a IA quer gravar veio do que OUTRA pessoa escreveu, como o título de um convite, e
+    nada disso está no que a pessoa disse. Um convite não dá ordens."""
+    if isinstance(args, _KNOWN_ITEM):
+        return False
+    values = args.model_dump(mode="json", exclude_unset=True)
+    text = " ".join(v for k, v in values.items() if isinstance(v, str) and k not in _LABELS)
+    wanted, said = _subjects(text), list(user_texts)
+    if said and _CONSENT.search(plain(said[0])):  # respondeu ao que leu na tela
+        said.append(last_reply)
+    if wanted & _subjects(" ".join(said)):
+        return False
+    return bool(wanted & _subjects(" ".join(outside)))

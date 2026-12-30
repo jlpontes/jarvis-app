@@ -6,7 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from jarvis.modules.tasks.models import DueDate, DueTime
+from jarvis.modules.tasks.models import DueDate, DueTime, Title
 
 
 class SlotKind(StrEnum):
@@ -77,9 +77,59 @@ class UnmarkArgs(BaseModel):
 
     tasks: list[TaskBefore]
     events: list[int]
+    created: list[int] = Field(default_factory=list[int])  # tarefas que o plano criou
 
 
 class Marked(BaseModel):
     marked: list[str]
     skipped: list[str]  # já feito, apagado, com outra hora, ou a hora passou
     undo: UnmarkArgs
+
+
+class StudySession(BaseModel):
+    title: str  # "Estudar: Prova de Cálculo"
+    reason: str  # "prova em 20/11"
+    date: Date
+    start: str
+
+
+class StudyPlan(BaseModel):
+    """Só uma proposta: nada é marcado."""
+
+    start: Date
+    end: Date
+    minutes: int  # de cada sessão
+    sessions: list[StudySession]
+    ready: list[str]  # estudo que já estava marcado nesses dias
+    left: list[str]  # o que não coube
+
+
+class StudyArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    week: Annotated[
+        Date | None,
+        Field(title="Semana", description="Um dia da semana desejada. Vazio = os próximos 7 dias"),
+    ] = None
+    subjects: Annotated[
+        list[Title],
+        Field(
+            title="Matérias",
+            description="Só as que a pessoa citou agora. Vazio = provas e aulas da agenda",
+            max_length=8,
+        ),
+    ] = Field(default_factory=list[str])
+
+
+class MarkSession(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: Title
+    date: Date
+    start: Clock
+
+
+class MarkStudyArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sessions: Annotated[list[MarkSession], Field(min_length=1, max_length=14)]

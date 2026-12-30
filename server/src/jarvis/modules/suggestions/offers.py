@@ -16,7 +16,9 @@ from jarvis.modules.agenda.models import Event
 from jarvis.modules.agenda.module import events_between, holidays_between
 from jarvis.modules.agenda.repository import AgendaRepository
 from jarvis.modules.dayplan.exams import STUDY, Work, exams_until, subject_words
-from jarvis.modules.dayplan.module import free_time
+from jarvis.modules.dayplan.module import quiet_time
+from jarvis.modules.dayplan.study import LENGTH as STUDY_LENGTH
+from jarvis.modules.dayplan.study import spread
 from jarvis.modules.routine.models import Mode, Unit
 from jarvis.modules.routine.plan import KEPT, Planner, monday_of
 from jarvis.modules.routine.repository import RoutineRepository
@@ -29,10 +31,8 @@ QUIET = timedelta(days=1)
 _CLASS_WORDS = ("aula", "disciplina", "faculdade", "laboratorio")
 _TRIP_WORDS = ("viagem", "voo")
 STUDY_AHEAD = timedelta(days=10)
-STUDY_LENGTH = 50
 GIFT = timedelta(days=3)
-SESSION, GET_READY = 60, 30
-WORK_END, REST_START = 18 * 60, 9 * 60  # em minutos: nos dias úteis, só depois do expediente
+SESSION = 60
 
 
 @dataclass(frozen=True)
@@ -156,7 +156,7 @@ def study_before(ctx: Context) -> Iterator[Offer]:
         free: list[tuple[date, int]] = []
         for i in range(1, (exam - ctx.today).days):
             day = ctx.today + timedelta(days=i)
-            if (start := _free(ctx, day, STUDY_LENGTH)) is not None:
+            if (start := quiet_time(ctx, day, STUDY_LENGTH)) is not None:
                 free.append((day, start))
         if not free:
             continue
@@ -210,10 +210,10 @@ def week_fit(ctx: Context) -> Iterator[Offer]:
             if item is None or day in done | marked | taken:
                 continue
             length = (item.target if habit.unit is Unit.minutes else None) or SESSION
-            if (at := _free(ctx, day, length)) is not None:
+            if (at := quiet_time(ctx, day, length)) is not None:
                 free.append((day, at))
         if missing > 0 and free:
-            chosen = _spread(free, missing)
+            chosen = spread(free, missing)
             taken |= {day for day, _ in chosen}
             minutes = asked[chosen[0][0]]
             length = minutes.target if minutes and habit.unit is Unit.minutes else None
@@ -243,24 +243,6 @@ def week_fit(ctx: Context) -> Iterator[Offer]:
         undo_created=True,
         renews=1,  # marcada, some sozinha; na semana que vem, de novo
     )
-
-
-def _free(ctx: Context, day: date, length: int) -> int | None:
-    """A primeira hora livre: nos dias úteis, depois do expediente; hoje, daqui a pouco."""
-    start = REST_START if day.weekday() > 4 or holiday(day) else WORK_END
-    if day == ctx.today:
-        now = ctx.local_now
-        start = max(start, now.hour * 60 + now.minute + GET_READY)
-    return free_time(ctx, day, start, length)
-
-
-def _spread[T](options: list[T], count: int) -> list[T]:
-    """`count` itens, o mais longe possível um do outro."""
-    if count >= len(options):
-        return options
-    if count == 1:
-        return [options[len(options) // 2]]
-    return [options[round(i * (len(options) - 1) / (count - 1))] for i in range(count)]
 
 
 def gift_before(ctx: Context) -> Iterator[Offer]:

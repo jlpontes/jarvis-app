@@ -709,7 +709,7 @@ def test_reminder_in_the_past_goes_back_to_the_model(
 def test_dates_go_to_the_model_but_not_to_the_history(
     ctx: Context, registry: ModuleRegistry
 ) -> None:
-    model = FakeModel(say("ok"))
+    model = FakeModel(say("O que devo lembrar?"))
     turn = Assistant(registry, model).ask(ctx, "me lembra amanhã")
     assert "amanhã = 2026-11-18" in model.requests[0][-1]["content"]
     assert turn.user_text == "me lembra amanhã"

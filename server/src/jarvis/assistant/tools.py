@@ -162,6 +162,7 @@ SOURCES = {
     "mes.resumo": "o mês inteiro",
     "planejamento.panorama": "limites e contas fixas",
     "plano.dia": "seu dia",
+    "plano.estudos": "suas provas e horas livres",
     "previsao.sobra": "a previsão do mês",
     "revisao.historico": "as revisões passadas",
     "revisao.semana": "a revisão da semana",
