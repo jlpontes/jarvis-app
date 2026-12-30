@@ -26,6 +26,10 @@ function Wait-NoAr($segundos) {
   for ($i = 0; $i -lt $segundos; $i++) { if (Test-NoAr) { return $true }; Start-Sleep 1 }
   return $false
 }
+# O echo do cmd: o PowerShell 5 põe um caractere invisível na frente do que ele mesmo manda.
+function Restore-Copia($resposta, $arquivo) {
+  & $env:ComSpec /d /c "echo $resposta| `"$comando`" restaurar `"$arquivo`""
+}
 function Get-Tarefas { (& "$raiz\bin\jarvis.cmd" tarefas listar) -join "`n" }
 function Get-Copias { @(Get-ChildItem "$env:USERPROFILE\Jarvis-backups\*.db") }
 
@@ -58,9 +62,9 @@ try {
 
   # Volta para o primeiro backup, de antes da tarefa.
   $primeira = (Get-Copias | Sort-Object Name)[0].FullName
-  'nao' | & $comando restaurar $primeira
+  Restore-Copia 'nao' $primeira
   Assert-Que ((Wait-NoAr 30) -and (Get-Tarefas) -match 'pão') 'desistir da restauração não muda nada'
-  'sim' | & $comando restaurar $primeira
+  Restore-Copia 'sim' $primeira
   if ($LASTEXITCODE -ne 0) { throw 'a restauração falhou' }
   Assert-Que ((Wait-NoAr 30) -and (Get-Tarefas) -notmatch 'pão') 'a restauração volta no tempo'
 

@@ -10,7 +10,7 @@ const NOTHING = 'Não ouvi nada. Tente de novo, mais perto do microfone.'
 
 function explain(error: unknown): string {
   const name = error instanceof DOMException ? error.name : ''
-  if (name === 'NotAllowedError') return 'O microfone está bloqueado. Libere o acesso no navegador e nos Ajustes do Mac.'
+  if (name === 'NotAllowedError') return 'O microfone está bloqueado. Libere o acesso no navegador e nos ajustes do computador.'
   if (name === 'NotFoundError') return 'Não encontrei nenhum microfone.'
   if (error instanceof DOMException) return 'Não consegui usar o microfone deste aparelho.' // a mensagem do navegador vem em inglês
   return error instanceof Error && error.message ? error.message : 'Não consegui gravar. Tente de novo.'

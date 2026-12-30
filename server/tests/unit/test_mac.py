@@ -1,6 +1,7 @@
 """A ponte com o jarvis-mac, usando um programinha falso no lugar do C++."""
 
 import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,8 @@ def ctx(db: Database, settings: Settings) -> Context:
 
 
 def fake_bin(tmp_path: Path, script: str) -> Path:
+    if sys.platform == "win32":
+        pytest.skip("as mãos são só do Mac")
     path = tmp_path / "jarvis-mac"
     path.write_text(f"#!/bin/sh\n{script}\n")
     path.chmod(path.stat().st_mode | stat.S_IXUSR)

@@ -84,10 +84,36 @@ jobs:
           docker logs jarvis
           exit 1
 
-  windows:
-    name: Windows (testes e instalação)
+  windows-tests:
+    name: Windows (testes ${{ matrix.part }}/3)
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: server
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra voz
+      - name: A biblioteca da voz abre no Windows
+        if: matrix.part == 1
+        run: uv run --extra voz python -c "import pywhispercpp.model"
+      # Os arquivos de teste se dividem entre as três máquinas: cada um roda em uma só.
+      - run: |
+          find tests -name 'test_*.py' | sort | awk "NR % 3 == ${{ matrix.part }} - 1" > part.txt
+          uv run --extra voz pytest $(cat part.txt)
+
+  windows-install:
+    name: Windows (instalação)
+    runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3
@@ -98,14 +124,6 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: uv sync --locked --extra voz
-        working-directory: server
-      - name: A biblioteca da voz abre no Windows
-        run: uv run python -c "import pywhispercpp.model"
-        working-directory: server
-      - run: uv run pytest
-        working-directory: server
       - name: Instala, derruba, atualiza, restaura e desliga
-        if: ${{ !cancelled() }}
         shell: powershell
         run: ./deploy/windows/ensaio.ps1

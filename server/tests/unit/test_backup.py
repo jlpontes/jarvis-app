@@ -1,6 +1,7 @@
 """Backup e restore: sempre em pastas temporárias, nunca em ~/.jarvis-app."""
 
 import io
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -40,7 +41,8 @@ def test_backup_is_consistent_while_the_db_is_open_in_wal(tmp_path: Path) -> Non
     assert _titles(result.path) == ["a", "b"]
     # Um arquivo só, sem .partial nem -wal/-shm sobrando ao lado.
     assert [p.name for p in (tmp_path / "bk").iterdir()] == [result.path.name]
-    assert result.path.stat().st_mode & 0o077 == 0  # ninguém além do dono lê
+    if sys.platform != "win32":  # lá quem protege é a pasta do usuário
+        assert result.path.stat().st_mode & 0o077 == 0  # ninguém além do dono lê
 
 
 def test_backup_keeps_days_and_months(tmp_path: Path) -> None:

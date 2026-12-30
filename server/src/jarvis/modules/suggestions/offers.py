@@ -314,7 +314,7 @@ def quiet_calendar(ctx: Context) -> Iterator[Offer]:
             yield Offer(
                 key=f"calendar:{feed.name}",
                 title=f"O calendário {feed.name} parou de atualizar",
-                detail=f"{since} O endereço pode ter mudado: no Mac, rode make agenda.",
+                detail=f"{since} O endereço pode ter mudado: assine a agenda de novo (veja o guia).",
                 accept="Ver",
                 link="/agenda",
                 again=3,

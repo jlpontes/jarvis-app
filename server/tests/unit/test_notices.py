@@ -1,5 +1,6 @@
 """Avisos na hora certa e resumo do dia. Nada aparece na tela: quem mostra é uma lista."""
 
+import sys
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -209,6 +210,7 @@ def test_without_the_mac_hands_the_test_notice_explains(dispatch: Any) -> None:
     assert not response.ok and "não estão instaladas" in response.message
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="as mãos são só do Mac")
 def test_notice_reaches_cpp_with_the_app_path(tmp_path: Path, db: Database, ctx_now: Any) -> None:
     binary, app = tmp_path / "jarvis-mac", tmp_path / "Jarvis.app"
     app.mkdir()
