@@ -18,6 +18,7 @@ from jarvis.assistant.guards import (
     false_claim,
     forgotten_time,
     invented_plan,
+    invented_runway,
     meant_to_correct,
     meant_to_move,
     mistake_in,
@@ -91,6 +92,7 @@ _ALOUD = (
 )
 NO_PLAN = "Não consegui montar o plano agora. Ele também está em Meu dia, em Ver o dia todo."
 NO_STUDY = "Não consegui montar o plano de estudos agora. Diga as matérias e tento de novo."
+NO_RUNWAY = "Não consegui fazer essa conta agora. Ela está em Dinheiro, na meta de liberdade."
 PLAN_READY = "A proposta está no cartão. Nada foi marcado ainda."
 WAITING = "Falta só o seu ok no cartão."
 WAITING_REST = "O que está no cartão ainda espera o seu ok."
@@ -122,6 +124,12 @@ _OUTSIDE = (
 _INVENTED_PLAN = (
     "[Aviso do sistema: esses horários não vieram de nenhuma ferramenta. Chame {tool} agora, "
     "com a data que a pessoa quer, e diga só o que ela devolver. A pessoa não vê este aviso.]"
+)
+
+_INVENTED_RUNWAY = (
+    "[Aviso do sistema: esse número não veio de nenhuma ferramenta. Chame "
+    "planejamento_panorama agora e diga só o que ela devolver sobre a liberdade. "
+    "A pessoa não vê este aviso.]"
 )
 
 _UNRECORDED = (
@@ -341,6 +349,15 @@ class Assistant:
                     work.trace.append({"role": "assistant", "content": answer.text})
                     work.trace.append({"role": "user", "content": _INVENTED_PLAN.format(tool=tool)})
                     continue
+                heard = [str(m["content"]) for m in work.trace if m["role"] == "tool"]
+                if claim is None and invented_runway(answer.text, work.user_texts[0], heard):
+                    if work.corrected:
+                        log.warning("A IA insistiu em inventar quanto o dinheiro dura.")
+                        return self._runway(ctx)
+                    work.corrected = True
+                    work.trace.append({"role": "assistant", "content": answer.text})
+                    work.trace.append({"role": "user", "content": _INVENTED_RUNWAY})
+                    continue
                 if work.repeated and claim and not work.changed:
                     return ALREADY
                 if claim is None and self._ignored(answer.text, work):
@@ -383,6 +400,12 @@ class Assistant:
         if work.corrected and not work.changed:
             return self._nothing_done(work)
         return self._fallback(work)
+
+    def _runway(self, ctx: Context) -> str:
+        """A conta de verdade, sem passar pela IA."""
+        found = self._registry.dispatch(Command(module="planejamento", action="panorama"), ctx)
+        lines = found.message.splitlines() if found.ok else []
+        return next((line for line in lines if "iberdade" in line), NO_RUNWAY)
 
     @staticmethod
     def _ignored(reply: str, work: _Work) -> bool:

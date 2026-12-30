@@ -883,6 +883,34 @@ def invented_plan(reply: str, said: str) -> bool:
 
 
 # "Anota aí", "me lembra": pedidos de gravar, no começo da mensagem.
+_ASKS_RUNWAY = re.compile(
+    r"\bquant(?:o tempo|os (?:meses|anos))\b.{0,60}"
+    r"\b(?:viv\w+|dur\w+|aguent\w+|segur\w+|me mant\w+|guardad[oa]s?|guardei|reserva)\b"
+    r"|\bate quando\b.{0,40}\b(?:dinheiro|reserva|guardad[oa]s?)\b"
+)
+# "Quanto custa um mês?" não é uma duração.
+_SO_LONG = re.compile(rf"\b(\d{{1,3}}|{_SOME})(?:[.,](\d+))? (mes|meses|anos?)\b")
+
+
+def _durations(text: str) -> set[tuple[int, str]]:
+    """ "4,2 meses" vale como 4 ou como 5: dizer "uns 4 meses" ou "quase 5" não é inventar."""
+    found: set[tuple[int, str]] = set()
+    for count, rest, unit in _SO_LONG.findall(plain(text)):
+        whole = _count(count)
+        found |= {(n, unit[0]) for n in (whole, whole + bool(int(rest or 0)))}
+    return found
+
+
+def invented_runway(reply: str, said: str, heard: Iterable[str]) -> bool:
+    """Por quantos meses o dinheiro dura, com um número que nenhuma consulta devolveu (`heard`): a
+    pessoa decidiria com isso."""
+    if not _ASKS_RUNWAY.search(plain(said)):
+        return False
+    known = _durations(" . ".join([said, *heard]))
+    told = _SO_LONG.findall(plain(reply))
+    return any((_count(count), unit[0]) not in known for count, _, unit in told)
+
+
 _NOTE_IT = re.compile(
     r"^(?:jarvis,? )?(?:anot[ae]|registr[ae]|lanc[ae]|cri[ae]|adicion[ae]|me (?:lembr|avis)[ae])\b"
 )
