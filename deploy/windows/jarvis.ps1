@@ -161,6 +161,8 @@ function Measure-IA($modelo) {
   $le = $r.prompt_eval_count / ($r.prompt_eval_duration / 1e9)
   $escreve = $r.eval_count / ($r.eval_duration / 1e9)
   Write-Host ('Velocidade neste PC: lê {0:N0} e escreve {1:N0} tokens por segundo.' -f $le, $escreve)
+  # A conversa manda uns 10 mil tokens de instruções. O Ollama guarda a leitura para a próxima.
+  Write-Host ('Estimativa: a primeira resposta leva uns {0:N0} s; as seguintes, uns {1:N0} s.' -f (10000 / $le + 80 / $escreve), (500 / $le + 80 / $escreve))
 }
 
 function Select-IA($modelo) {
