@@ -231,9 +231,11 @@ Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da sem
 | `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
 | `fechar_dia` | `{date?, text?, habits? = []}` | como `hoje`; no dia dado (vazio = hoje), registra a meta dos hábitos (ids) e a nota, tudo ou nada |
 | `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
-| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
+| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, ongoing, facts, facts_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
 | `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |
 | `historico` | `{}` | `{week, learned, focus, done_at}[]`, da mais nova para a mais antiga |
+
+`facts` e `facts_before` (a semana anterior): `{spent_cents, categories, tasks_done, workouts}`. `ongoing`: a semana ainda não acabou.
 
 ## Módulo `treino`
 
@@ -371,9 +373,14 @@ mexe no prazo que a pessoa mudou depois de aceitar.
 |---|---|---|
 | `dia` | `{date? = hoje}` | `{date, slots, left}`; não grava nada |
 | `marcar` | `{date, slots: [{kind, id, title, start, end}]}` | `{marked, skipped, undo}`; tudo ou nada. A tarefa ganha a hora (e o dia, se era outro); o hábito vira compromisso. Fica de fora o que mudou desde a proposta ou já passou |
-| `desmarcar` | o `undo` de `marcar` | `null`; devolve o prazo de antes e tira os compromissos |
+| `desmarcar` | o `undo` de `marcar` ou de `marcar_estudos` | `null`; devolve o prazo de antes, tira os compromissos e as tarefas criadas |
+| `estudos` | `{week? = próximos 7 dias, subjects? = provas, entregas e aulas da agenda}` | `{start, end, minutes, sessions: [{title, reason, date, start}], ready, left}`; não grava nada |
+| `marcar_estudos` | `{sessions: [{title, date, start}]}` | `{marked, skipped, undo}`; uma tarefa com hora por sessão, tudo ou nada |
 
-Na conversa, `dia` traz junto um cartão com o `marcar` daquela proposta (`Module.follow_up`).
+Na conversa, `dia` e `estudos` trazem junto um cartão que marca aquela proposta (`Module.follow_up`).
+
+Estudos: prova pede três sessões, entrega duas, matéria sem data uma; no máximo uma por dia e cinco por semana, sempre antes da data. O que já
+está marcado (`ready`) conta. Uma prova até 10 dias depois da semana já entra nela.
 
 `Slot`: `{start, end, title, note, kind, id, proposed}`, com `kind` ∈ `event | routine | habit | task`.
 `proposed: true` é o que o Jarvis encaixou; `left` são os títulos que não couberam. Tarefas sem hora ocupam 30

@@ -50,6 +50,7 @@ A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da conver
 ## Perguntas
 
 - "o que tenho pra hoje?" e "organiza meu dia"
+- "prepara meu plano de estudos pra semana que vem: cálculo e redes" e "como foi minha semana?"
 - "quanto gastei com farmácia este ano?" e "como foi meu mês?"
 - "posso comprar um fone de 350?" e "quanto vai sobrar esse mês?"
 - "quanto vou receber de salário este mês?"

@@ -2,6 +2,23 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.41 (2026-12-30)
+
+A semana inteira, e o que você estuda nela.
+
+- **"Prepara meu plano de estudos"**, para esta semana ou a próxima, com as matérias que você disser ou com as provas, entregas e aulas da
+  agenda. São sessões de 50 minutos em horas livres de verdade, uma por dia e cinco por semana no máximo, sempre antes da prova. Um ok marca
+  todas como tarefas com hora, e um Desfazer tira todas.
+- **"Como foi minha semana?"** agora conta também os gastos, as tarefas concluídas e os treinos, ao lado da semana anterior. O mesmo está na tela
+  Revisão. Se a semana ainda não acabou, ele avisa.
+- **Nada se perde calado:** se você conta que treinou, estudou ou gastou e a IA só conversa, ele tenta de novo. Se ainda assim não anotar, diz
+  que não anotou.
+- **A mesma mensagem duas vezes:** em vez de "não consegui", ele explica que já tinha anotado e como dizer que foi mais uma vez.
+- **Correção:** pedir um plano pela segunda vez podia mostrar "Não consegui fazer isso" em cima do cartão pronto.
+- **"Comprei 2 livros de 40 cada"** vai com a conta feita para a IA: um gasto de R$ 80, e não dois de R$ 40.
+- **Segurança:** o título de um convite, num calendário assinado, podia fazer a IA criar uma tarefa ou propor um gasto que você não pediu. Agora
+  convites são só leitura para ela, e uma gravação que saia de um deles é recusada.
+
 ## 1.0.40 (2026-12-29)
 
 Um ok para o plano inteiro.
