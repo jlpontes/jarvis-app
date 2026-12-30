@@ -68,11 +68,28 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'a restauração falhou' }
   Assert-Que ((Wait-NoAr 30) -and (Get-Tarefas) -notmatch 'pão') 'a restauração volta no tempo'
 
+  # O caminho de quem não é administrador: abre outra janela, que faz o trabalho e fica aberta.
+  $antes = (Get-NetTCPConnection -LocalPort 8700 -State Listen).OwningProcess
+  $env:JARVIS_JANELA = '1'
+  Invoke-Jarvis religar
+  $env:JARVIS_JANELA = $null
+  $trocou = $false
+  for ($i = 0; $i -lt 40 -and -not $trocou; $i++) {
+    Start-Sleep 1
+    $agora = (Get-NetTCPConnection -LocalPort 8700 -State Listen -ErrorAction SilentlyContinue).OwningProcess
+    $trocou = $agora -and "$agora" -ne "$antes"
+  }
+  Assert-Que ($trocou -and (Wait-NoAr 30)) 'a janela de administrador faz o que foi pedido'
+
   # Um Tailscale de mentira: o ensaio não tem uma rede de verdade.
   $falso = Join-Path $env:RUNNER_TEMP 'falso'
   New-Item -ItemType Directory -Force $falso | Out-Null
   Set-Content "$falso\tailscale.cmd" "@echo %*> `"%~dp0pedido.txt`"" -Encoding ascii
   $env:Path = "$falso;$env:Path"
+  Set-Content "$falso\ollama.cmd" "@echo %*>> `"%~dp0modelos.txt`"" -Encoding ascii
+  Invoke-Jarvis ia gemma4:teste
+  Assert-Que (((Get-Content "$falso\modelos.txt") -join ' ') -match 'pull gemma4:teste.*pull embeddinggemma') 'baixa a IA e a busca'
+  Assert-Que ([IO.File]::ReadAllText("$raiz\production.env") -match '(?m)^JARVIS_AI_MODEL=gemma4:teste\r?$') 'guarda o modelo escolhido'
   Invoke-Jarvis celular
   Assert-Que ((Get-Content "$falso\pedido.txt") -match 'serve --bg 8700') 'pede ao Tailscale só a porta do Jarvis'
   Assert-Que (Wait-NoAr 30) 'volta depois de ligar o celular'

@@ -2,6 +2,18 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.46 (2026-12-30)
+
+O Jarvis no seu PC.
+
+- **Instala num PC com Windows** com um comando, `deploy\windows\jarvis.cmd instalar`. Atualizar é rodar o mesmo comando, e os dados ficam.
+- **Sempre no ar:** ele liga com o PC, antes mesmo de alguém entrar, e volta em até um minuto se cair.
+- **A IA num comando:** `jarvis.cmd ia` baixa o modelo, liga a conversa e mede a velocidade no seu PC.
+- **O celular num comando:** `jarvis.cmd celular` liga o Tailscale ao Jarvis e passa a exigir https na entrada.
+- **Senha, agenda, cópia cifrada e restauração** funcionam igual no Mac e no Windows. A cópia cifrada feita num abre no outro.
+- **Conferido num Windows de verdade** a cada mudança: instala, derruba, atualiza, restaura e desliga, com acento e espaço no nome do usuário.
+- **Ainda só no Mac:** os avisos na tela, abrir aplicativos e o volume.
+
 ## 1.0.45 (2026-12-30)
 
 Achar mesmo com outras palavras.

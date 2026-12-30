@@ -1,5 +1,5 @@
 ﻿# O Jarvis instalado neste PC com Windows. Chame pelo jarvis.cmd, que pede a permissão.
-param([string]$Comando = 'ajuda', [string]$Arquivo = '')
+param([string]$Comando = 'ajuda', [string]$Alvo = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $env:PYTHONUTF8 = '1'
@@ -66,7 +66,7 @@ function New-Configuracao {
     "JARVIS_VOICE_MODEL='$casa/.jarvis-app/models/ggml-large-v3-turbo-q5_0.bin'"
     '# O app abre em http://localhost, sem sair do PC. Com HTTPS (Tailscale), mude para true.'
     'JARVIS_COOKIE_SECURE=false'
-    "JARVIS_AI_MODEL=$($env:JARVIS_AI_MODEL)"
+    'JARVIS_AI_MODEL='
     "JARVIS_OWNER_NAME=$($env:JARVIS_OWNER_NAME)"
     "JARVIS_PASSWORD='$(& $sorte)'"
     "JARVIS_API_TOKEN='$(& $sorte)'"
@@ -128,12 +128,6 @@ function Install-Jarvis {
   Write-Host '4/5 Conferindo a configuração'
   New-Configuracao
   Install-Voz
-  if ((Select-String -Path $config -Pattern '^JARVIS_AI_MODEL=.' -Quiet) -and
-    (Get-Command ollama -ErrorAction SilentlyContinue) -and
-    -not ((& ollama list) -match '^embeddinggemma')) {
-    Write-Host '    Baixando o modelo da busca pelo sentido (622 MB, só na primeira vez)'
-    & ollama pull embeddinggemma
-  }
 
   Write-Host '5/5 Ligando o início automático'
   & $tarefas install $porta
@@ -149,16 +143,46 @@ function Install-Jarvis {
   throw 'O Jarvis não respondeu. Acima, o fim do registro dele.'
 }
 
-function Connect-Celular {
+function Set-Configuracao($nome, $valor) {
   if (-not (Test-Path $config)) { throw 'O Jarvis ainda não está instalado. Rode: jarvis.cmd instalar' }
+  $texto = [IO.File]::ReadAllText($config) -replace "(?m)^$nome=[^\r\n]*", "$nome=$valor"
+  [IO.File]::WriteAllText($config, $texto, (New-Object Text.UTF8Encoding $false))
+}
+
+function Measure-IA($modelo) {
+  # Um texto longo antes da pergunta, como na conversa de verdade: ler também leva tempo.
+  $pedido = @{
+    model = $modelo; stream = $false; think = $false
+    prompt = ('O rato roeu a roupa do rei de Roma. ' * 500) + 'Conte uma história curta.'
+    options = @{ num_ctx = 16384; num_predict = 200 }
+  } | ConvertTo-Json
+  $corpo = [Text.Encoding]::UTF8.GetBytes($pedido)
+  $r = Invoke-RestMethod 'http://127.0.0.1:11434/api/generate' -Method Post -Body $corpo -ContentType 'application/json' -TimeoutSec 600
+  $le = $r.prompt_eval_count / ($r.prompt_eval_duration / 1e9)
+  $escreve = $r.eval_count / ($r.eval_duration / 1e9)
+  Write-Host ('Velocidade neste PC: lê {0:N0} e escreve {1:N0} tokens por segundo.' -f $le, $escreve)
+}
+
+function Select-IA($modelo) {
+  if ($modelo -notmatch '^[\w.:/-]+$') { throw 'Diga qual modelo. Exemplo: jarvis.cmd ia gemma4:26b-a4b-it-qat' }
+  if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
+    throw 'Falta o Ollama. Instale de ollama.com/download e rode de novo.'
+  }
+  foreach ($nome in $modelo, 'embeddinggemma') { Invoke-Programa ollama pull $nome }
+  Set-Configuracao 'JARVIS_AI_MODEL' $modelo
+  & $tarefas restart
+  Write-Host "Pronto: o Jarvis conversa com o $modelo. Medindo a velocidade..."
+  try { Measure-IA $modelo } catch { Write-Host "    Aviso: não consegui medir. $($_.Exception.Message)" }
+}
+
+function Connect-Celular {
   if (-not (Get-Command tailscale -ErrorAction SilentlyContinue)) {
     throw 'Falta o Tailscale. Instale de tailscale.com/download, entre na sua conta e rode de novo.'
   }
   # Só quem está na sua rede Tailscale alcança. Nada fica aberto na internet nem no Wi-Fi.
   Invoke-Programa tailscale serve --bg $porta
   # Pelo celular o endereço é https: o cookie de entrada passa a exigir isso.
-  $texto = [IO.File]::ReadAllText($config) -replace '(?m)^JARVIS_COOKIE_SECURE=\w*', 'JARVIS_COOKIE_SECURE=true'
-  [IO.File]::WriteAllText($config, $texto, (New-Object Text.UTF8Encoding $false))
+  Set-Configuracao 'JARVIS_COOKIE_SECURE' 'true'
   & $tarefas restart
   Write-Host 'Pronto. No celular, com o Tailscale ligado, abra o endereço https acima e entre com a sua senha.'
 }
@@ -176,7 +200,8 @@ try {
     'senha' { Invoke-Ajudante 'set_password' }
     'agenda' { Invoke-Ajudante 'set_calendar' }
     'copia' { Invoke-Ajudante 'set_copy' }
-    'restaurar' { Invoke-Ajudante 'restore' $Arquivo }
+    'restaurar' { Invoke-Ajudante 'restore' $Alvo }
+    'ia' { Select-IA $Alvo }
     'celular' { Connect-Celular }
     'religar' { & $tarefas restart; Write-Host 'Religado.' }
     'desligar' {
@@ -191,6 +216,7 @@ O Jarvis neste PC. Uso: deploy\windows\jarvis.cmd COMANDO
   instalar    instala ou atualiza (os dados ficam)
   senha       escolhe a senha
   agenda      assina um calendário, só leitura
+  ia          escolhe o modelo da conversa e mede a velocidade dele aqui
   celular     abre o Jarvis para o seu celular, pelo Tailscale
   copia       liga a cópia cifrada diária
   restaurar   volta para um backup, ou para o arquivo que vier depois

@@ -8,14 +8,11 @@ Há três jeitos de rodar: direto no **PC com Windows**, direto no **Mac** ou no
 **Instalar** (uma vez):
 
 1. Baixe o projeto do GitHub (**Code → Download ZIP**, e extraia; ou `git clone`).
-2. IA: instale o Ollama (ollama.com/download) e baixe o modelo com `ollama pull @@MODELO@@`.
-3. Abra o Terminal na pasta do projeto e rode os dois comandos. O Windows pede permissão numa janela própria.
-   ```
-   setx JARVIS_AI_MODEL @@MODELO@@
-   deploy\windows\jarvis.cmd instalar
-   ```
-   Se faltarem o uv ou o Node, ele instala pelo winget. Feche e abra o Terminal entre o `setx` e o `instalar`.
-4. Escolha a senha: `deploy\windows\jarvis.cmd senha`. Abra **http://localhost:8700**.
+2. Abra o Terminal na pasta do projeto e rode `deploy\windows\jarvis.cmd instalar`. O Windows pede permissão numa janela própria. Se
+   faltarem o uv ou o Node, ele instala pelo winget.
+3. Escolha a senha: `deploy\windows\jarvis.cmd senha`. Abra **http://localhost:8700**.
+4. IA: instale o Ollama (ollama.com/download) e rode `deploy\windows\jarvis.cmd ia @@MODELO@@`. Ele baixa o modelo, liga a conversa e
+   mede a velocidade no seu PC.
 5. **Não deixe o PC dormir:** Configurações → Sistema → Energia → "Quando conectado, suspender após": **Nunca**. A tela pode apagar.
 
 **Trazer os dados do outro computador:** nele, abra Avisos (o sino) → Cópia de segurança e baixe a cópia cifrada. No PC:
@@ -33,6 +30,7 @@ A partir daí, anote só no PC: os dois não se sincronizam.
 |---|---|
 | instalar ou atualizar (baixe o projeto de novo antes) | `instalar` |
 | trocar a senha | `senha` |
+| trocar o modelo de IA e medir a velocidade | `ia nome-do-modelo` |
 | mostrar o Google Agenda ou o iCloud | `agenda` |
 | cópia cifrada todo dia, num disco externo ou pasta de nuvem | `copia` |
 | voltar para um backup | `restaurar` |
