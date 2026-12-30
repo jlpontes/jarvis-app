@@ -99,7 +99,9 @@ class WhisperTranscriber:
     def transcribe(self, wav: bytes, hint: str = "") -> str:
         samples = read_wav(wav)
         if not self.available:
-            raise JarvisError("A voz não está instalada. Instale o Jarvis de novo (veja o runbook).")
+            raise JarvisError(
+                "A voz não está instalada. Instale o Jarvis de novo (veja o runbook)."
+            )
         if not samples or loudness(samples) < MIN_LOUDNESS:
             return ""
         with self._lock:
