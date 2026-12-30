@@ -49,6 +49,9 @@ export function InvestmentsPage() {
       {data && data.investments.length > 0 && (
         <>
           <Summary data={data} />
+          <Link to="/evolucao" className="-my-3 inline-flex min-h-11 items-center self-start rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline">
+            Ver no tempo
+          </Link>
           {data.cdi === null && <CdiForm />}
           <ul aria-label="Investimentos" className="flex flex-col gap-3">
             {data.investments.map((item) => (

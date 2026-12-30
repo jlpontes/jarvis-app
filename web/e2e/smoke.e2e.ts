@@ -1294,6 +1294,33 @@ test('metas: junta dinheiro, põe um passo que vira tarefa e conclui', async ({ 
   await expect(card).toBeHidden()
 })
 
+test('evolução: uma tarefa concluída entra no gráfico, por semana e por mês, e as setas andam no tempo', async ({ page }) => {
+  const title = `Trocar a lâmpada ${Date.now()}`
+  await login(page)
+  await open(page, 'Tarefas')
+  await page.getByLabel('Nova tarefa').fill(title)
+  await page.keyboard.press('Enter')
+  await page.getByRole('checkbox', { name: `Concluir “${title}”` }).click()
+  await expect(page.getByRole('checkbox', { name: `Concluir “${title}”` })).toBeHidden()
+
+  await page.goto('/evolucao')
+  await expect(page.getByRole('heading', { name: 'Evolução', level: 1 })).toBeVisible()
+  const chart = page.getByRole('figure', { name: 'Tarefas concluídas' })
+  await expect(chart.getByText(/^\d+ tarefas?$/).first()).toBeVisible()
+  await expect(chart.getByText(/ainda em andamento/)).toBeVisible()
+
+  // Antes do primeiro registro não há valor: a tela diz isso, em vez de mostrar zero.
+  await chart.getByRole('slider').focus()
+  await page.keyboard.press('Home')
+  await expect(chart.getByText('sem registro')).toBeVisible()
+  await expect(chart.getByRole('slider')).toHaveAttribute('aria-valuetext', /sem registro/)
+
+  await page.getByRole('radio', { name: '12 meses' }).click()
+  await page.keyboard.press('Tab')
+  await chart.getByText('Ver os números').click()
+  await expect(chart.getByRole('rowheader', { name: / de 20\d\d$/ }).first()).toBeVisible()
+})
+
 test('atividade: o que mudou aparece, e sair de todos os aparelhos pede a senha de novo', async ({ page }) => {
   const title = `Regar a planta ${Date.now()}`
   await login(page)

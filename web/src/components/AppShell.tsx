@@ -197,7 +197,7 @@ function AppShell() {
   const [more, setMore] = useState(false)
   const [notices, setNotices] = useState(false)
   const { open } = useDock()
-  const wide = ['/hoje', '/dia', '/financas'].includes(pathname)
+  const wide = ['/hoje', '/dia', '/financas', '/evolucao'].includes(pathname)
   useFocusWatch()
 
   return (

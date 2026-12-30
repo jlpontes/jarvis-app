@@ -2035,6 +2035,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metas/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Como o valor de uma meta mudou, do primeiro registro até hoje */
+        post: operations["metas_historico"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metas/criar": {
         parameters: {
             query?: never;
@@ -2148,6 +2165,23 @@ export interface paths {
         put?: never;
         /** Apaga uma meta. As tarefas dela continuam na lista */
         post: operations["metas_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evolucao/ver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Como a pessoa evoluiu em meses: investimentos, reserva, cada hábito, tarefas e estudos. Para “tenho estudado mais?” e “meus investimentos cresceram?” */
+        post: operations["evolucao_ver"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3380,6 +3414,45 @@ export interface components {
             /** Concluída */
             done?: boolean | null;
         };
+        /**
+         * ChartForm
+         * @enum {string}
+         */
+        ChartForm: "line" | "bars";
+        /** ChartPoint */
+        ChartPoint: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Value */
+            value: number | null;
+            /** Text */
+            text: string;
+            /** Estimated */
+            estimated: boolean;
+            /** Open */
+            open: boolean;
+        };
+        /** ChartTarget */
+        ChartTarget: {
+            /** Value */
+            value: number;
+            /** Text */
+            text: string;
+        };
+        /**
+         * ChartUnit
+         * @description Só para as marcas do eixo: os valores já vêm escritos.
+         * @enum {string}
+         */
+        ChartUnit: "money" | "minutes" | "amount" | "hundredths";
         /** CheckinArgs */
         CheckinArgs: {
             /**
@@ -3891,6 +3964,22 @@ export interface components {
              * @default false
              */
             yearly: boolean;
+        };
+        /** Evolution */
+        Evolution: {
+            period: components["schemas"]["Period"];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Series */
+            series: components["schemas"]["Series"][];
         };
         /** Fact */
         Fact: {
@@ -5478,6 +5567,20 @@ export interface components {
             /** Day */
             day: number | null;
         };
+        /**
+         * Period
+         * @enum {string}
+         */
+        Period: "quarter" | "half" | "year";
+        /** PeriodArgs */
+        PeriodArgs: {
+            /**
+             * Período
+             * @description quarter=3 meses, half=6 meses, year=12 meses
+             * @default quarter
+             */
+            period: components["schemas"]["Period"];
+        };
         /** PhraseArgs */
         PhraseArgs: {
             /** Frase */
@@ -5810,6 +5913,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Event"] | null;
         };
+        /** Response[Evolution] */
+        Response_Evolution_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Evolution"] | null;
+        };
         /** Response[Fact] */
         Response_Fact_: {
             /**
@@ -6096,6 +6210,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Screen"] | null;
+        };
+        /** Response[Series] */
+        Response_Series_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Series"] | null;
         };
         /** Response[Setup] */
         Response_Setup_: {
@@ -6692,6 +6817,20 @@ export interface components {
             text: string;
             /** Assunto */
             tag?: string | null;
+        };
+        /** Series */
+        Series: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            form: components["schemas"]["ChartForm"];
+            unit: components["schemas"]["ChartUnit"];
+            /** Points */
+            points: components["schemas"]["ChartPoint"][];
+            /** Notes */
+            notes: string[];
+            target?: components["schemas"]["ChartTarget"] | null;
         };
         /**
          * SettingsArgs
@@ -12545,6 +12684,48 @@ export interface operations {
             };
         };
     };
+    metas_historico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalRefArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Series_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     metas_criar: {
         parameters: {
             query?: never;
@@ -12817,6 +12998,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Goal_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    evolucao_ver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeriodArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Evolution_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

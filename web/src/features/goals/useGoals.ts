@@ -6,6 +6,11 @@ export function useGoals() {
   return useQuery({ queryKey: ['metas'], queryFn: async () => (await call('/api/metas/listar', {})).data })
 }
 
+/** A chave começa por "metas": anotar algo atualiza o gráfico também. */
+export function useGoalHistory(id: number) {
+  return useQuery({ queryKey: ['metas', 'historico', id], queryFn: async () => (await call('/api/metas/historico', { goal: String(id) })).data })
+}
+
 type GoalPath = '/api/metas/salvar' | '/api/metas/anotar' | '/api/metas/desanotar' | '/api/metas/passo' | '/api/metas/mudar' | '/api/metas/remover'
 
 const DONE: Record<GoalPath, string> = {

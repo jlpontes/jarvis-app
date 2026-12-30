@@ -19,6 +19,7 @@ const pages = {
   AccountsPage: () => import('@/features/accounts/AccountsPage').then((m) => m.AccountsPage),
   CardsPage: () => import('@/features/cards/CardsPage').then((m) => m.CardsPage),
   InvestmentsPage: () => import('@/features/investments/InvestmentsPage').then((m) => m.InvestmentsPage),
+  EvolutionPage: () => import('@/features/evolution/EvolutionPage').then((m) => m.EvolutionPage),
   GoalsPage: () => import('@/features/goals/GoalsPage').then((m) => m.GoalsPage),
   AgendaPage: () => import('@/features/agenda/AgendaPage').then((m) => m.AgendaPage),
   LearningPage: () => import('@/features/learning/LearningPage').then((m) => m.LearningPage),
@@ -43,6 +44,7 @@ const FinancePage = load(pages.FinancePage)
 const AccountsPage = load(pages.AccountsPage)
 const CardsPage = load(pages.CardsPage)
 const InvestmentsPage = load(pages.InvestmentsPage)
+const EvolutionPage = load(pages.EvolutionPage)
 const GoalsPage = load(pages.GoalsPage)
 const AgendaPage = load(pages.AgendaPage)
 const LearningPage = load(pages.LearningPage)
@@ -69,7 +71,7 @@ function usePreloadPages() {
 const queryClient: QueryClient = new QueryClient({
   // Qualquer mudança pode resolver uma sugestão ou um primeiro passo, ou fazer uma meta andar.
   mutationCache: new MutationCache({
-    onSuccess: () => void queryClient.invalidateQueries({ predicate: ({ queryKey }) => ['sugestoes', 'inicio', 'metas'].includes(String(queryKey[0])) }),
+    onSuccess: () => void queryClient.invalidateQueries({ predicate: ({ queryKey }) => ['sugestoes', 'inicio', 'metas', 'evolucao'].includes(String(queryKey[0])) }),
   }),
   defaultOptions: {
     queries: {
@@ -107,6 +109,7 @@ export default function App() {
               <Route path="/copia" element={<CopyPage />} />
               <Route path="/atividade" element={<ActivityPage />} />
               <Route path="/comecar" element={<SetupPage />} />
+              <Route path="/evolucao" element={<EvolutionPage />} />
               <Route path="/metas" element={<GoalsPage />} />
               <Route path="/tarefas" element={<TasksPage />} />
               <Route path="/financas" element={<FinancePage />} />

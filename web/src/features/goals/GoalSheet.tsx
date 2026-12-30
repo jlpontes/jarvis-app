@@ -8,12 +8,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { SeriesChart } from '@/features/evolution/SeriesChart'
 import { useTasks, useToggleTask } from '@/features/tasks/useTasks'
 import { formatDue, formatFullDate, todayISO } from '@/lib/dates'
 import { GoalBar } from './GoalBar'
 import { GoalForm } from './GoalForm'
 import { forecastText } from './text'
-import { useGoalAction } from './useGoals'
+import { useGoalAction, useGoalHistory } from './useGoals'
 
 export function GoalSheet({ goal, onClose }: { goal: Goal | null; onClose: () => void }) {
   return (
@@ -40,10 +41,11 @@ function Detail({ goal, onClose }: { goal: Goal; onClose: () => void }) {
           {!done && goal.due && <p>Prazo: {formatFullDate(goal.due)}</p>}
           {goal.needed_text && <p>{goal.needed_text} por mês para chegar no prazo</p>}
         </div>
-        {ahead && <p className="rounded-lg border border-dashed px-3 py-2 text-xs text-muted-foreground">{ahead}. Se o ritmo mudar, a data muda junto.</p>}
+        {ahead && <p className="forecast px-3 py-2 text-xs text-muted-foreground">{ahead}. Se o ritmo mudar, a data muda junto.</p>}
       </div>
       {!done && notes && <NoteForm goal={goal} />}
       {(goal.steps.length > 0 || !done) && <Steps goal={goal} />}
+      <History goal={goal} />
       {goal.entries.length > 0 && (
         <Section title="O que você anotou">
           <Entries goal={goal} />
@@ -113,6 +115,17 @@ function NoteForm({ goal }: { goal: Goal }) {
         Anotar
       </Button>
     </form>
+  )
+}
+
+/** Só com dois pontos ou mais: antes disso não há linha. */
+function History({ goal }: { goal: Goal }) {
+  const { data } = useGoalHistory(goal.id)
+  if (!data || data.points.length < 2) return null
+  return (
+    <Section title="No tempo">
+      <SeriesChart series={data} bare />
+    </Section>
   )
 }
 
