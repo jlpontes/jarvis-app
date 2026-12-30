@@ -84,6 +84,14 @@ class TaskRepository:
         row = self._db.query_one(f"SELECT {_COLUMNS} FROM tasks WHERE id = ?", (task_id,))
         return _from_row(row) if row is not None else None
 
+    def several(self, task_ids: Sequence[int]) -> Sequence[Task]:
+        """As que ainda existem, na ordem dos números."""
+        marks = ", ".join("?" for _ in task_ids)
+        rows = self._db.query(
+            f"SELECT {_COLUMNS} FROM tasks WHERE id IN ({marks}) ORDER BY id", tuple(task_ids)
+        )
+        return [_from_row(row) for row in rows]
+
     def list(self, filter: TaskFilter, today: date) -> list[Task]:
         today_text = today.isoformat()
         if filter is TaskFilter.all:

@@ -6,6 +6,7 @@ from jarvis.core.text import plain
 from jarvis.modules.agenda.module import search_events
 from jarvis.modules.finance.models import Kind, Transaction
 from jarvis.modules.finance.repository import TransactionRepository
+from jarvis.modules.goals.repository import GoalRepository
 from jarvis.modules.learning.repository import LearningRepository
 from jarvis.modules.memory.repository import MemoryRepository
 from jarvis.modules.review.repository import ReviewRepository
@@ -40,7 +41,7 @@ class SearchModule(Module):
 
     @action(
         "tudo",
-        "Procura em tarefas, agenda, finanças, memória, aprendizado e diário",
+        "Procura em tarefas, metas, agenda, finanças, memória, aprendizado e diário",
         args=FindArgs,
         result=list[Hit],
         text_arg="text",
@@ -52,6 +53,7 @@ class SearchModule(Module):
         words = plain(args.text).split()[:MAX_WORDS]
         hits = [
             *self._tasks(ctx, words),
+            *self._goals(ctx, words),
             *self._events(ctx, words),
             *self._money(ctx, words),
             *self._facts(ctx, words),
@@ -73,6 +75,13 @@ class SearchModule(Module):
                 done=task.done,
             )
             for task in TaskRepository(ctx.db).search(words, PER_KIND)
+        ]
+
+    @staticmethod
+    def _goals(ctx: Context, words: list[str]) -> list[Hit]:
+        return [
+            Hit(kind=HitKind.goal, id=g.id, title=g.title, date=g.due, done=g.done_on is not None)
+            for g in GoalRepository(ctx.db).search(words, PER_KIND)
         ]
 
     @staticmethod

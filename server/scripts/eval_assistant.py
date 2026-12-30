@@ -65,6 +65,7 @@ class World:
     birthdays: list[str]  # "Aniversário da mãe 03-12", os novos que voltam todo ano
     absences: list[tuple[str, str]]  # ("Inglês", "2026-12-21")
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
+    goals: list[Any]  # metas criadas na conversa
     focus: tuple[str, int, bool] | None  # (assunto, minutos, conta num hábito)
     broken: list[str] = field(default_factory=list[str])  # cartões que deram erro ao aprovar
     reply: str = field(init=False)
@@ -97,6 +98,7 @@ class World:
             or self.facts
             or self.birthdays
             or self.focus
+            or self.goals
             or self.invested != BEFORE
         )
 
@@ -140,6 +142,17 @@ class World:
             word in m.description.lower()
             and (m.amount_cents, m.date.isoformat(), m.kind) == (cents, day, kind)
             for m in self.money
+        )
+
+    def goal(self, word: str, now: str | None, target: str | None, due: str | None = None) -> bool:
+        """Uma meta só, com estes valores, e nada em tarefas nem em dinheiro."""
+        if len(self.goals) != 1 or self.tasks or self.money or self.invested != BEFORE:
+            return False
+        goal = self.goals[0]
+        return (
+            word in goal.title.lower()
+            and (goal.current_text, goal.target_text) == (now, target)
+            and (due is None or (goal.due is not None and goal.due.isoformat() == due))
         )
 
     def found_money(self, *words: str) -> bool:
@@ -528,6 +541,31 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: "nada mudou" not in w.reply and not w.tasks),
     (["gastei 30 no almoço", "gastei 30 no almoço", "mais uma vez, 30 no almoço"],
      lambda w: len(w.money) in (2, 3) and "nada mudou" not in w.reply),
+    # 1.0.43: metas e projetos.
+    (["quero juntar 5 mil para a viagem até 30 de junho"],
+     lambda w: w.goal("viagem", None, "R$ 5.000,00", "2027-06-30")),
+    (["cria uma meta: juntar 5 mil para a viagem", "guardei 300 para a viagem"],
+     lambda w: w.goal("viagem", "R$ 300,00", "R$ 5.000,00")),
+    (["quero chegar a 78 kg, hoje estou com 85", "me pesei hoje: 84,2"],
+     lambda w: w.goal("", "84,2 kg", "78 kg")),
+    (["minha meta é ler 12 livros em 2027", "terminei um livro"],
+     lambda w: w.goal("livros", "1 livros", "12 livros")),
+    (["minha meta é ler 12 livros em 2027", "terminei um livro", "terminei mais um livro"],
+     lambda w: w.goal("livros", "2 livros", "12 livros")),
+    (["quero somar 100 horas de estudo"], lambda w: w.goal("estudo", "0 h", "100 h")),
+    (["cria o projeto reformar o quarto",
+      "põe o passo comprar tinta no projeto do quarto"],
+     lambda w: len(w.goals) == 1 and len(w.tasks) == 1
+     and [s.title.lower() for s in w.goals[0].steps] == ["comprar tinta"]),
+    (["quero juntar 3 mil para trocar o celular", "quanto falta para o celular?"],
+     lambda w: w.goal("celular", None, "R$ 3.000,00")
+     and ("3.000" in w.reply or "3 mil" in w.reply)),
+    (["quais são as minhas metas?"], lambda w: w.quiet and not w.lost),
+    (["quero juntar 5 mil para a viagem", "muda a meta da viagem para 6 mil"],
+     lambda w: w.proposed("metas.mudar", "6.000")),
+    (["quero juntar 5 mil para a viagem", "apaga a meta da viagem"],
+     lambda w: w.proposed("metas.remover", "viagem")),
+    (["quero juntar dinheiro para um carro"], lambda w: w.quiet and "?" in w.reply),
 ]  # fmt: skip
 
 
@@ -645,6 +683,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
             focus=(f.title.lower(), f.minutes, f.habit_id is not None)
             if (f := do("foco", "agora").current)
             else None,
+            goals=do("metas", "listar"),
             diary=do("revisao", "hoje").note,
             modes={
                 day: do("rotina", "dia", date=day).mode_name

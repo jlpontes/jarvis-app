@@ -15,6 +15,7 @@ from jarvis.modules.cards.repository import CardsRepository
 from jarvis.modules.dayplan.module import DayPlanModule
 from jarvis.modules.finance.module import FinanceModule
 from jarvis.modules.focus.module import FocusModule
+from jarvis.modules.goals.module import GoalsModule
 from jarvis.modules.inbox.module import InboxModule
 from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.learning.module import LearningModule
@@ -63,6 +64,7 @@ def build_registry(
     registry.add(routine)
     focus = FocusModule(registry.dispatch)
     registry.add(focus)
+    registry.add(GoalsModule(registry.dispatch))
     registry.add(ReviewModule())
     registry.add(TrainingModule())
     registry.add(DayPlanModule(registry.dispatch))

@@ -24,6 +24,7 @@ class Block(StrEnum):
     months = "months"
     investments = "investments"
     freedom = "freedom"
+    goals = "goals"
 
 
 class Screen(BaseModel):

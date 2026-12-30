@@ -16,6 +16,7 @@ from jarvis.modules.agenda.models import AbsenceArgs, CreateArgs
 from jarvis.modules.finance.models import DEFAULT_CATEGORY, AddTransactionArgs
 from jarvis.modules.finance.money import parse_amount
 from jarvis.modules.finance.places import guess_category
+from jarvis.modules.goals.models import NewGoalArgs, NoteGoalArgs
 from jarvis.modules.investments.models import (
     CorrectMoveArgs,
     InvestmentMoveArgs,
@@ -97,6 +98,10 @@ def _values_of(args: BaseModel) -> list[Decimal]:
             values = [args.balance, args.earned]
         case NewInvestmentArgs():
             values = [args.balance, args.invested, args.rate]
+        case NewGoalArgs():
+            values = [args.target, args.current]
+        case NoteGoalArgs():
+            values = [args.added, args.total]
         case _:
             values = []
     return [value for value in values if value]
@@ -194,7 +199,10 @@ def doubt_about(args: BaseModel, user_texts: Iterable[str], now: datetime) -> st
     escreveu, vira proposta.
     """
     user_texts = list(user_texts)
-    if not set(_values_of(args)) <= {n for text in user_texts for n in amounts_in(text)}:
+    said = {n for text in user_texts for n in amounts_in(text)}
+    if isinstance(args, NoteGoalArgs):  # "terminei um livro", "li dois capítulos"
+        said |= {Decimal(n) for text in user_texts for n in quantities_in(text)}
+    if not set(_values_of(args)) <= said:
         return "o valor não aparece na mensagem"
     _, clocks = _moment_of(args)
     if clocks and not set(clocks) <= _clocks_said(user_texts, now):

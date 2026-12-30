@@ -14,6 +14,7 @@ from jarvis.assistant.prompt import CLEAR
 from jarvis.core.module import ActionInfo
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.finance.money import format_brl, to_cents
+from jarvis.modules.goals.models import BARE
 from jarvis.modules.investments.models import PERCENT
 
 type ToolMap = dict[str, tuple[str, ActionInfo]]
@@ -88,19 +89,21 @@ def clean_arguments(arguments: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
-def _is_percent(field: FieldInfo) -> bool:
+def _marked(field: FieldInfo, mark: str) -> bool:
     # Em `Percent | None`, a marca fica numa das opções, e não no campo.
-    inside = [mark for option in get_args(field.annotation) for mark in get_args(option)]
-    return PERCENT in field.metadata or PERCENT in inside
+    inside = [found for option in get_args(field.annotation) for found in get_args(option)]
+    return mark in field.metadata or mark in inside
 
 
-def _show(value: object, percent: bool = False) -> str:
+def _show(value: object, percent: bool = False, bare: bool = False) -> str:
     if value is None:
         return "nenhum"
     if isinstance(value, bool):
         return "sim" if value else "não"
     if isinstance(value, Decimal) and percent:
         return f"{value.normalize():f}%".replace(".", ",")
+    if isinstance(value, Decimal) and bare:
+        return format_brl(to_cents(value)).removeprefix("R$ ").removesuffix(",00")
     if isinstance(value, Decimal):
         return format_brl(to_cents(value))
     if isinstance(value, Enum):
@@ -114,9 +117,10 @@ def describe_changes(args: BaseModel) -> list[str]:
     """ "Prazo: 20/11/2026" para cada campo enviado, menos o id."""
     fields = type(args).model_fields
     return [
-        f"{fields[name].title or name}: {_show(getattr(args, name), _is_percent(fields[name]))}"
-        for name in fields
-        if name in args.model_fields_set and name != "id"
+        f"{field.title or name}: "
+        + _show(getattr(args, name), _marked(field, PERCENT), _marked(field, BARE))
+        for name, field in fields.items()
+        if name in args.model_fields_set and name not in ("id", "goal")
     ]
 
 
@@ -131,6 +135,10 @@ CARD_TITLES = {
     "investimentos.movimentar": "Registra um aporte ou uma retirada",
     "investimentos.novo": "Cadastra um investimento",
     "mac.volume": "Muda o volume do Mac",
+    "metas.anotar": "Anota o andamento de uma meta",
+    "metas.criar": "Cria uma meta",
+    "metas.mudar": "Muda uma meta",
+    "metas.passo": "Põe um passo numa meta",
     "planejamento.atualizar_liberdade": "Atualiza a meta de liberdade",
     "planejamento.nova_conta": "Cadastra uma conta ou receita fixa",
     "planejamento.pagar_conta": "Marca uma conta fixa como paga",
@@ -159,6 +167,7 @@ SOURCES = {
     "investimentos.juros": "o rendimento dos investimentos",
     "investimentos.resumo": "os investimentos",
     "memoria.listar": "o que você me pediu para lembrar",
+    "metas.listar": "as metas",
     "mes.resumo": "o mês inteiro",
     "planejamento.panorama": "limites e contas fixas",
     "plano.dia": "seu dia",

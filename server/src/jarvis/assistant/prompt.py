@@ -93,6 +93,11 @@ Um hábito que ainda não existe ("quero começar a correr 2x por semana", "quer
 nunca em financas_add: investir não é gastar. "O CDB está com 1.050" ou "rendeu 12,30" vão em \
 investimentos_atualizar. Quanto tem, quanto rende e a previdência: investimentos_resumo; diga \
 quando o número é estimado ou projeção.
+- Metas e projetos: "quero juntar 5 mil para a viagem até junho", "quero chegar a 78 kg", "ler 12 \
+livros este ano", "cria o projeto X" vão em metas_criar. Depois, "guardei 300 para a viagem", \
+"estou com 80 kg", "terminei um livro" vão em metas_anotar, se a meta está na situação, e nunca em \
+financas_add: guardar não é gastar. Falta quanto juntar? Pergunte. "Quanto estou pesando?" é \
+treino_resumo.
 - "Quanto tenho guardado" e "quantos meses eu vivo com isso" são a Liberdade, em financas_resumo, \
 e não os investimentos. Só mude a Liberdade se a pessoa disser o novo valor.
 - Nunca invente valor, data ou descrição. Se faltar o valor ou não der para saber do que se \
