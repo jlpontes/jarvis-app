@@ -61,16 +61,16 @@ uninstall: ## Desliga o Jarvis deste Mac (os dados ficam)
 	cd server && uv run python ../deploy/mac/launch_agents.py uninstall
 
 senha: ## Escolhe a senha do Jarvis instalado
-	cd server && uv run python ../deploy/mac/set_password.py && uv run python ../deploy/mac/launch_agents.py restart
+	cd server && uv run python ../deploy/local/set_password.py
 
 agenda: ## Assina um calendário (Google, iCloud) no Jarvis instalado, só leitura
-	cd server && uv run python ../deploy/mac/set_calendar.py && uv run python ../deploy/mac/launch_agents.py restart
+	cd server && uv run python ../deploy/local/set_calendar.py
 
 copia: ## Liga a cópia cifrada diária, fora deste Mac (disco externo ou pasta de nuvem)
-	cd server && uv run python ../deploy/mac/set_copy.py
+	cd server && uv run python ../deploy/local/set_copy.py
 
 restaurar: ## Volta o Jarvis instalado para um backup (lista, ou ARQUIVO=~/Downloads/x.jarvis)
-	cd server && uv run python ../deploy/mac/restore.py $(if $(ARQUIVO),"$(ARQUIVO)")
+	cd server && uv run python ../deploy/local/restore.py $(if $(ARQUIVO),"$(ARQUIVO)")
 
 install-logs: ## Logs do Jarvis instalado, acompanhando (Ctrl+C sai)
 	tail -n 100 -f ~/Library/Logs/Jarvis/jarvis.log

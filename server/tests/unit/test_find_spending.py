@@ -84,6 +84,15 @@ def test_refuses_impossible_periods(dispatch: Dispatch) -> None:
         assert not dispatch("financas", "buscar", now=NOW, start=start, end=end).ok
 
 
+def test_a_whole_day_tells_the_month(dispatch: Dispatch) -> None:
+    """Uma edição do Gemma manda "este ano" como 2026-01-01 a 2026-12-31."""
+    by_day = dispatch("financas", "buscar", now=NOW, start="2026-01-01", end="2026-12-31")
+    by_month = dispatch("financas", "buscar", now=NOW, start="2026-01", end="2026-12")
+    assert by_day.ok and by_day.data == by_month.data
+    for wrong in ("2026-12-32", "2026-13-01", "31/12/2026", "dezembro"):
+        assert not dispatch("financas", "buscar", now=NOW, end=wrong).ok
+
+
 def test_a_sum_is_stricter_than_a_search() -> None:
     for text, description, same in (
         ("no mercado da esquina", "Mercado Esquina 2", True),

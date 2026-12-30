@@ -1,0 +1,4 @@
+# O Windows lê melhor os próprios scripts com CRLF; os do Mac e do Linux quebram com ele.
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf

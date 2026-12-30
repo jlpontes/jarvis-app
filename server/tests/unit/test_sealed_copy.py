@@ -1,5 +1,6 @@
 """A cópia cifrada: fecha, abre só com a senha e volta para o lugar."""
 
+import base64
 import io
 import sqlite3
 import unicodedata
@@ -184,3 +185,24 @@ def test_download_from_the_app(tmp_path: Path) -> None:
     with sqlite3.connect(restored) as conn:
         assert conn.execute("SELECT title FROM tasks").fetchall() == [("Comprar pão",)]
     conn.close()
+
+
+# Um banco de verdade, cifrado num Mac na versão 1.0.46. NUNCA gerar de novo: se este teste
+# quebrar, as cópias que já estão guardadas por aí deixaram de abrir.
+MADE_ON_A_MAC = """
+SkFSVklTAAERbc1LnSfD4UYP28t+m8toJncEUlAjDPU1bHocoyfiIzv5XcGJhCigxitIlUdhv5FaapWkyCognu/f
++cB69AUBHXZkqVUU+spumYcpa8QGR6J1hshkAgsSYN2Po5ro7jt5MZWP9+9VNZ2AcnAboiVIVmUdvmNDOZDsaomL
+I2X/V3k84iYrWX3Jaw7181wP0p+AyPcBHUimM7zgtjMqkUIQ6WkMXUV5J32AN20B8H2CA025UUqYHKfVOavPjtlv
+k/8OgHC5R914dJQV5WkmYq7J2ideyo+n+G7/jRmm3IhEh/HP1/9Y/epeMiifDIfY2XcoMPwkBMJV4F3FPAqlRPQD
+bvMVDgIPrr+0oXyW7IqAgVYj1iZoRd0XU2C1C6cYkjsOeiMfpMOT5C47rl0dhq8dr1xDepuC+HK7e+Nh++8LYowT
+PCc2O+wSSZhahbv5G6cROoF+oBic/E+2tjhYv4Z22/5mcoETrWAUR6r4SMH5FJF3/ihg4NN43mUq7FMDGaWCY0me
+wSDGYquj0SYstf6OkVTZDMkLL+FxUxO8EYXcidmGUEnMbbc8NXe/aZGH0VAkle1FYCfDVwqS/11ENC4XNLrLLtsB
+g7AAX9Mh4eNnTuUuB6DHzseqCQ2JGtdWZLbEYHMsaJeuzItUGeM7W1UNFV1h8OcearIs/t3iTyo=
+"""
+
+
+def test_a_copy_made_on_a_mac_opens_anywhere(tmp_path: Path) -> None:
+    source, db_path = tmp_path / "x.jarvis", tmp_path / "jarvis.db"
+    source.write_bytes(base64.b64decode(MADE_ON_A_MAC))
+    backups.restore_sealed(source, "senha com ação", db_path, tmp_path / "bk", NOW)
+    assert _titles(db_path) == ["Pão às 18h"]

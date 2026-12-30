@@ -91,9 +91,22 @@ CategoryOrGuess = Annotated[
     Category | None,
     Field(title="Categoria", description="Vazio = o Jarvis escolhe pelo nome do lugar"),
 ]
+
+
+def _month_of_day(value: object) -> object:
+    """Um dia inteiro ("2026-12-31") já diz de que mês é. Alguns modelos de IA mandam assim."""
+    if isinstance(value, str) and len(value) == len("2026-12-31"):
+        try:
+            return f"{date.fromisoformat(value):%Y-%m}"
+        except ValueError:
+            return value
+    return value
+
+
 Month = Annotated[
     str | None,
     Field(title="Mês", description="AAAA-MM; vazio = mês atual"),
+    BeforeValidator(_month_of_day),
     StringConstraints(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
 ]
 # Apelidos: dentro das classes, o campo `date` esconderia o tipo `date`.

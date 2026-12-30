@@ -28,6 +28,18 @@ previsão nunca se mistura com o que aconteceu; e nada cobra, pune ou aparece em
 arquitetura espelha o [Jarvis em C++](https://github.com/jlpontes/jarvis) (core → módulos → clientes,
 `Command` → `Response`). As decisões estão em [`docs/decisions`](docs/decisions).
 
+## Usar num PC com Windows
+
+Baixe o projeto (`git clone`, ou **Code → Download ZIP**), abra a pasta no Terminal e rode:
+
+```
+deploy\windows\jarvis.cmd instalar
+deploy\windows\jarvis.cmd senha
+deploy\windows\jarvis.cmd celular
+```
+
+O passo a passo, com a IA e a mudança dos dados de outro computador, está no **[runbook](docs/runbook.md#no-pc-com-windows)**.
+
 ## Usar no Mac
 
 Pré-requisitos (uma vez só):
@@ -148,7 +160,7 @@ O Jarvis chega ao celular pelo Tailscale, com HTTPS e sem ficar exposto na inter
 
 ### Instalar no celular
 
-Com o Tailscale do celular ligado, abra `https://<nome-do-mac>.<sua-tailnet>.ts.net`
+Com o Tailscale do celular ligado, abra `https://<nome-do-computador>.<sua-tailnet>.ts.net`
 (o `tailscale serve status` mostra o endereço) e faça login. Depois:
 
 - **iPhone (Safari):** botão **Compartilhar** → **Adicionar à Tela de Início** → **Adicionar**.
@@ -167,7 +179,7 @@ for aberto.
 ```
 server/   API em Python (uv, FastAPI, Pydantic). Código em server/src/jarvis/
 web/      app web (Vite, React, TypeScript, Tailwind, shadcn/ui)
-deploy/   mac/ (instalação nativa), Dockerfile, docker-compose.yml, RESTORE.md
+deploy/   windows/ e mac/ (instalação nativa), local/ (senha, cópia e restauração nos dois), Dockerfile, docker-compose.yml, RESTORE.md
 docs/     contrato HTTP, decisões (ADRs), notas de cada milestone e o runbook
 ```
 

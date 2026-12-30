@@ -35,7 +35,7 @@ def put(folder: Path, name: str, data: bytes = CSV, age: float = 60) -> Path:
 
 
 def names(folder: Path) -> list[str]:
-    return sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file())
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
 
 
 def ok(dispatch: Dispatch, module: str, action: str, **args: Any) -> Any:

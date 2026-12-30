@@ -1,6 +1,6 @@
 """Liga e desliga os serviços do Jarvis no launchd, o iniciador de programas do macOS.
 
-    launch_agents.py install PORTA | uninstall | restart
+    launch_agents.py install PORTA | uninstall | restart | stop | start | backup
 
 - br.jarvis.app: a API com o app web, só em 127.0.0.1. Volta sozinha se cair.
 - br.jarvis.backup: confere a cada hora se já existe o backup de hoje.
@@ -106,6 +106,12 @@ def main() -> None:
         case ["restart"]:
             if _launchctl("kickstart", "-k", f"{DOMAIN}/{APP}") != 0:
                 sys.exit("O Jarvis não está instalado. Rode: make install")
+        case ["stop"]:
+            stop_all()
+        case ["start"]:
+            start_all()
+        case ["backup"]:
+            sys.exit(0 if run_backup() else 1)
         case _:
             sys.exit(__doc__)
 

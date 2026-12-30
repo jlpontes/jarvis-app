@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "1.0.45"
+version = "1.0.46"
 description = "Jarvis App: API (FastAPI + SQLite)"
 authors = [
     { name = "jlpontes", email = "joaolmpneto@gmail.com" }
@@ -19,8 +19,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Fala → texto no próprio Mac. Fora do Mac a voz fica desligada e o resto funciona igual.
-voz = ["pywhispercpp>=1.5.1; sys_platform == 'darwin'"]
+# Fala → texto no próprio computador. No Linux (Docker) a voz fica desligada e o resto funciona igual.
+voz = ["pywhispercpp>=1.5.1; sys_platform != 'linux'"]
 
 [project.scripts]
 jarvis = "jarvis.cli:main"

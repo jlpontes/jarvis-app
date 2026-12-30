@@ -1,17 +1,17 @@
-"""Assina um calendário (só leitura) no Jarvis instalado neste Mac. Uso: make agenda"""
+"""Assina um calendário, só leitura. Mac: make agenda. Windows: jarvis.cmd agenda"""
 
 import getpass
 import re
 import sys
-from pathlib import Path
 
-ENV_FILE = Path.home() / ".jarvis-app" / "production.env"
+import services
+from services import ENV_FILE
+
 NAME = "JARVIS_CALENDARS"
 
 
 def main() -> None:
-    if not ENV_FILE.is_file():
-        sys.exit("O Jarvis ainda não está instalado. Rode: make install")
+    services.require_installed()
     text = ENV_FILE.read_text(encoding="utf-8")
     found = re.search(rf"(?m)^{NAME}='(.*)'$", text)
     feeds = dict(pair.split("=", 1) for pair in (found[1] if found else "").split())
@@ -34,6 +34,7 @@ def main() -> None:
     else:
         text = f"{text.rstrip()}\n{line}\n"
     ENV_FILE.write_text(text, encoding="utf-8")
+    services.restart()
     print("Pronto. A agenda aparece em instantes.")
 
 
