@@ -8,7 +8,7 @@ Escreva ou fale na conversa, com as suas palavras. Enquanto pensa, ele mostra o 
 - **Meu dia:** o que importa agora. **Ver o dia todo** abre a rotina, a agenda e as tarefas completas.
 - **Jarvis**, no meio: a conversa, por cima de qualquer tela. No computador, `/` escreve e `⌘J` fala.
 - **Dinheiro:** o mês, as contas, faturas, extrato, salário e investimentos.
-- **Mais**, no canto de cima: tarefas, agenda, rotina, treino, aprendizado, memória, avisos, cópia de segurança e o tema claro ou escuro.
+- **Mais**, no canto de cima: metas, tarefas, agenda, rotina, treino, aprendizado, memória, avisos, cópia de segurança e o tema claro ou escuro.
 
 Por voz, ele responde falando. **Parar** ou o microfone o interrompem. O ícone de som, na conversa, escolhe a voz e liga **Continuar ouvindo
 depois de responder**, para conversar sem tocar na tela até você dizer "só isso". Aprovar um cartão é sempre com a mão.
@@ -31,6 +31,7 @@ Abra **Meu dia** e siga o cartão **Deixe o Jarvis do seu jeito**. Se preferir, 
 | Lembretes | "me lembra dos suplementos todo dia às 8h" |
 | Investimentos | "tenho um CDB de 8000 a 105% do CDI" |
 | Previdência | "ponho 300 por mês e a empresa põe mais 300, todo dia 5" |
+| Metas | "quero juntar 5 mil para a viagem até junho", "quero chegar a 78 kg, hoje estou com 85", "cria o projeto reformar o quarto" |
 | Você | "lembra que eu calço 42", "o aniversário da minha mãe é 12 de março" |
 
 Depois, traga a fatura do cartão e o extrato da conta em **Dinheiro**, ou deixe os arquivos na pasta `Jarvis-entrada`.
@@ -44,6 +45,7 @@ A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da conver
 | Pagou uma conta | "paguei a internet" |
 | Fechou o mês no trabalho | "fiz 172 horas em dezembro", "o líquido de dezembro foi 5.800" |
 | Fez um hábito | "treinei", "li 10 páginas", "tomei os suplementos" |
+| Andou numa meta | "guardei 300 para a viagem", "terminei mais um livro", "põe o passo comprar tinta no projeto do quarto" |
 | Vai estudar | "vou estudar por 50 minutos" |
 | O dia mudou | "hoje tá um caos", "semana que vem tô de férias" |
 | Tem um compromisso | "amanhã tenho médico às 10h, me lembra 1 hora antes" |
@@ -58,6 +60,7 @@ A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da conver
 - "posso comprar um fone de 350?" e "quanto vai sobrar esse mês?"
 - "quanto vou receber de salário este mês?"
 - "quanto tenho investido?", "quanto meus investimentos rendem por mês?" e "meu CDB tá ganhando da inflação?"
+- "quanto falta para a viagem?" e "quais são as minhas metas?"
 - "o que eu anotei sobre git?"
 
 ## O que ele não faz

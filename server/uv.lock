@@ -303,7 +303,7 @@ wheels = [
 
 [[package]]
 name = "jarvis"
-version = "1.0.42"
+version = "1.0.43"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

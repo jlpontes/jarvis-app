@@ -2,6 +2,22 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.43 (2026-12-30)
+
+Aonde você quer chegar.
+
+- **Metas**, em Mais. Uma meta mede uma destas coisas: dinheiro que você junta, um número seu (peso, livros), um hábito somado em horas,
+  páginas ou vezes, ou um projeto feito de passos.
+- **O progresso sai do que já está no Jarvis:** a reserva, um investimento, os hábitos registrados e as tarefas feitas. O que não está nele,
+  você anota: "guardei 300 para a viagem", "estou com 80 kg".
+- **Passos são tarefas de verdade.** Aparecem na lista e no plano do dia. Marcar num lugar marca no outro.
+- **Quanto por mês para chegar no prazo,** e uma **estimativa** de quando você chega no ritmo dos últimos dias. Ela só aparece com 14 dias de
+  dados ou mais, e nunca se mistura com o que é real.
+- **Pela conversa:** "quero juntar 5 mil para a viagem até junho", "quais são as minhas metas?". Criar e anotar têm Desfazer. Mudar e
+  apagar pedem o seu ok.
+- Passou do prazo? A tela mostra a data e quanto falta, sem cobrança.
+- **Metas** também é um bloco opcional de Meu dia, em Personalizar, e aparece na busca (`⌘K`).
+
 ## 1.0.42 (2026-12-30)
 
 Conversar falando.

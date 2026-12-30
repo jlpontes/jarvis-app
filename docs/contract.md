@@ -461,7 +461,7 @@ Os blocos a mais em Meu dia. Sem escolha, a lista é vazia. Não é ferramenta d
 | `ver` | `{}` | `{blocks}`, na ordem |
 | `guardar` | `{blocks}` (cada um uma vez; troca a lista inteira) | `{blocks}` |
 
-Blocos: `habits`, `agenda`, `north`, `recall`, `categories`, `months`, `investments`, `freedom`.
+Blocos: `habits`, `agenda`, `north`, `recall`, `categories`, `months`, `investments`, `freedom`, `goals`.
 
 ## Módulo `entrada`
 
@@ -517,6 +517,32 @@ Valores entram em reais e saem em centavos, como em `financas`.
 | `relembrei` | `{id, remembered}` | `Note` com a próxima data |
 
 Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `checked: true`.
+
+## Módulo `metas`
+
+`Goal`: `{id, title, why, measure, unit, follows, investment_id, habit, habit_unit, source, due, started, done_on, current, target,
+percent, reached, estimated, current_text, target_text, left_text, needed_text, pace_days, forecast, steps, entries}`.
+
+- `measure` ∈ `steps | money | habit | number`; não muda depois de criada.
+- `current` e `target` são centavos em `money`, centésimos em `number`, e minutos, páginas ou vezes em `habit`. Os campos `*_text` já
+  trazem a unidade. `current` `null` = ainda não há o que medir.
+- `follows` ∈ `noted | reserve | invested`, só em `money`. Com `invested`, `investment_id` `null` = o total.
+- `forecast` é PROJEÇÃO, no ritmo dos últimos `pace_days` dias (de 14 a 90). `estimated` = parte do valor é rendimento estimado.
+- `steps`: `[{task_id, title, due_date, done}]`. `entries`: `[{id, date, text, added}]`, as 12 últimas.
+
+`goal` aceita o nome, um pedaço dele ou o número. `target`, `current`, `added` e `total` vêm em reais, no número, ou em horas, páginas ou
+vezes do hábito.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `listar` | `{}` | `Goal[]`: as abertas, pelo prazo; depois as concluídas |
+| `criar` | `{title, measure, target?, unit?, current?, habit?, follows? = noted, due?, why?}` | `Goal` |
+| `salvar` | como `criar`, com `{id?, investment_id?}`; troca todos os campos | `Goal` |
+| `anotar` | `{goal, added}` ou `{goal, total}`, com `date? = hoje` | `{goal: Goal, entry_id}` |
+| `desanotar` | `{id}` de uma anotação | `Goal` |
+| `passo` | `{goal, title, due_date?}`; cria a tarefa | `{goal: Goal, task_id}` |
+| `mudar` | `{goal, title?, target?, due?, done?}` (só os enviados mudam) | `Goal` |
+| `remover` | `{goal}`; as tarefas ficam | `Goal` (como estava) |
 
 ## Módulo `agenda`
 
