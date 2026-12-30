@@ -1057,6 +1057,39 @@ test('memória: guarda, corrige, acha pelo ⌘K e esquece', async ({ page }) => 
   await expect(page.getByRole('list', { name: 'Memória' })).toBeHidden()
 })
 
+test('busca pelo sentido: acha o que foi escrito com outras palavras, embaixo do resto', async ({ page }) => {
+  await login(page)
+  await page.goto('/memoria')
+  await page.getByLabel('Lembrar que').fill('Tenho alergia a camarão')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect(page.getByLabel('Lembrar que')).toHaveValue('')
+
+  await page.keyboard.press('ControlOrMeta+k')
+  const field = page.getByRole('combobox', { name: 'Procurar ou pedir' })
+  await field.fill('o que não posso comer')
+  const alike = page.getByRole('group', { name: 'Parecido' })
+  await expect(alike.getByRole('option', { name: /Tenho alergia a camarão/ })).toBeVisible()
+  // O Enter continua sendo do Jarvis: o que chega depois não passa na frente.
+  await expect(page.getByRole('option').first()).toContainText('Pedir ao Jarvis')
+  await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+
+  // Mudou o texto: o achado de antes some na hora, sem esperar a busca nova.
+  await field.fill('campeonato de xadrez')
+  await expect(alike).toBeHidden({ timeout: 250 })
+
+  // Achado pelas palavras, não se repete.
+  await field.fill('alergia')
+  await expect(page.getByRole('option', { name: /Tenho alergia/ })).toHaveCount(1)
+  await expect(alike).toBeHidden()
+
+  await field.fill('o que não posso comer')
+  await alike.getByRole('option').click()
+  await page.getByRole('button', { name: 'Tenho alergia a camarão' }).click()
+  await page.getByRole('button', { name: 'Esquecer' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Esquecer' }).click()
+  await expect(page.getByRole('list', { name: 'Memória' })).toBeHidden()
+})
+
 test('aniversário: volta todo ano na agenda', async ({ page }) => {
   await login(page)
   await page.goto('/agenda?novo=1')

@@ -67,9 +67,22 @@ def reply(messages: list[dict[str, Any]]) -> dict[str, Any]:
     return {"content": "Às ordens."}
 
 
+# O "sentido" de mentira: um número por assunto, e o último para quem não fala de nenhum.
+SUBJECTS = [("dormi mal", "noite ruim"), ("alergia", "nao posso comer", "não posso comer")]
+
+
+def meaning(text: str) -> list[float]:
+    found = [float(any(word in text.lower() for word in words)) for words in SUBJECTS]
+    question = text.startswith("task: search result")
+    return [*found, 0.0 if any(found) or question else 1.0]
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        if self.path == "/api/embed":
+            vectors = [meaning(text) for text in body["input"]]
+            return self.answer(json.dumps({"embeddings": vectors}).encode())
         message = {"role": "assistant", "content": "", **reply(body["messages"])}
         payload = json.dumps({"message": message}).encode()
         if slow(body["messages"]) and body["messages"][-1]["role"] == "tool":

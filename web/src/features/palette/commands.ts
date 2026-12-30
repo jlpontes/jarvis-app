@@ -98,6 +98,11 @@ export const HIT_KIND: Record<HitKind, { label: string; icon: LucideIcon }> = {
   week: { label: 'Revisão da semana', icon: ListChecks },
 }
 
+const same = (a: Hit, b: Hit) => a.kind === b.kind && a.id === b.id && a.date === b.date
+
+/** O que já apareceu pelas palavras não se repete embaixo. */
+export const notAmong = (found: Hit[], shown: Hit[]): Hit[] => found.filter((hit) => !shown.some((other) => same(hit, other)))
+
 function query(values: Record<string, string | number | null | undefined>): string {
   const params = new URLSearchParams()
   for (const [name, value] of Object.entries(values)) if (value != null) params.set(name, String(value))
