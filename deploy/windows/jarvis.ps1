@@ -166,7 +166,7 @@ function Measure-IA($modelo) {
 }
 
 function Select-IA($modelo) {
-  if ($modelo -notmatch '^[\w.:/-]+$') { throw 'Diga qual modelo. Exemplo: jarvis.cmd ia gemma4:26b-a4b-it-qat' }
+  if ($modelo -notmatch '^[\w.:/-]+$') { throw 'Diga qual modelo. Exemplo: jarvis.cmd ia gemma4:26b-a4b-it-q4_K_M' }
   if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
     throw 'Falta o Ollama. Instale de ollama.com/download e rode de novo.'
   }
