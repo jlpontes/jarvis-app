@@ -1,6 +1,6 @@
 """Módulo "revisao": uma linha por dia e a revisão da semana."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, time, timedelta
 from typing import ClassVar
 
@@ -8,6 +8,7 @@ from jarvis.core.command import Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
+from jarvis.core.text import WEEKDAYS
 from jarvis.modules.agenda.module import events_between
 from jarvis.modules.finance.models import CategoryTotal, Kind
 from jarvis.modules.finance.money import format_brl
@@ -172,7 +173,7 @@ class ReviewModule(Module):
             focus=saved.focus if saved else None,
             done_at=saved.done_at if saved else None,
         )
-        return Response.success(message or _text(data), data)
+        return Response.success(message or _text(data, ctx.today), data)
 
     @action(
         "salvar_semana",
@@ -225,27 +226,39 @@ def _facts(ctx: Context, start: date) -> WeekFacts:
     )
 
 
-def _text(data: WeekReview) -> str:
-    def was(value: object) -> str:
-        return "" if data.ongoing else f" (na anterior, {value})"
+def _text(data: WeekReview, today: date) -> str:
+    """Só o que aconteceu. Zero quase sempre é falta de anotar, e listar zeros soa a cobrança."""
+    now, before, north = data.facts, data.facts_before, data.week.north.week_minutes
+    start = f"Semana de {data.week.start:%d/%m}"
+    if data.ongoing:
+        start += (
+            f", em andamento: hoje é {WEEKDAYS[today.weekday()]}, dia {today.weekday() + 1} de 7"
+        )
 
-    north = data.week.north.week_minutes
-    so_far = ", ainda em andamento, até agora" if data.ongoing else ""
-    lines = [
-        f"Semana de {data.week.start:%d/%m}{so_far}: {data.kept} hábitos"
-        f" mantidos{was(data.kept_before)}; {north} min no Norte{was(data.north_before)}.",
-        *(f"- {h.name}: {h.count} {'dia' if h.count == 1 else 'dias'}" for h in data.week.habits),
+    def line(name: str, value: int, previous: int, form: Callable[[int], str] = str) -> str | None:
+        # Dias contra a semana inteira não é comparação justa.
+        was = f" (na anterior, {form(previous)})" if previous and not data.ongoing else ""
+        return f"{name}: {form(value)}{was}." if value or was else None
+
+    facts = [
+        line("Hábitos mantidos", data.kept, data.kept_before),
+        *(
+            f"- {h.name}: {h.count} {'dia' if h.count == 1 else 'dias'}"
+            for h in data.week.habits
+            if h.count
+        ),
+        line("Minutos no Norte", north, data.north_before),
+        line("Gastos registrados", now.spent_cents, before.spent_cents, format_brl),
+        "Onde mais: "
+        + ", ".join(f"{c.category} {format_brl(c.total_cents)}" for c in now.categories[:3])
+        + "."
+        if now.categories
+        else None,
+        line("Tarefas concluídas", now.tasks_done, before.tasks_done),
+        line("Treinos", now.workouts, before.workouts),
     ]
-    now, before = data.facts, data.facts_before
-    lines.append(
-        f"Gastos registrados: {format_brl(now.spent_cents)}{was(format_brl(before.spent_cents))}."
-    )
-    if now.categories:
-        top = (f"{c.category} {format_brl(c.total_cents)}" for c in now.categories[:3])
-        lines.append(f"Onde mais: {', '.join(top)}.")
-    lines.append(f"Tarefas concluídas: {now.tasks_done}{was(before.tasks_done)}.")
-    if now.workouts or before.workouts:
-        lines.append(f"Treinos: {now.workouts}{was(before.workouts)}.")
+    found = [fact for fact in facts if fact]
+    lines = [f"{start}.", *(found or ["Nada anotado nesta semana ainda."])]
     if data.notes:
         lines.append("Diário:")
         lines += [f"- {n.date:%d/%m}: {n.text}" for n in data.notes]

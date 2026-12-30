@@ -83,6 +83,11 @@ ALREADY = (
     " vez, é só dizer “mais uma vez” e repetir."
 )
 NOT_NOTED = "Não anotei nada disso."
+_ALOUD = (
+    "[A pessoa perguntou falando, e a sua resposta será lida em voz alta: uma ou duas frases"
+    " curtas, sem lista, com os números que respondem à pergunta. Não elogie, não avalie e não"
+    " fale da tela.]"
+)
 NO_PLAN = "Não consegui montar o plano agora. Ele também está em Meu dia, em Ver o dia todo."
 NO_STUDY = "Não consegui montar o plano de estudos agora. Diga as matérias e tento de novo."
 PLAN_READY = "A proposta está no cartão. Nada foi marcado ainda."
@@ -213,7 +218,7 @@ class Assistant:
             return answered
 
         with self._desk.working(store.start_turn(text, ctx.now), text) as progress:
-            return self._answer(ctx, store, self._model, previous, text, progress)
+            return self._answer(ctx, store, self._model, previous, text, progress, spoken)
 
     def _answer(
         self,
@@ -223,6 +228,7 @@ class Assistant:
         previous: list[Turn],
         text: str,
         progress: Progress,
+        spoken: bool,
     ) -> Turn:
         work = _Work(
             progress=progress,
@@ -241,7 +247,7 @@ class Assistant:
         messages: list[Message] = [
             {"role": "system", "content": system_prompt(ctx.now, ctx.tz, self._owner)},
             *self._replay(store, previous),
-            {"role": "user", "content": self._annotated(text, ctx)},
+            {"role": "user", "content": self._annotated(text, ctx, spoken)},
         ]
         try:
             reply = self._loop(ctx, store, model, messages, work)
@@ -265,7 +271,7 @@ class Assistant:
             raise JarvisError("A conversa foi apagada antes da resposta.")
         return turn
 
-    def _annotated(self, text: str, ctx: Context) -> str:
+    def _annotated(self, text: str, ctx: Context, spoken: bool = False) -> str:
         """Só a IA vê as notas; a conversa guarda o que a pessoa escreveu."""
         facts = [
             fact
@@ -273,7 +279,9 @@ class Assistant:
             if module.available() and (fact := module.ai_context(ctx))
         ]
         return "\n\n".join(
-            part for part in (_with_dates(text, ctx), situation(facts)) if part is not None
+            part
+            for part in (_with_dates(text, ctx), situation(facts), _ALOUD if spoken else None)
+            if part is not None
         )
 
     def _loop(

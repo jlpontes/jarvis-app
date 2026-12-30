@@ -944,3 +944,13 @@ def test_an_edit_without_changes_never_becomes_a_card(
 def test_having_class_is_not_missing_it(said: str, wrong: bool) -> None:
     args = AbsenceArgs(title="inglês", date=date(2026, 11, 17))
     assert ("rotina_modo" in (mistake_in(args, FIXED_NOW, said) or "")) is wrong
+
+
+def test_a_spoken_question_asks_for_a_short_answer(ctx: Context, registry: ModuleRegistry) -> None:
+    model = FakeModel(say("Oi."), say("Oi."))
+    jarvis = Assistant(registry, model)
+    jarvis.ask(ctx, "oi", spoken=True)
+    jarvis.ask(ctx, "oi de novo")
+    first, second = ([str(m["content"]) for m in request] for request in model.requests)
+    assert "lida em voz alta" in first[-1]
+    assert not any("lida em voz alta" in text for text in second)  # nem na conversa que ela relê
