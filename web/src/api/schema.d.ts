@@ -2095,7 +2095,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** A revisão de uma semana: hábitos, Norte, diário, aprendizados e o tema seguinte */
+        /** A revisão de uma semana: hábitos, Norte, gastos, tarefas feitas, treinos, diário e aprendizados. Para “como foi minha semana?” */
         post: operations["revisao_semana"];
         delete?: never;
         options?: never;
@@ -2216,6 +2216,40 @@ export interface paths {
         put?: never;
         /** Marca o plano do dia: hora nas tarefas, e os hábitos na agenda */
         post: operations["plano_marcar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plano/estudos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Monta o plano de estudos da semana, com as provas, as entregas e as horas livres, sem marcar nada. Para “prepara meu plano de estudos” */
+        post: operations["plano_estudos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plano/marcar_estudos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca o plano de estudos: uma tarefa com hora para cada sessão */
+        post: operations["plano_marcar_estudos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4413,6 +4447,18 @@ export interface components {
             /** Slots */
             slots: components["schemas"]["MarkSlot"][];
         };
+        /** MarkSession */
+        MarkSession: {
+            /** Título */
+            title: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Start */
+            start: string;
+        };
         /**
          * MarkSlot
          * @description Um pedaço do plano, como a pessoa o viu.
@@ -4430,6 +4476,11 @@ export interface components {
             start: string;
             /** End */
             end: string;
+        };
+        /** MarkStudyArgs */
+        MarkStudyArgs: {
+            /** Sessions */
+            sessions: components["schemas"]["MarkSession"][];
         };
         /** Marked */
         Marked: {
@@ -5697,6 +5748,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Setup"] | null;
         };
+        /** Response[StudyPlan] */
+        Response_StudyPlan_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["StudyPlan"] | null;
+        };
         /** Response[SuggestionResult] */
         Response_SuggestionResult_: {
             /**
@@ -6384,6 +6446,57 @@ export interface components {
             /** Turn Id */
             turn_id: number;
         };
+        /** StudyArgs */
+        StudyArgs: {
+            /**
+             * Semana
+             * @description Um dia da semana desejada. Vazio = os próximos 7 dias
+             */
+            week?: string | null;
+            /**
+             * Matérias
+             * @description Só as que a pessoa citou agora. Vazio = provas e aulas da agenda
+             */
+            subjects?: string[];
+        };
+        /**
+         * StudyPlan
+         * @description Só uma proposta: nada é marcado.
+         */
+        StudyPlan: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Minutes */
+            minutes: number;
+            /** Sessions */
+            sessions: components["schemas"]["StudySession"][];
+            /** Ready */
+            ready: string[];
+            /** Left */
+            left: string[];
+        };
+        /** StudySession */
+        StudySession: {
+            /** Title */
+            title: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Start */
+            start: string;
+        };
         /**
          * Suggestion
          * @description Algo que o Jarvis percebeu. Nada acontece antes do toque.
@@ -6677,6 +6790,8 @@ export interface components {
             tasks: components["schemas"]["TaskBefore"][];
             /** Events */
             events: number[];
+            /** Created */
+            created?: number[];
         };
         /**
          * UpcomingMonth
@@ -6759,6 +6874,20 @@ export interface components {
              */
             date?: string | null;
         };
+        /**
+         * WeekFacts
+         * @description O que ficou registrado numa semana, fora a rotina.
+         */
+        WeekFacts: {
+            /** Spent Cents */
+            spent_cents: number;
+            /** Categories */
+            categories: components["schemas"]["CategoryTotal"][];
+            /** Tasks Done */
+            tasks_done: number;
+            /** Workouts */
+            workouts: number;
+        };
         /** WeekReview */
         WeekReview: {
             week: components["schemas"]["Week"];
@@ -6768,6 +6897,10 @@ export interface components {
             kept_before: number;
             /** North Before */
             north_before: number;
+            /** Ongoing */
+            ongoing: boolean;
+            facts: components["schemas"]["WeekFacts"];
+            facts_before: components["schemas"]["WeekFacts"];
             /** Notes */
             notes: components["schemas"]["DayNote"][];
             /** Learnings */
@@ -12387,6 +12520,90 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MarkArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Marked_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plano_estudos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_StudyPlan_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    plano_marcar_estudos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkStudyArgs"];
             };
         };
         responses: {
