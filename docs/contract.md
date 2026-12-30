@@ -211,7 +211,7 @@ Precisa do programa `jarvis-mac` (`JARVIS_MAC_BIN`). Sem ele, as ações respond
   com `status` ∈ `pending | done | rejected | failed | expired`. Vencem em 24 h.
 - Aprovar executa exatamente o que foi mostrado. Responder duas vezes é 400.
 - "Sim" ou "não" sozinho, com uma única proposta aberta na última resposta, vale como tocar no cartão.
-- Com `spoken: true`, um "sim" **não** aprova: a proposta segue pendente.
+- Com `spoken: true`, um "sim" **não** aprova: a proposta segue pendente. A resposta vem em uma ou duas frases, para ser lida em voz alta.
 - `transcribe` com `text` vazio quer dizer que não havia fala. O áudio não é guardado.
 - Sem `JARVIS_AI_MODEL`, `enabled` é `false` e perguntar é 400. IA fora do ar também é 400.
 

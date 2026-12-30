@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.42 (2026-12-30)
+
+Conversar falando.
+
+- **Fala por frases.** A frase que ele está dizendo fica em destaque na tela, e **Parar** corta na hora. Tocar no microfone também: ele se cala e
+  ouve você.
+- **Conversa sem tocar na tela** (opcional, em Voz do Jarvis): depois de responder, ele volta a ouvir. Encerra com "só isso", "obrigado", ou
+  depois de 8 segundos de silêncio.
+- **Respostas faladas mais curtas,** com o número que responde à pergunta. O texto digitado continua como era.
+- **Fala como gente:** "R$ 32,50" vira "32 reais e 50 centavos", "14:30" vira "14 e 30" e "07/01" vira "7 de janeiro".
+- **"Como foi minha semana?" sem cobrança:** ele conta só o que aconteceu. Antes, os zeros faziam a IA dizer que "os números estão baixos".
+- **Aprovar continua sendo com a mão.** Um "sim" falado não confirma nada.
+
 ## 1.0.41 (2026-12-30)
 
 A semana inteira, e o que você estuda nela.

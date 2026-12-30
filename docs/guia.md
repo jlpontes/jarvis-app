@@ -10,6 +10,9 @@ Escreva ou fale na conversa, com as suas palavras. Enquanto pensa, ele mostra o 
 - **Dinheiro:** o mês, as contas, faturas, extrato, salário e investimentos.
 - **Mais**, no canto de cima: tarefas, agenda, rotina, treino, aprendizado, memória, avisos, cópia de segurança e o tema claro ou escuro.
 
+Por voz, ele responde falando. **Parar** ou o microfone o interrompem. O ícone de som, na conversa, escolhe a voz e liga **Continuar ouvindo
+depois de responder**, para conversar sem tocar na tela até você dizer "só isso". Aprovar um cartão é sempre com a mão.
+
 No fim de **Meu dia**, **Personalizar** põe outros blocos na tela, na ordem que você quiser.
 
 Borda cheia é o que aconteceu. Borda tracejada é previsão.
