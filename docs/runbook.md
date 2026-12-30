@@ -61,6 +61,7 @@ ficar na nuvem ou num pendrive, e abre em qualquer computador com o Jarvis insta
 
 - **"Não consegui falar com a IA local":** `brew services start ollama`.
 - **"O modelo não está instalado":** `ollama pull <modelo>`.
+- **A busca não traz o grupo "Parecido":** `ollama pull embeddinggemma` e espere até 10 minutos. O log diz quando ela parou.
 - **A primeira resposta demora:** o modelo sai da memória 15 minutos depois do último uso.
 - **O microfone não aparece:** falta o modelo de voz em `~/.jarvis-app/models`. Rode `make install`
   de novo, com internet.

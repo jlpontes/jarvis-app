@@ -610,4 +610,7 @@ semana ou um evento de calendário assinado.
 |---|---|---|
 | `tudo` | `{text}` | `Hit[]`: até 5 de cada tipo, com todas as palavras, sem diferenciar acento |
 
-A IA não usa esta ação: ela já tem a busca de cada módulo.
+| `sentido` | `{text}` | `Hit[]`: até 5, do mais parecido ao menos, entre `task`, `fact`, `note`, `day`, `week` e `goal` |
+
+A IA não usa `tudo`: ela já tem a busca de cada módulo. `sentido` ela usa, e lê na mensagem também os textos um pouco menos parecidos,
+que não vêm em `data`. Sem o modelo da busca, `sentido` responde `ok` com a lista vazia e some da IA.

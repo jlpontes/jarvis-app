@@ -62,7 +62,7 @@ A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da conver
 - "quanto tenho investido?", "quanto meus investimentos rendem por mês?" e "meu CDB tá ganhando da inflação?"
 - "quanto falta para a viagem?" e "quais são as minhas metas?"
 - "tenho estudado mais nos últimos meses?" e "me mostra a minha evolução no último ano" (os gráficos estão em **Mais → Evolução**)
-- "o que eu anotei sobre git?"
+- "o que eu anotei sobre git?" e "quando foi que eu dormi mal?", mesmo que você tenha escrito com outras palavras
 
 ## O que ele não faz
 

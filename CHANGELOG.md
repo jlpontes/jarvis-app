@@ -2,6 +2,19 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.45 (2026-12-30)
+
+Achar mesmo com outras palavras.
+
+- **Busca pelo sentido.** Procure "noite ruim" e ache "dormi mal". Vale para o diário, as anotações, a memória, as tarefas e as metas. Convites da
+  agenda e nomes de lojas ficam de fora.
+- **No `⌘K`**, o grupo **Parecido** aparece embaixo do que foi achado pelas palavras.
+- **Pela conversa:** "quando foi que eu dormi mal?", "o que eu escrevi sobre momentos felizes?". Se a busca por palavras não acha nada, o Jarvis
+  tenta pelo sentido sozinho.
+- **Tudo neste computador,** com um modelo pequeno (622 MB) que o `make install` baixa. Ele roda no processador e não disputa a placa de vídeo com a
+  conversa. Sem ele, a busca continua por palavras.
+- **Apagou, sumiu:** o rastro de um texto apagado sai da busca em até um minuto.
+
 ## 1.0.44 (2026-12-30)
 
 Como você evoluiu.
