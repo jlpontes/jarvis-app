@@ -8,7 +8,7 @@ Escreva ou fale na conversa, com as suas palavras. Enquanto pensa, ele mostra o 
 - **Meu dia:** o que importa agora. **Ver o dia todo** abre a rotina, a agenda e as tarefas completas.
 - **Jarvis**, no meio: a conversa, por cima de qualquer tela. No computador, `/` escreve e `⌘J` fala.
 - **Dinheiro:** o mês, as contas, faturas, extrato, salário e investimentos.
-- **Mais**, no canto de cima: metas, tarefas, agenda, rotina, treino, aprendizado, memória, avisos, cópia de segurança e o tema claro ou escuro.
+- **Mais**, no canto de cima: metas, evolução, tarefas, agenda, rotina, treino, aprendizado, memória, avisos, cópia de segurança e o tema claro ou escuro.
 
 Por voz, ele responde falando. **Parar** ou o microfone o interrompem. O ícone de som, na conversa, escolhe a voz e liga **Continuar ouvindo
 depois de responder**, para conversar sem tocar na tela até você dizer "só isso". Aprovar um cartão é sempre com a mão.
@@ -61,6 +61,7 @@ A fatura, o holerite e o comprovante podem ser PDF, também pelo clipe da conver
 - "quanto vou receber de salário este mês?"
 - "quanto tenho investido?", "quanto meus investimentos rendem por mês?" e "meu CDB tá ganhando da inflação?"
 - "quanto falta para a viagem?" e "quais são as minhas metas?"
+- "tenho estudado mais nos últimos meses?" e "me mostra a minha evolução no último ano" (os gráficos estão em **Mais → Evolução**)
 - "o que eu anotei sobre git?"
 
 ## O que ele não faz

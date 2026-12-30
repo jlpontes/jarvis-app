@@ -543,6 +543,22 @@ vezes do hábito.
 | `passo` | `{goal, title, due_date?}`; cria a tarefa | `{goal: Goal, task_id}` |
 | `mudar` | `{goal, title?, target?, due?, done?}` (só os enviados mudam) | `Goal` |
 | `remover` | `{goal}`; as tarefas ficam | `Goal` (como estava) |
+| `historico` | `{goal}` | `Series` (ver `evolucao`), do primeiro registro até hoje, com `target`. Fora da IA |
+
+## Módulo `evolucao`
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `ver` | `{period? = quarter}`, com `period` ∈ `quarter` (13 semanas), `half` (26 semanas), `year` (12 meses) | `{period, start, end, series: Series[]}` |
+
+`Series`: `{key, title, form, unit, points, notes, target}`. `key` ∈ `invested | reserve | habit-<id> | tasks | learnings`; uma série sem
+nenhum registro no período não vem.
+
+- `form`: `line` = quanto havia no fim do intervalo; `bars` = quanto foi feito nele.
+- `points`: `[{start, end, value, text, estimated, open}]`. `value` `null` = antes do primeiro registro, e não zero. `estimated` = parte do
+  valor é rendimento estimado. `open` = o intervalo ainda não acabou.
+- `unit` ∈ `money | minutes | amount | hundredths` só serve ao eixo; `text` já traz o valor escrito.
+- `notes`: frases com as contas prontas (médias, quanto foi posto e quanto rendeu). `target` `null` = sem alvo.
 
 ## Módulo `agenda`
 

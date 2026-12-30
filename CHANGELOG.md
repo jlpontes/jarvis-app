@@ -2,6 +2,18 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.44 (2026-12-30)
+
+Como você evoluiu.
+
+- **Evolução**, em Mais: investimentos, reserva, cada hábito, tarefas concluídas e anotações, em 3, 6 ou 12 meses.
+- **Só com o que foi registrado.** Antes do primeiro registro o gráfico fica vazio, em vez de mostrar zero. A semana que ainda não acabou
+  aparece mais clara e não entra na média.
+- **Estimativa à parte:** nos investimentos, a linha é pontilhada onde há rendimento estimado e cheia onde você informou o saldo.
+- **O valor fica escrito em cima do gráfico.** Arraste o dedo, passe o mouse ou use as setas para andar no tempo. **Ver os números** abre a tabela.
+- **Cada meta ganhou "No tempo"**, com o alvo tracejado.
+- **Pela conversa:** "tenho estudado mais nos últimos meses?", "me mostra a minha evolução no último ano".
+
 ## 1.0.43 (2026-12-30)
 
 Aonde você quer chegar.
