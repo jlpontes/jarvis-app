@@ -11,6 +11,7 @@ O Jarvis no seu PC.
 - **A IA num comando:** `jarvis.cmd ia` baixa o modelo, liga a conversa e mede a velocidade no seu PC.
 - **O celular num comando:** `jarvis.cmd celular` liga o Tailscale ao Jarvis e passa a exigir https na entrada.
 - **Senha, agenda, cópia cifrada e restauração** funcionam igual no Mac e no Windows. A cópia cifrada feita num abre no outro.
+- **Consultas mais tolerantes:** "quanto gastei este ano?" funciona também com os modelos de IA que mandam o dia inteiro no lugar do mês.
 - **Conferido num Windows de verdade** a cada mudança: instala, derruba, atualiza, restaura e desliga, com acento e espaço no nome do usuário.
 - **Ainda só no Mac:** os avisos na tela, abrir aplicativos e o volume.
 
