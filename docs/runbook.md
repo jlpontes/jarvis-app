@@ -1,8 +1,49 @@
 # Runbook: o Jarvis em produção
 
-Há dois jeitos de rodar. No Mac, use a **instalação nativa** (abaixo). O **Docker** serve para um
-servidor sempre ligado e não tem as mãos no Mac. Motivos em
-`docs/decisions/0004-ia-local-e-instalacao-nativa.md`.
+Há três jeitos de rodar: direto no **PC com Windows**, direto no **Mac** ou no **Docker**, para um servidor Linux. Motivos em
+`docs/decisions/0009-pc-com-windows.md` e `docs/decisions/0004-ia-local-e-instalacao-nativa.md`.
+
+## No PC com Windows
+
+**Instalar** (uma vez):
+
+1. Baixe o projeto do GitHub (**Code → Download ZIP**, e extraia; ou `git clone`).
+2. IA: instale o Ollama (ollama.com/download) e baixe o modelo com `ollama pull @@MODELO@@`.
+3. Abra o Terminal na pasta do projeto e rode os dois comandos. O Windows pede permissão numa janela própria.
+   ```
+   setx JARVIS_AI_MODEL @@MODELO@@
+   deploy\windows\jarvis.cmd instalar
+   ```
+   Se faltarem o uv ou o Node, ele instala pelo winget. Feche e abra o Terminal entre o `setx` e o `instalar`.
+4. Escolha a senha: `deploy\windows\jarvis.cmd senha`. Abra **http://localhost:8700**.
+5. **Não deixe o PC dormir:** Configurações → Sistema → Energia → "Quando conectado, suspender após": **Nunca**. A tela pode apagar.
+
+**Trazer os dados do outro computador:** nele, abra Avisos (o sino) → Cópia de segurança e baixe a cópia cifrada. No PC:
+
+```
+deploy\windows\jarvis.cmd restaurar C:\caminho\da\copia.jarvis
+```
+
+A partir daí, anote só no PC: os dois não se sincronizam.
+
+**No celular:** instale o Tailscale no PC e no celular, com a mesma conta. Em login.tailscale.com/admin/dns, ligue **MagicDNS** e
+**HTTPS Certificates**. Depois rode `deploy\windows\jarvis.cmd celular` e abra no celular o endereço que ele mostrar.
+
+| Quero... | `deploy\windows\jarvis.cmd` ... |
+|---|---|
+| instalar ou atualizar (baixe o projeto de novo antes) | `instalar` |
+| trocar a senha | `senha` |
+| mostrar o Google Agenda ou o iCloud | `agenda` |
+| cópia cifrada todo dia, num disco externo ou pasta de nuvem | `copia` |
+| voltar para um backup | `restaurar` |
+| ver o que ele está fazendo | `registro` |
+| desligar e ligar | `religar` |
+| tirar o início automático (os dados ficam) | `desligar` |
+
+- **Onde fica tudo:** `C:\Users\você\.jarvis-app`. Backups em `Jarvis-backups` e arquivos para ele ler em `Jarvis-entrada`, na sua pasta.
+- **Ele volta sozinho:** liga com o PC, antes de alguém entrar, e em até um minuto se cair. São duas tarefas no Agendador: `Jarvis` e
+  `Jarvis backup`. O Ollama só abre depois do login: até lá, tudo funciona, menos a conversa.
+- **Os avisos na tela** são só do Mac por enquanto.
 
 ## No Mac (instalação nativa)
 

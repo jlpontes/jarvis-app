@@ -68,6 +68,19 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'a restauração falhou' }
   Assert-Que ((Wait-NoAr 30) -and (Get-Tarefas) -notmatch 'pão') 'a restauração volta no tempo'
 
+  # Um Tailscale de mentira: o ensaio não tem uma rede de verdade.
+  $falso = Join-Path $env:RUNNER_TEMP 'falso'
+  New-Item -ItemType Directory -Force $falso | Out-Null
+  Set-Content "$falso\tailscale.cmd" "@echo %*> `"%~dp0pedido.txt`"" -Encoding ascii
+  $env:Path = "$falso;$env:Path"
+  Invoke-Jarvis celular
+  Assert-Que ((Get-Content "$falso\pedido.txt") -match 'serve --bg 8700') 'pede ao Tailscale só a porta do Jarvis'
+  Assert-Que (Wait-NoAr 30) 'volta depois de ligar o celular'
+  $senha = [regex]::Match([IO.File]::ReadAllText("$raiz\production.env"), "JARVIS_PASSWORD='(.+)'").Groups[1].Value
+  $corpo = @{ password = $senha } | ConvertTo-Json
+  $entrada = Invoke-WebRequest "$endereco/api/login" -Method Post -Body $corpo -ContentType 'application/json' -UseBasicParsing
+  Assert-Que ($entrada.Headers['Set-Cookie'] -match 'Secure') 'a entrada só vale por https'
+
   Invoke-Jarvis desligar
   Start-Sleep 2
   Assert-Que (-not (Test-NoAr)) 'desliga'

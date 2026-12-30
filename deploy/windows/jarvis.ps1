@@ -149,6 +149,20 @@ function Install-Jarvis {
   throw 'O Jarvis não respondeu. Acima, o fim do registro dele.'
 }
 
+function Connect-Celular {
+  if (-not (Test-Path $config)) { throw 'O Jarvis ainda não está instalado. Rode: jarvis.cmd instalar' }
+  if (-not (Get-Command tailscale -ErrorAction SilentlyContinue)) {
+    throw 'Falta o Tailscale. Instale de tailscale.com/download, entre na sua conta e rode de novo.'
+  }
+  # Só quem está na sua rede Tailscale alcança. Nada fica aberto na internet nem no Wi-Fi.
+  Invoke-Programa tailscale serve --bg $porta
+  # Pelo celular o endereço é https: o cookie de entrada passa a exigir isso.
+  $texto = [IO.File]::ReadAllText($config) -replace '(?m)^JARVIS_COOKIE_SECURE=\w*', 'JARVIS_COOKIE_SECURE=true'
+  [IO.File]::WriteAllText($config, $texto, (New-Object Text.UTF8Encoding $false))
+  & $tarefas restart
+  Write-Host 'Pronto. No celular, com o Tailscale ligado, abra o endereço https acima e entre com a sua senha.'
+}
+
 function Invoke-Ajudante($nome) {
   if (-not (Test-Path $python)) { throw 'O Jarvis ainda não está instalado. Rode: jarvis.cmd instalar' }
   $resto = @($args | Where-Object { $_ })
@@ -163,6 +177,7 @@ try {
     'agenda' { Invoke-Ajudante 'set_calendar' }
     'copia' { Invoke-Ajudante 'set_copy' }
     'restaurar' { Invoke-Ajudante 'restore' $Arquivo }
+    'celular' { Connect-Celular }
     'religar' { & $tarefas restart; Write-Host 'Religado.' }
     'desligar' {
       & $tarefas uninstall
@@ -176,6 +191,7 @@ O Jarvis neste PC. Uso: deploy\windows\jarvis.cmd COMANDO
   instalar    instala ou atualiza (os dados ficam)
   senha       escolhe a senha
   agenda      assina um calendário, só leitura
+  celular     abre o Jarvis para o seu celular, pelo Tailscale
   copia       liga a cópia cifrada diária
   restaurar   volta para um backup, ou para o arquivo que vier depois
   religar     desliga e liga
