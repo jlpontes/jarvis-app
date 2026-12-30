@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
+  Target,
   Timer,
   TrendingUp,
   Wallet,
@@ -36,6 +37,7 @@ export type Command = { label: string; to: string; icon: LucideIcon; words: stri
 export const ACTIONS: Command[] = [
   { label: 'Nova tarefa', to: '/tarefas?novo=1', icon: CirclePlus, words: 'criar adicionar lembrete' },
   { label: 'Lançar gasto ou receita', to: '/financas?novo=1', icon: Receipt, words: 'novo dinheiro despesa paguei recebi' },
+  { label: 'Nova meta', to: '/metas?novo=1', icon: Target, words: 'criar projeto objetivo juntar' },
   { label: 'Marcar compromisso', to: '/agenda?novo=1', icon: CalendarPlus, words: 'novo evento agenda aula' },
   { label: 'Começar um foco', to: '/dia?foco=1', icon: Timer, words: 'estudar cronometro pomodoro concentrar tempo' },
   { label: 'Anotar aprendizado', to: '/aprendizado?novo=1', icon: Lightbulb, words: 'nova nota aprendi diario' },
@@ -46,6 +48,7 @@ export const PAGES: Command[] = [
   { label: 'O dia todo', to: '/dia', icon: CalendarRange, words: 'hoje habitos plano completo' },
   { label: 'Conversa', to: '/conversa', icon: MessageCircle, words: 'chat jarvis perguntar' },
   { label: 'Rotina', to: '/rotina', icon: Repeat, words: 'habitos semana norte' },
+  { label: 'Metas', to: '/metas', icon: Target, words: 'objetivos projetos passos juntar viagem peso' },
   { label: 'Tarefas', to: '/tarefas', icon: CheckSquare, words: 'pendentes lista' },
   { label: 'Dinheiro', to: '/financas', icon: Wallet, words: 'financas gastos contas orcamento liberdade' },
   { label: 'Procurar gastos', to: '/gastos', icon: SearchCheck, words: 'quanto total somar lugar categoria' },
@@ -84,6 +87,7 @@ export function matchCommands(commands: Command[], text: string): Command[] {
 
 export const HIT_KIND: Record<HitKind, { label: string; icon: LucideIcon }> = {
   task: { label: 'Tarefa', icon: CheckSquare },
+  goal: { label: 'Meta', icon: Target },
   event: { label: 'Agenda', icon: CalendarDays },
   money: { label: 'Dinheiro', icon: Wallet },
   note: { label: 'Aprendizado', icon: BookOpen },
@@ -103,6 +107,8 @@ export function hitLink(hit: Hit): string {
   switch (hit.kind) {
     case 'task':
       return `/tarefas?${query({ abrir: hit.id })}`
+    case 'goal':
+      return `/metas?${query({ abrir: hit.id })}`
     case 'event':
       return `/agenda?${query({ dia: hit.date, abrir: hit.id })}`
     case 'money':

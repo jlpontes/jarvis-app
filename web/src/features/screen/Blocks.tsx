@@ -9,6 +9,8 @@ import { FreedomCard } from '@/features/finance/FreedomCard'
 import { MonthsChart } from '@/features/finance/MonthsChart'
 import { useMonthSummary } from '@/features/finance/useFinance'
 import { useOverview } from '@/features/finance/usePlanning'
+import { GoalBar } from '@/features/goals/GoalBar'
+import { useGoals } from '@/features/goals/useGoals'
 import { useInvestments } from '@/features/investments/useInvestments'
 import { RecallCard } from '@/features/learning/RecallCard'
 import { useRecall } from '@/features/learning/useLearning'
@@ -49,6 +51,7 @@ const VIEWS: Record<Block, () => ReactNode> = {
   months: Months,
   investments: Investments,
   freedom: Freedom,
+  goals: Goals,
 }
 
 type Query<T> = { data?: T; error: Error | null; isPending: boolean; refetch: () => unknown }
@@ -146,4 +149,28 @@ function Investments() {
 
 function Freedom() {
   return show(useOverview(todayISO().slice(0, 7)), ({ freedom }) => <FreedomCard freedom={freedom} />)
+}
+
+function Goals() {
+  return (
+    <>
+      <SectionLink to="/metas">Metas</SectionLink>
+      {show(useGoals(), (goals) => {
+        const open = goals.filter((goal) => goal.done_on === null)
+        return open.length > 0 ? (
+          <ul className="divide-y panel">
+            {open.slice(0, 5).map((goal) => (
+              <li key={goal.id}>
+                <Link to={`/metas?abrir=${goal.id}`} className="block px-4 py-3 hover:bg-muted/50">
+                  <GoalBar goal={goal} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Nothing>Nenhuma meta em andamento.</Nothing>
+        )
+      })}
+    </>
+  )
 }

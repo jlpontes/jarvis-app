@@ -2018,6 +2018,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/metas/listar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** As metas e os projetos da pessoa: quanto já andou, quanto falta e a previsão */
+        post: operations["metas_listar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metas/criar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria uma meta ou um projeto: “quero juntar 5 mil para a viagem até junho”, “quero chegar a 78 kg”, “ler 12 livros este ano”, “projeto: reformar o quarto” */
+        post: operations["metas_criar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metas/salvar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria ou edita uma meta */
+        post: operations["metas_salvar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metas/anotar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anota quanto uma meta andou: “guardei 300 para a viagem”, “estou com 80 kg”, “terminei mais um livro”. Mande added OU total */
+        post: operations["metas_anotar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metas/desanotar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga um valor anotado numa meta */
+        post: operations["metas_desanotar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metas/passo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Põe um passo (uma tarefa) numa meta ou num projeto que já existe */
+        post: operations["metas_passo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metas/mudar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muda o nome, o alvo ou o prazo de uma meta, ou a dá por concluída (done=true) */
+        post: operations["metas_mudar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metas/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga uma meta. As tarefas dela continuam na lista */
+        post: operations["metas_remover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/revisao/hoje": {
         parameters: {
             query?: never;
@@ -2299,7 +2435,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Procura em tarefas, agenda, finanças, memória, aprendizado e diário */
+        /** Procura em tarefas, metas, agenda, finanças, memória, aprendizado e diário */
         post: operations["busca_tudo"];
         delete?: never;
         options?: never;
@@ -3075,7 +3211,7 @@ export interface components {
          * Block
          * @enum {string}
          */
-        Block: "habits" | "agenda" | "north" | "recall" | "categories" | "months" | "investments" | "freedom";
+        Block: "habits" | "agenda" | "north" | "recall" | "categories" | "months" | "investments" | "freedom" | "goals";
         /** Budget */
         Budget: {
             /** Category */
@@ -3224,6 +3360,25 @@ export interface components {
             amount?: (number | string) | null;
             /** Dia novo */
             day?: number | null;
+        };
+        /**
+         * ChangeGoalArgs
+         * @description Só os campos enviados mudam.
+         */
+        ChangeGoalArgs: {
+            /**
+             * Meta
+             * @description O nome da meta
+             */
+            goal: string;
+            /** Nome */
+            title?: string | null;
+            /** Alvo */
+            target?: number | string | null;
+            /** Prazo */
+            due?: string | null;
+            /** Concluída */
+            done?: boolean | null;
         };
         /** CheckinArgs */
         CheckinArgs: {
@@ -3672,6 +3827,11 @@ export interface components {
             /** Data */
             date?: string | null;
         };
+        /** EntryArgs */
+        EntryArgs: {
+            /** Id */
+            id: number;
+        };
         /**
          * ErrorResponse
          * @description Forma de toda resposta de erro em /api (usada na documentação do OpenAPI).
@@ -3805,6 +3965,12 @@ export interface components {
             current: components["schemas"]["Focus"] | null;
         };
         /**
+         * Follows
+         * @description De onde sai o valor de uma meta de dinheiro.
+         * @enum {string}
+         */
+        Follows: "noted" | "reserve" | "invested";
+        /**
          * Found
          * @description O que foi gasto (ou recebido) com algo, em um ou vários meses.
          */
@@ -3879,6 +4045,61 @@ export interface components {
              */
             monthly_cost?: (number | string) | null;
         };
+        /** Goal */
+        Goal: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+            measure: components["schemas"]["Measure"];
+            /** Unit */
+            unit: string | null;
+            follows: components["schemas"]["Follows"];
+            /** Investment Id */
+            investment_id: number | null;
+            /** Habit */
+            habit: string | null;
+            habit_unit: components["schemas"]["Unit"] | null;
+            /** Source */
+            source: string;
+            /** Due */
+            due: string | null;
+            /**
+             * Started
+             * Format: date
+             */
+            started: string;
+            /** Done On */
+            done_on: string | null;
+            /** Current */
+            current: number | null;
+            /** Target */
+            target: number | null;
+            /** Percent */
+            percent: number | null;
+            /** Reached */
+            reached: boolean;
+            /** Estimated */
+            estimated: boolean;
+            /** Current Text */
+            current_text: string | null;
+            /** Target Text */
+            target_text: string | null;
+            /** Left Text */
+            left_text: string | null;
+            /** Needed Text */
+            needed_text: string | null;
+            /** Pace Days */
+            pace_days: number | null;
+            /** Forecast */
+            forecast: string | null;
+            /** Steps */
+            steps: components["schemas"]["GoalStep"][];
+            /** Entries */
+            entries: components["schemas"]["GoalEntry"][];
+        };
         /**
          * GoalArgs
          * @description Só os campos enviados mudam.
@@ -3896,6 +4117,42 @@ export interface components {
             amount?: number | null;
             /** Vezes por semana */
             per_week?: number | null;
+        };
+        /**
+         * GoalEntry
+         * @description O que a pessoa anotou num dia: o total, ou quanto somou.
+         */
+        GoalEntry: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Text */
+            text: string;
+            /** Added */
+            added: boolean;
+        };
+        /** GoalRefArgs */
+        GoalRefArgs: {
+            /**
+             * Meta
+             * @description O nome da meta
+             */
+            goal: string;
+        };
+        /** GoalStep */
+        GoalStep: {
+            /** Task Id */
+            task_id: number;
+            /** Title */
+            title: string;
+            /** Due Date */
+            due_date: string | null;
+            /** Done */
+            done: boolean;
         };
         /** Habit */
         Habit: {
@@ -4006,7 +4263,7 @@ export interface components {
          * HitKind
          * @enum {string}
          */
-        HitKind: "task" | "event" | "money" | "note" | "fact" | "day" | "week";
+        HitKind: "task" | "event" | "money" | "note" | "fact" | "day" | "goal" | "week";
         /** Holiday */
         Holiday: {
             /**
@@ -4498,6 +4755,11 @@ export interface components {
              */
             method: "session" | "token";
         };
+        /**
+         * Measure
+         * @enum {string}
+         */
+        Measure: "steps" | "money" | "habit" | "number";
         /** MerchantTotal */
         MerchantTotal: {
             /** Merchant */
@@ -4740,6 +5002,53 @@ export interface components {
              */
             on_card: boolean;
         };
+        /** NewGoalArgs */
+        NewGoalArgs: {
+            /**
+             * Nome
+             * @description Curto, ex.: Viagem para o Chile
+             */
+            title: string;
+            /**
+             * Como medir
+             * @description money=juntar dinheiro; number=um número que ela acompanha (peso, livros); habit=somar um hábito da rotina; steps=um projeto, feito de tarefas
+             */
+            measure: components["schemas"]["Measure"];
+            /**
+             * Alvo
+             * @description Aonde quer chegar: reais, o número, ou as horas/páginas/vezes do hábito
+             */
+            target?: number | string | null;
+            /**
+             * Unidade
+             * @description Só com measure=number. Ex.: kg, livros
+             */
+            unit?: string | null;
+            /**
+             * Quanto já tem
+             * @description Só se a pessoa disse
+             */
+            current?: number | string | null;
+            /**
+             * Hábito
+             * @description Só com measure=habit
+             */
+            habit?: string | null;
+            /**
+             * Acompanha
+             * @description Só com money: reserve=a reserva; invested=os investimentos; noted=ela diz quanto guardou
+             * @default noted
+             */
+            follows: components["schemas"]["Follows"];
+            /** Prazo */
+            due?: string | null;
+            /**
+             * Motivo
+             * @description Só se a pessoa disse
+             * @default
+             */
+            why: string;
+        };
         /** NewHabitArgs */
         NewHabitArgs: {
             /** Nome */
@@ -4831,11 +5140,40 @@ export interface components {
             /** Next Recall */
             next_recall: string | null;
         };
+        /** NoteGoalArgs */
+        NoteGoalArgs: {
+            /**
+             * Meta
+             * @description O nome da meta
+             */
+            goal: string;
+            /**
+             * Somou
+             * @description O que entrou agora: “guardei 300” → 300; “terminei um livro” → 1
+             */
+            added?: number | string | null;
+            /**
+             * Total
+             * @description Só quando ela diz como está ao todo: “estou com 78 kg” → 78
+             */
+            total?: number | string | null;
+            /**
+             * Data
+             * @description Vazio = hoje
+             */
+            date?: string | null;
+        };
         /**
          * NoteKind
          * @enum {string}
          */
         NoteKind: "insight" | "guide";
+        /** Noted */
+        Noted: {
+            goal: components["schemas"]["Goal"];
+            /** Entry Id */
+            entry_id: number;
+        };
         /** Notice */
         Notice: {
             /** Id */
@@ -5516,6 +5854,17 @@ export interface components {
             message: string;
             data?: components["schemas"]["Found"] | null;
         };
+        /** Response[Goal] */
+        Response_Goal_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Goal"] | null;
+        };
         /** Response[InboxContent] */
         Response_InboxContent_: {
             /**
@@ -5604,6 +5953,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Note"] | null;
+        };
+        /** Response[Noted] */
+        Response_Noted_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["Noted"] | null;
         };
         /** Response[NoticeSettings] */
         Response_NoticeSettings_: {
@@ -5747,6 +6107,17 @@ export interface components {
             /** Message */
             message: string;
             data?: components["schemas"]["Setup"] | null;
+        };
+        /** Response[StepAdded] */
+        Response_StepAdded_: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            data?: components["schemas"]["StepAdded"] | null;
         };
         /** Response[StudyPlan] */
         Response_StudyPlan_: {
@@ -5939,6 +6310,18 @@ export interface components {
             message: string;
             /** Data */
             data?: components["schemas"]["Fact"][] | null;
+        };
+        /** Response[list[Goal]] */
+        Response_list_Goal__: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Data */
+            data?: components["schemas"]["Goal"][] | null;
         };
         /** Response[list[Hit]] */
         Response_list_Hit__: {
@@ -6163,6 +6546,60 @@ export interface components {
              * @description Vazio = hoje
              */
             date?: string | null;
+        };
+        /** SaveGoalArgs */
+        SaveGoalArgs: {
+            /**
+             * Nome
+             * @description Curto, ex.: Viagem para o Chile
+             */
+            title: string;
+            /**
+             * Como medir
+             * @description money=juntar dinheiro; number=um número que ela acompanha (peso, livros); habit=somar um hábito da rotina; steps=um projeto, feito de tarefas
+             */
+            measure: components["schemas"]["Measure"];
+            /**
+             * Alvo
+             * @description Aonde quer chegar: reais, o número, ou as horas/páginas/vezes do hábito
+             */
+            target?: number | string | null;
+            /**
+             * Unidade
+             * @description Só com measure=number. Ex.: kg, livros
+             */
+            unit?: string | null;
+            /**
+             * Quanto já tem
+             * @description Só se a pessoa disse
+             */
+            current?: number | string | null;
+            /**
+             * Hábito
+             * @description Só com measure=habit
+             */
+            habit?: string | null;
+            /**
+             * Acompanha
+             * @description Só com money: reserve=a reserva; invested=os investimentos; noted=ela diz quanto guardou
+             * @default noted
+             */
+            follows: components["schemas"]["Follows"];
+            /** Prazo */
+            due?: string | null;
+            /**
+             * Motivo
+             * @description Só se a pessoa disse
+             * @default
+             */
+            why: string;
+            /** Id */
+            id?: number | null;
+            /**
+             * Investimento
+             * @description Vazio = o total
+             */
+            investment_id?: number | null;
         };
         /**
          * SaveHabitArgs
@@ -6430,6 +6867,24 @@ export interface components {
             /** Detail */
             detail: string;
             state: components["schemas"]["StepState"];
+        };
+        /** StepAdded */
+        StepAdded: {
+            goal: components["schemas"]["Goal"];
+            /** Task Id */
+            task_id: number;
+        };
+        /** StepArgs */
+        StepArgs: {
+            /**
+             * Meta
+             * @description O nome da meta
+             */
+            goal: string;
+            /** Título */
+            title: string;
+            /** Prazo */
+            due_date?: string | null;
         };
         /**
          * StepKey
@@ -12026,6 +12481,342 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Response_Focus_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_listar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_list_Goal__"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_criar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewGoalArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Goal_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_salvar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveGoalArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Goal_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_anotar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteGoalArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Noted_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_desanotar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Goal_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_passo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_StepAdded_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_mudar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeGoalArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Goal_"];
+                };
+            };
+            /** @description Entrada inválida ou erro de regra (ok=false) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sem login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    metas_remover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalRefArgs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Response_Goal_"];
                 };
             };
             /** @description Entrada inválida ou erro de regra (ok=false) */

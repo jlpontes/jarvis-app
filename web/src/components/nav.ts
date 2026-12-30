@@ -12,7 +12,7 @@ export const MONEY = page('/financas')
 
 /** O que se usa de vez em quando, um toque mais longe. */
 export const MORE = [
-  { title: 'Dia', pages: ['/tarefas', '/agenda', '/rotina', '/treino', '/revisao'].map(page) },
+  { title: 'Dia', pages: ['/metas', '/tarefas', '/agenda', '/rotina', '/treino', '/revisao'].map(page) },
   { title: 'Saber', pages: ['/aprendizado', '/memoria'].map(page) },
   { title: 'Sistema', pages: ['/atividade', '/copia', '/comecar'].map(page) },
 ]

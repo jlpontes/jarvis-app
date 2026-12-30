@@ -1257,6 +1257,43 @@ test('PDF: o comprovante vira o rascunho de um lançamento', async ({ page }) =>
   await expect(sheet.getByAltText('Comprovante enviado')).toBeVisible()
 })
 
+test('metas: junta dinheiro, põe um passo que vira tarefa e conclui', async ({ page }) => {
+  const title = `Viagem ${Date.now()}`
+  await login(page)
+  await page.goto('/metas')
+  await page.getByRole('button', { name: 'Nova meta' }).click()
+  const sheet = page.getByRole('dialog')
+  await sheet.getByLabel('Nome').fill(title)
+  await sheet.getByLabel('Quanto juntar (R$)').fill('1.000')
+  await sheet.getByLabel('Já tenho (R$)').fill('200')
+  await sheet.getByRole('button', { name: 'Salvar' }).click()
+  await expect(sheet).toBeHidden()
+
+  const card = page.getByRole('button', { name: new RegExp(title) })
+  await expect(card).toContainText('R$ 200,00 de R$ 1.000,00')
+  await card.click()
+  await sheet.getByLabel('Quanto somou (R$)').fill('300')
+  await sheet.getByRole('button', { name: 'Anotar', exact: true }).click()
+  await expect(sheet.getByText('R$ 500,00 de R$ 1.000,00')).toBeVisible()
+
+  await sheet.getByLabel('Novo passo').fill(`Passagem ${title}`)
+  await sheet.getByRole('button', { name: 'Pôr', exact: true }).click()
+  await sheet.getByRole('checkbox', { name: `Concluir “Passagem ${title}”` }).click()
+  await expect(sheet.getByRole('checkbox', { name: `Reabrir “Passagem ${title}”` })).toBeVisible()
+
+  await sheet.getByText('O que você anotou').click()
+  await sheet.getByRole('button', { name: 'Apagar R$ 300,00' }).click()
+  await expect(sheet.getByText('R$ 200,00 de R$ 1.000,00')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Dar por concluída' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(card).toBeHidden()
+  await page.getByText(/^Concluídas/).click()
+  await card.click()
+  await sheet.getByRole('button', { name: 'Apagar', exact: true }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: /Apagar/ }).click()
+  await expect(card).toBeHidden()
+})
+
 test('atividade: o que mudou aparece, e sair de todos os aparelhos pede a senha de novo', async ({ page }) => {
   const title = `Regar a planta ${Date.now()}`
   await login(page)
