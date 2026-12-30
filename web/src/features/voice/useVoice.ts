@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { prepareVoice, transcribe } from '@/api/client'
 import { useToast } from '@/components/Toast'
 import { startRecording, type Recording } from './audio'
-import { stopSpeaking } from './speech'
+import { stopSpeaking, unlockSpeech } from './speech'
 
 export type VoiceState = 'idle' | 'opening' | 'listening' | 'transcribing'
+
+const NOTHING = 'Não ouvi nada. Tente de novo, mais perto do microfone.'
 
 function explain(error: unknown): string {
   const name = error instanceof DOMException ? error.name : ''
@@ -14,13 +16,17 @@ function explain(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Não consegui gravar. Tente de novo.'
 }
 
-/** Apertar, falar e pronto: a gravação para sozinha quando a pessoa fica quieta. */
-export function useVoice(onText: (text: string) => void) {
+/**
+ * Apertar, falar e pronto: a gravação para sozinha quando a pessoa fica quieta.
+ * `again`: o Jarvis voltou a ouvir sozinho depois de responder. Aí o silêncio só encerra, sem aviso.
+ */
+export function useVoice(onText: (text: string, again: boolean) => void) {
   const [state, setState] = useState<VoiceState>('idle')
   const [level, setLevel] = useState(0)
   const recording = useRef<Recording | null>(null)
   /** Muda a cada gravação: o que sobrou de uma cancelada não interfere na próxima. */
   const session = useRef(0)
+  const alone = useRef(false)
   const toast = useToast()
 
   const cancel = useCallback(() => {
@@ -41,8 +47,8 @@ export function useVoice(onText: (text: string) => void) {
       const text = await transcribe(await current.finish())
       if (id !== session.current) return
       setState('idle')
-      if (text) onText(text)
-      else toast({ message: 'Não ouvi nada. Tente de novo, mais perto do microfone.' })
+      if (text) onText(text, alone.current)
+      else if (!alone.current) toast({ message: NOTHING })
     } catch (error) {
       if (id !== session.current) return
       setState('idle')
@@ -50,8 +56,10 @@ export function useVoice(onText: (text: string) => void) {
     }
   }, [onText, toast])
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (again = false) => {
     stopSpeaking() // o Jarvis não fala por cima da pessoa, nem se ouve
+    if (!again) unlockSpeech()
+    alone.current = again
     session.current += 1
     const id = session.current
     setState('opening')
@@ -60,7 +68,12 @@ export function useVoice(onText: (text: string) => void) {
     try {
       const opened = await startRecording({
         onLevel: setLevel,
-        onEnd: () => id === session.current && void finish(),
+        onEnd: (heard) => {
+          if (id !== session.current) return
+          // Quem tocou para falar pode falar baixo: o servidor confere. Sozinho, o silêncio encerra.
+          if (heard || !again) void finish()
+          else cancel()
+        },
       })
       if (id !== session.current) {
         opened.cancel()
@@ -73,7 +86,7 @@ export function useVoice(onText: (text: string) => void) {
       setState('idle')
       toast({ message: explain(error), tone: 'error', durationMs: 8000 })
     }
-  }, [finish, toast])
+  }, [finish, cancel, toast])
 
   const toggle = useCallback(() => {
     if (state === 'listening') void finish()
@@ -81,5 +94,5 @@ export function useVoice(onText: (text: string) => void) {
     else if (state === 'opening') cancel()
   }, [state, finish, start, cancel])
 
-  return { state, level, toggle, cancel }
+  return { state, level, toggle, cancel, start }
 }

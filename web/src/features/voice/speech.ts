@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
+import { sentences, spokenText } from './spoken'
 
 /** A fala do Jarvis usa as vozes do próprio aparelho: o texto não vai para a internet. */
 
 const STORAGE = 'jarvis:voz'
 
-export type VoiceSettings = { speak: boolean; voice: string | null; rate: number }
-const DEFAULTS: VoiceSettings = { speak: true, voice: null, rate: 1.1 }
+export type VoiceSettings = { speak: boolean; voice: string | null; rate: number; keepListening: boolean }
+const DEFAULTS: VoiceSettings = { keepListening: false, speak: true, voice: null, rate: 1.1 }
 
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
@@ -67,44 +68,80 @@ export function useLocalVoices(): SpeechSynthesisVoice[] {
   return useSyncExternalStore(subscribeVoices, () => voices)
 }
 
-let speaking = false
-const setSpeaking = (value: boolean) => {
-  speaking = value
+/** O que está sendo falado. `turn`: a resposta da conversa, para a tela destacar a frase. */
+export type Speaking = { turn: number | null; sentence: number; words: number }
+
+let now: Speaking | null = null
+/** Muda a cada fala: um aviso atrasado de uma fala interrompida não mexe na seguinte. */
+let session = 0
+const setNow = (value: Speaking | null) => {
+  now = value
   notify()
 }
 
-export function useSpeaking(): boolean {
-  return useSyncExternalStore(subscribe, () => speaking)
+export function useSpeaking(): Speaking | null {
+  return useSyncExternalStore(subscribe, () => now)
+}
+
+/** Em que frase da resposta ele está, ou null. Só redesenha quem está sendo falado. */
+export function useSpokenSentence(turn: number): number | null {
+  return useSyncExternalStore(subscribe, () => (now?.turn === turn ? now.sentence : null))
+}
+
+const finished = new Set<() => void>()
+/** Avisa quando uma resposta foi falada até o fim, e não quando foi interrompida. */
+export function onSpoken(listener: () => void): () => void {
+  finished.add(listener)
+  return () => finished.delete(listener)
 }
 
 export function stopSpeaking(): void {
+  session += 1
   if ('speechSynthesis' in window) speechSynthesis.cancel()
-  setSpeaking(false)
+  if (now) setNow(null)
 }
 
-/** O texto como se fala: sem marcas e com pausa entre as linhas. */
-export function spokenText(text: string): string {
-  return text
-    .replaceAll(/[*_`#]/g, '')
-    .replaceAll(/^\s*[-•]\s*/gm, '')
-    .replaceAll(/\s*\n+\s*/g, '. ')
-    .replaceAll(/([.!?:;,])\. /g, '$1 ')
-    .trim()
+let unlocked = false
+/** O iPhone só deixa falar depois de um toque: aproveita o toque no microfone para liberar a resposta. */
+export function unlockSpeech(): void {
+  if (unlocked || !('speechSynthesis' in window)) return
+  unlocked = true
+  const silent = new SpeechSynthesisUtterance(' ')
+  silent.volume = 0
+  speechSynthesis.speak(silent)
 }
 
-export function speak(text: string, { force = false } = {}): void {
+type SpeakOptions = { force?: boolean; turn?: number | null }
+
+/** Fala frase por frase. Devolve false se este aparelho não vai falar. */
+export function speak(text: string, { force = false, turn = null }: SpeakOptions = {}): boolean {
   const { speak: enabled, voice, rate } = currentSettings()
-  if ((!enabled && !force) || !('speechSynthesis' in window)) return
+  if ((!enabled && !force) || !('speechSynthesis' in window)) return false
   const available = localVoices(speechSynthesis.getVoices())
   const chosen = available.find((v) => v.name === voice) ?? available[0]
-  if (!chosen) return // sem voz local, o Jarvis só escreve
+  const parts = sentences(text)
+  if (!chosen || parts.length === 0) return false // sem voz local, o Jarvis só escreve
   stopSpeaking()
-  const utterance = new SpeechSynthesisUtterance(spokenText(text))
-  utterance.voice = chosen
-  utterance.lang = chosen.lang
-  utterance.rate = rate
-  utterance.addEventListener('end', () => setSpeaking(false))
-  utterance.addEventListener('error', () => setSpeaking(false))
-  setSpeaking(true)
-  speechSynthesis.speak(utterance)
+  const id = session
+  const next = (sentence: number) => {
+    if (id !== session) return
+    if (sentence >= parts.length) {
+      setNow(null)
+      if (turn !== null) finished.forEach((listener) => listener())
+      return
+    }
+    setNow({ turn, sentence, words: 0 })
+    const utterance = new SpeechSynthesisUtterance(spokenText(parts[sentence]))
+    utterance.voice = chosen
+    utterance.lang = chosen.lang
+    utterance.rate = rate
+    utterance.addEventListener('boundary', () => {
+      if (id === session && now) setNow({ ...now, words: now.words + 1 })
+    })
+    utterance.addEventListener('end', () => next(sentence + 1))
+    utterance.addEventListener('error', () => id === session && stopSpeaking())
+    speechSynthesis.speak(utterance)
+  }
+  next(0)
+  return true
 }

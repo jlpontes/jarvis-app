@@ -25,15 +25,23 @@ export function encodeWav(samples: Float32Array, rate: number = RATE): Blob {
 
 /** Uma pausa para pensar é mais curta que isto. */
 const QUIET_MS = 1600
+/** Aberto e ninguém falou: fecha, para o microfone não ficar ligado à toa. */
+const PATIENCE_MS = 8000
 
 /** Decide quando a pessoa terminou: falou alguma coisa e depois ficou quieta. */
 export class EndOfSpeech {
   private noise = 0.01
   private spokenAt: number | null = null
   private quietSince: number | null = null
+  private openedAt: number | null = null
+
+  get heard(): boolean {
+    return this.spokenAt !== null
+  }
 
   /** `level`: volume de 0 a 1. Devolve `true` quando é hora de parar. */
   push(level: number, now: number): boolean {
+    this.openedAt ??= now
     const loud = level > Math.max(0.018, this.noise * 3)
     if (loud) {
       this.spokenAt ??= now
@@ -42,7 +50,8 @@ export class EndOfSpeech {
     }
     this.noise = this.noise * 0.95 + level * 0.05
     this.quietSince ??= now
-    return this.spokenAt !== null && now - this.quietSince >= QUIET_MS
+    if (this.spokenAt === null) return now - this.openedAt >= PATIENCE_MS
+    return now - this.quietSince >= QUIET_MS
   }
 }
 
@@ -54,9 +63,9 @@ export type Recording = {
   cancel: () => void
 }
 
-type Options = { onLevel: (level: number) => void; onEnd: () => void }
+type Options = { onLevel: (level: number) => void; onEnd: (heard: boolean) => void }
 
-/** Abre o microfone. `onEnd` avisa que a pessoa parou de falar, ou que o tempo acabou. */
+/** Abre o microfone. `onEnd` avisa que a pessoa parou de falar, ou que o tempo acabou. `heard`: ela chegou a falar. */
 export async function startRecording({ onLevel, onEnd }: Options): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -82,7 +91,7 @@ export async function startRecording({ onLevel, onEnd }: Options): Promise<Recor
     const now = performance.now()
     if (!ended && (speech.push(level, now) || now - started > MAX_MS)) {
       ended = true
-      onEnd()
+      onEnd(speech.heard)
     }
   }, 50)
 

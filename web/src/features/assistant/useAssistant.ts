@@ -62,7 +62,7 @@ export function useAsk() {
     scope: { id: 'assistente' }, // uma pergunta por vez, na ordem
     onSuccess: (turn, { spoken }) => {
       afterTurn(turn)
-      if (spoken) speak(turn.reply)
+      if (spoken) speak(turn.reply.replaceAll('**', ''), { turn: turn.id })
       // Um "sim" digitado resolve um cartão de um turno anterior.
       void queryClient.invalidateQueries({ queryKey: assistantKey })
     },

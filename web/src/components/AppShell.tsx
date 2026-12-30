@@ -48,7 +48,7 @@ function useJarvis() {
   const { pathname } = useLocation()
   const { data } = useAssistant()
   const busy = useOpenQuestions().length > 0
-  const speaking = useSpeaking()
+  const speaking = useSpeaking() !== null
   const latest = data ? (data.turns.at(-1)?.id ?? 0) : null
   const visible = dock.open || pathname === '/conversa'
   const [seen, setSeen] = useState<number | null>(null)

@@ -2,6 +2,8 @@ import { Check, Eye, Hourglass, TriangleAlert, Undo2, X } from 'lucide-react'
 import type { ActionDone, Proposal, Turn, Working } from '@/api/client'
 import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
+import { sentences } from '@/features/voice/spoken'
+import { useSpokenSentence } from '@/features/voice/speech'
 import { cn } from '@/lib/utils'
 import { useDecide, useDecideAll, useStop, useUndo } from './useAssistant'
 
@@ -58,7 +60,7 @@ export function TurnView({ turn }: { turn: Turn }) {
     <li className="flex flex-col gap-3">
       <UserBubble>{turn.user_text}</UserBubble>
       <div className="flex max-w-[92%] flex-col gap-2.5">
-        <p className="text-sm break-words whitespace-pre-line">{turn.reply.replaceAll('**', '')}</p>
+        <Reply turn={turn} />
         {visible.length > 0 && (
           <ul aria-label="O que foi feito" className="flex flex-col gap-1.5">
             {visible.map(({ action, position }) => (
@@ -78,6 +80,23 @@ export function TurnView({ turn }: { turn: Turn }) {
         <AnswerAll turn={turn} />
       </div>
     </li>
+  )
+}
+
+/** A resposta. Enquanto é falada, a frase atual fica em destaque: voz e texto são a mesma coisa. */
+function Reply({ turn }: { turn: Turn }) {
+  const at = useSpokenSentence(turn.id)
+  const text = turn.reply.replaceAll('**', '')
+  return (
+    <p className="text-sm break-words whitespace-pre-line">
+      {at === null
+        ? text
+        : sentences(text).map((sentence, i) => (
+            <span key={i} aria-current={i === at || undefined} className={cn('transition-colors motion-reduce:transition-none', i !== at && 'text-muted-foreground')}>
+              {sentence}
+            </span>
+          ))}
+    </p>
   )
 }
 

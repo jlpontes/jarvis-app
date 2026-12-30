@@ -272,13 +272,39 @@ test('avisos: hora na tarefa e resumo do dia', async ({ page }, info) => {
   await expect(page.getByText('Fechar o dia às 21:30.')).toBeVisible()
 })
 
-test('voz: ouve, manda para o Jarvis e mostra a resposta', async ({ page }) => {
-  // O Whisper não roda no teste: a transcrição é combinada. O microfone é o de mentira do Chrome.
+/** Uma voz combinada: cada frase "dura" até o teste mandar terminar. Nada toca no computador. */
+async function fakeSpeech(page: Page) {
+  await page.addInitScript(() => {
+    type Said = EventTarget & { text: string; volume: number }
+    const said: Said[] = []
+    class Utterance extends EventTarget {
+      volume = 1
+      text: string
+      constructor(text: string) {
+        super()
+        this.text = text
+      }
+    }
+    const synth = Object.assign(new EventTarget(), {
+      getVoices: () => [{ name: 'Luciana', lang: 'pt-BR', localService: true, voiceURI: 'luciana' }],
+      speak: (one: Said) => void (one.volume > 0 && said.push(one)),
+      cancel: () => {},
+    })
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { value: Utterance })
+    Object.defineProperty(globalThis, 'speechSynthesis', { value: synth })
+    Object.assign(globalThis, { said, endSentence: () => said.at(-1)?.dispatchEvent(new Event('end')) })
+  })
+}
+const heard = (page: Page) => page.evaluate(() => (globalThis as unknown as { said: { text: string }[] }).said.map((one) => one.text))
+const endSentence = (page: Page) => page.evaluate(() => (globalThis as unknown as { endSentence: () => void }).endSentence())
+
+/** O Whisper não roda no teste: a transcrição é combinada. O microfone é o de mentira do Chrome. */
+async function fakeListening(page: Page, texts: string[]) {
   await page.route('**/api/voice/prepare', (route) => route.fulfill({ json: { ok: true, message: '', data: null } }))
   await page.route('**/api/voice/transcribe', async (route) => {
     const audio = route.request().postDataBuffer()
     expect(audio?.subarray(0, 4).toString()).toBe('RIFF')
-    await route.fulfill({ json: { ok: true, message: '', data: { text: 'gastei 32,50 no almoço' } } })
+    await route.fulfill({ json: { ok: true, message: '', data: { text: texts.shift() ?? '' } } })
   })
   await page.route('**/api/assistant', async (route) => {
     if (route.request().method() !== 'GET') return route.continue()
@@ -287,15 +313,49 @@ test('voz: ouve, manda para o Jarvis e mostra a resposta', async ({ page }) => {
     body.data.voice = true
     return route.fulfill({ response, json: body })
   })
-  await login(page)
-  await page.getByRole('button', { name: 'Falar em voz alta' }).click()
+}
+
+async function sayAloud(page: Page) {
   await expect(page.getByText('Ouvindo…')).toBeVisible()
   await page.waitForTimeout(400)
   await page.getByRole('button', { name: 'Terminar de falar' }).click()
+}
+
+test('voz: ouve, manda para o Jarvis e fala a resposta', async ({ page }) => {
+  await fakeSpeech(page)
+  await fakeListening(page, ['gastei 32,50 no almoço'])
+  await login(page)
+  await page.getByRole('button', { name: 'Falar em voz alta' }).click()
+  await sayAloud(page)
   await expect(jarvis(page)).toBeVisible()
   await expect(page.getByText('gastei 32,50 no almoço').last()).toBeVisible()
   await expect(page.getByRole('list', { name: 'O que foi feito' }).last()).toContainText('R$ 32,50')
+  await expect(page.getByText('Falando…')).toBeVisible()
+  expect(await heard(page)).toHaveLength(1)
+  await page.getByRole('button', { name: 'Parar de falar' }).click()
+  await expect(page.getByText('Falando…')).toBeHidden()
+  await endSentence(page) // o aviso atrasado de uma fala parada não recomeça nada
+  await expect(page.getByText('Falando…')).toBeHidden()
   await page.unrouteAll({ behavior: 'ignoreErrors' }) // a tela ainda pode estar buscando dados
+})
+
+test('voz: uma conversa sem tocar na tela, até o "só isso"', async ({ page }) => {
+  await fakeSpeech(page)
+  await fakeListening(page, ['oi, tudo bem?', 'só isso, obrigado'])
+  await login(page)
+  await page.evaluate(() => localStorage.setItem('jarvis:voz', JSON.stringify({ keepListening: true })))
+  await page.reload()
+  await page.getByRole('button', { name: 'Falar em voz alta' }).click()
+  await sayAloud(page)
+  await expect(page.getByText('Falando…')).toBeVisible()
+  const spoken = (await heard(page)).length
+  expect(spoken).toBe(1)
+  await expect(jarvis(page).locator('[aria-current]').first()).toBeVisible() // a frase falada, em destaque
+  for (let i = 0; i < 20 && (await page.getByText('Falando…').isVisible()); i++) await endSentence(page)
+  await sayAloud(page) // voltou a ouvir sozinho
+  await expect(page.getByRole('button', { name: 'Falar em voz alta' })).toBeVisible()
+  await expect(page.getByText('só isso, obrigado')).toHaveCount(0) // despedida não é pergunta
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('progresso: mostra o que já fez e para quando a pessoa pede', async ({ page }) => {
