@@ -4,8 +4,8 @@ A estimativa anda sozinha pelo CDI; o saldo que a pessoa informa sempre vale mai
 """
 
 import logging
-from collections.abc import Iterator
-from dataclasses import asdict
+from collections.abc import Iterator, Sequence
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -165,6 +165,12 @@ def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list
     return simulate(row.kind, row.rate, moves, Cdi(repo.rates()), until), moves
 
 
+@dataclass(frozen=True)
+class Total:
+    cents: int | None
+    estimated: bool
+
+
 def _spans(
     ctx: Context, first: date, last: date, investment_id: int | None = None
 ) -> Iterator[tuple[Result, Result]]:
@@ -199,6 +205,26 @@ def grown_between(ctx: Context, first: date, last: date, investment_id: int | No
     """Quanto o valor mudou no período, com aportes, rendimento e retiradas. None = todos."""
     spans = _spans(ctx, first, last, investment_id)
     return sum(round(after.value) - round(before.value) for before, after in spans)
+
+
+def values_on(ctx: Context, days: Sequence[date], investment_id: int | None = None) -> list[Total]:
+    """Quanto havia em cada dia. Antes do primeiro movimento, não há valor."""
+    repo = InvestmentRepository(ctx.db)
+    known, plans, cdi_rates = repo.moves(), repo.plans(), Cdi(repo.rates())
+    rows = [row for row in repo.all() if investment_id in (None, row.id)]
+    found: list[Total] = []
+    for day in days:
+        cents, started, estimated = 0, False, False
+        for row in rows:
+            moves = [*known.get(row.id, []), *automatic(plans.get(row.id, []), day)]
+            if not any(move.date <= day for move in moves):
+                continue
+            result = simulate(row.kind, row.rate, moves, cdi_rates, day)
+            started = True
+            cents += round(result.value)
+            estimated |= round(result.value) != round(result.flat)
+        found.append(Total(cents if started else None, estimated))
+    return found
 
 
 def first_day(ctx: Context, investment_id: int | None) -> date | None:

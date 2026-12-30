@@ -9,11 +9,12 @@ from datetime import date, timedelta
 from math import ceil
 
 from jarvis.core.module import Context
+from jarvis.core.text import hours
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.goals.models import Follows, Measure
 from jarvis.modules.goals.repository import EntryRow, GoalRow
 from jarvis.modules.investments.models import Investment
-from jarvis.modules.investments.module import InvestmentsModule, first_day, grown_between
+from jarvis.modules.investments.module import InvestmentsModule, first_day, grown_between, values_on
 from jarvis.modules.planning.repository import PlanningRepository
 from jarvis.modules.routine.models import Habit, Unit
 from jarvis.modules.routine.repository import RoutineRepository
@@ -23,6 +24,7 @@ WINDOW = 90  # dias que contam para o ritmo
 SHORTEST = 14  # com menos dias que isso, qualquer previsão seria chute
 FARTHEST = 3650
 MONTH = 30.44
+POINTS = 26  # no gráfico de uma meta
 SOON = 45  # com menos dias até o prazo, "por mês" já não diz nada
 
 
@@ -135,6 +137,38 @@ def read(
             return _noted(entries, ctx.today)
 
 
+def _days(first: date, today: date) -> list[date]:
+    """De `first` até hoje, em no máximo `POINTS` passos iguais."""
+    step = max(1, ceil((today - first).days / POINTS))
+    return [today - timedelta(days=n) for n in range(0, (today - first).days + 1, step)][::-1]
+
+
+def history(
+    ctx: Context, goal: GoalRow, entries: Sequence[EntryRow], steps: Sequence[Task]
+) -> list[tuple[date, int | None, bool]]:
+    """(dia, valor, se tem estimativa), de quando há o primeiro valor até hoje."""
+    if goal.measure is Measure.steps:
+        done = sorted(s.done_at.astimezone(ctx.tz).date() for s in steps if s.done_at)
+        first = done[0] if done else ctx.today
+        return [(d, sum(day <= d for day in done), False) for d in _days(first, ctx.today)]
+    first = read(ctx, goal, entries, steps).first
+    if first is None:
+        return []
+    days = _days(first, ctx.today)
+    if goal.measure is Measure.habit and (habit := habit_of(ctx, goal)):
+        repo = RoutineRepository(ctx.db)
+        pairs = [repo.total_between(habit.id, goal.started, day) for day in days]
+        at = 0 if habit.unit is Unit.check else 1
+        return [(day, pair[at], False) for day, pair in zip(days, pairs, strict=True)]
+    if goal.follows is Follows.invested:
+        totals = values_on(ctx, days, goal.investment_id)
+        return [(d, t.cents, t.estimated) for d, t in zip(days, totals, strict=True)]
+    if goal.follows is Follows.reserve:
+        known = PlanningRepository(ctx.db).reserves()
+        return [(d, [cents for day, cents in known if day <= d][-1], False) for d in days]
+    return [(day, value_on(entries, day), False) for day in days]
+
+
 def shrinking(goal: GoalRow, target: int, start: int) -> bool:
     """Só um número pode ser para diminuir: o peso, o tempo de uma corrida."""
     return goal.measure is Measure.number and start > target
@@ -167,15 +201,8 @@ def needed(remaining: int, due: date | None, today: date) -> int | None:
     return ceil(remaining / ((due - today).days / MONTH))
 
 
-def _hours(minutes: int) -> str:
-    hours, rest = divmod(minutes, 60)
-    if not rest:
-        return f"{hours} h"
-    return f"{hours} h {rest:02} min" if hours else f"{rest} min"
-
-
 def show(goal: GoalRow, value: int, habit: Habit | None = None) -> str:
-    """O valor com a unidade certa: "R$ 1.200,00", "78,5 kg", "12 h 30 min", "8 vezes"."""
+    """O valor com a unidade certa: "R$ 1.200,00", "78,5 kg", "12h30", "8 vezes"."""
     if goal.measure is Measure.money:
         return format_brl(value)
     if goal.measure is Measure.number:
@@ -185,7 +212,7 @@ def show(goal: GoalRow, value: int, habit: Habit | None = None) -> str:
     if goal.measure is Measure.steps:
         return f"{value} passo{'' if value == 1 else 's'}"
     if habit and habit.unit is Unit.minutes:
-        return _hours(value)
+        return hours(value)
     noun = "página" if habit and habit.unit is Unit.pages else "vez"
     plural = "páginas" if noun == "página" else "vezes"
     return f"{value} {noun if value == 1 else plural}"

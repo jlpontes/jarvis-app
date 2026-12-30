@@ -15,6 +15,7 @@ from jarvis.core.dates import MONTHS
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, Undo, action
 from jarvis.core.text import listed, plain
+from jarvis.modules.evolution.models import ChartForm, ChartPoint, ChartTarget, ChartUnit, Series
 from jarvis.modules.finance.money import to_cents
 from jarvis.modules.goals import migrations, progress
 from jarvis.modules.goals.models import (
@@ -251,6 +252,51 @@ class GoalsModule(Module):
         if done := [goal.title for goal in goals if goal.done_on]:
             lines.append(f"Concluídas: {listed(done[:10])}.")
         return Response.success("\n".join(lines) or "Nenhuma meta criada.", goals)
+
+    @action(
+        "historico",
+        "Como o valor de uma meta mudou, do primeiro registro até hoje",
+        args=GoalRefArgs,
+        result=Series,
+        needs_ok=False,
+        reads=True,
+        for_ai=False,
+    )
+    def historico(self, ctx: Context, args: GoalRefArgs) -> Response[Series]:
+        repo = GoalRepository(ctx.db)
+        row = self._find(ctx, args.goal)
+        tasks = TaskRepository(ctx.db).several(repo.steps()[row.id])
+        habit = progress.habit_of(ctx, row)
+        unit = {
+            Measure.money: ChartUnit.money,
+            Measure.number: ChartUnit.hundredths,
+        }.get(row.measure, ChartUnit.amount)
+        if habit and habit.unit is Unit.minutes:
+            unit = ChartUnit.minutes
+        points = [
+            ChartPoint(
+                start=day,
+                end=day,
+                value=value,
+                text="sem registro" if value is None else progress.show(row, value, habit),
+                estimated=estimated,
+                open=False,
+            )
+            for day, value, estimated in progress.history(ctx, row, repo.entries()[row.id], tasks)
+        ]
+        target = len(tasks) if row.measure is Measure.steps else row.target
+        series = Series(
+            key=f"goal-{row.id}",
+            title=row.title,
+            form=ChartForm.line,
+            unit=unit,
+            points=points,
+            notes=[],
+            target=ChartTarget(value=target, text=progress.show(row, target, habit))
+            if target
+            else None,
+        )
+        return Response.success(row.title, series)
 
     @action(
         "criar",

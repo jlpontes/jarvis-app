@@ -83,6 +83,11 @@ class LearningRepository:
         )
         return [_note(row) for row in rows]
 
+    def days(self) -> list[date]:
+        """O dia de cada anotação."""
+        rows = self._db.query("SELECT date FROM learning_notes ORDER BY date")
+        return [date.fromisoformat(row["date"]) for row in rows]
+
     def tags(self) -> list[str]:
         rows = self._db.query("SELECT tags FROM learning_notes WHERE tags <> ''")
         counts = Counter(tag for row in rows for tag in row["tags"].split(","))

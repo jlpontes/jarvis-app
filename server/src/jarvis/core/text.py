@@ -33,3 +33,10 @@ def from_outside(text: str, limit: int = 80) -> str:
 def listed(names: list[str]) -> str:
     """Como se escreve uma lista: "Luz, Água e Internet"."""
     return " e ".join([", ".join(names[:-1]), names[-1]]) if len(names) > 1 else "".join(names)
+
+
+def hours(minutes: int) -> str:
+    """90 → "1h30"; 120 → "2h"; 40 → "40 min"."""
+    if 0 < minutes < 60:
+        return f"{minutes} min"
+    return f"{minutes // 60}h{minutes % 60:02}" if minutes % 60 else f"{minutes // 60}h"

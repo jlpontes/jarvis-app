@@ -172,7 +172,7 @@ def test_adds_up_a_habit_from_the_day_it_was_created(dispatch: Dispatch) -> None
     ok(dispatch, "criar", title="Inglês", measure="habit", habit=study, target=100)
     ok(dispatch, "registrar", "rotina", habit=study, amount=90)
     goal = one(dispatch)
-    assert (goal.current_text, goal.target_text) == ("1 h 30 min", "100 h")
+    assert (goal.current_text, goal.target_text) == ("1h30", "100h")
     assert goal.percent == 1 and goal.habit == study
 
 
@@ -279,6 +279,49 @@ def test_search_finds_it(dispatch: Dispatch) -> None:
     trip(dispatch, title="Câmbio do carro")
     (hit,) = ok(dispatch, "tudo", "busca", text="cambio")
     assert (hit.kind, hit.title, hit.done) == ("goal", "Câmbio do carro", False)
+
+
+# --- No tempo ---
+
+
+def points(dispatch: Dispatch, goal: str, days: int) -> list[tuple[str, int | None]]:
+    series = ok(dispatch, "historico", goal=goal, now=later(days))
+    return [(p.end.isoformat(), p.value) for p in series.points]
+
+
+def test_the_line_of_a_goal_starts_where_the_notes_start(dispatch: Dispatch) -> None:
+    trip(dispatch)
+    assert points(dispatch, "viagem", 0) == []
+    ok(dispatch, "anotar", goal="viagem", added=100)
+    ok(dispatch, "anotar", goal="viagem", added=50, now=later(2))
+    assert points(dispatch, "viagem", 3) == [
+        ("2026-11-17", 10_000),
+        ("2026-11-18", 10_000),
+        ("2026-11-19", 15_000),
+        ("2026-11-20", 15_000),
+    ]
+    year = points(dispatch, "viagem", 400)
+    assert len(year) <= 27 and year[-1] == ("2027-12-22", 15_000)
+    series = ok(dispatch, "historico", goal="viagem")
+    assert series.target.text == "R$ 5.000,00" and series.unit == "money"
+
+
+def test_each_source_has_its_line(dispatch: Dispatch) -> None:
+    ok(dispatch, "salvar_habito", "rotina", name="Leitura", unit="pages")
+    ok(dispatch, "criar", title="Páginas", measure="habit", habit="Leitura", target=300)
+    ok(dispatch, "registrar", "rotina", habit="Leitura", amount=10)
+    ok(dispatch, "registrar", "rotina", habit="Leitura", amount=5, now=later(1))
+    assert [v for _, v in points(dispatch, "páginas", 1)] == [10, 15]
+    ok(dispatch, "atualizar_liberdade", "planejamento", reserve=3000)
+    trip(dispatch, title="Reserva", follows="reserve")
+    assert [v for _, v in points(dispatch, "reserva", 1)] == [300_000, 300_000]
+    ok(dispatch, "novo", "investimentos", name="Fundo", kind="other", balance=900)
+    trip(dispatch, title="Investir", follows="invested")
+    assert [v for _, v in points(dispatch, "investir", 1)] == [90_000, 90_000]
+    ok(dispatch, "criar", title="Reforma", measure="steps")
+    step = ok(dispatch, "passo", goal="reforma", title="Pintar")
+    ok(dispatch, "feito", "tarefas", id=step.task_id)
+    assert points(dispatch, "reforma", 0) == [("2026-11-17", 1)]
 
 
 # --- Pela conversa ---

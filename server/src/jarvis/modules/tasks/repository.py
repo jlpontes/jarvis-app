@@ -115,6 +115,13 @@ class TaskRepository:
         )
         return int(row[0]) if row is not None else 0
 
+    def done_moments(self) -> Sequence[datetime]:
+        """Quando cada tarefa concluída foi concluída."""
+        rows = self._db.query(
+            "SELECT done_at FROM tasks WHERE done = 1 AND done_at IS NOT NULL ORDER BY done_at"
+        )
+        return [datetime.fromisoformat(row["done_at"]) for row in rows]
+
     def with_time(self, first: date, last: date) -> list[tuple[Task, datetime]]:
         """Pendentes com hora marcada entre os dois dias, e quando essa hora foi escolhida."""
         rows = self._db.query(

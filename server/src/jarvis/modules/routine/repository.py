@@ -296,6 +296,13 @@ class RoutineRepository:
             for row in rows
         ]
 
+    def first_checkins(self) -> dict[int, date]:
+        """O dia do primeiro registro de cada hábito."""
+        rows = self._db.query(
+            "SELECT habit_id, MIN(date) AS first FROM routine_checkins GROUP BY habit_id"
+        )
+        return {row["habit_id"]: date.fromisoformat(row["first"]) for row in rows}
+
     def put_checkin(self, checkin: Checkin, now: datetime) -> None:
         """Quantidade 0 apaga o registro."""
         key = (checkin.habit_id, checkin.date.isoformat())

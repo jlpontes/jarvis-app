@@ -552,7 +552,7 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.goal("livros", "1 livros", "12 livros")),
     (["minha meta é ler 12 livros em 2027", "terminei um livro", "terminei mais um livro"],
      lambda w: w.goal("livros", "2 livros", "12 livros")),
-    (["quero somar 100 horas de estudo"], lambda w: w.goal("estudo", "0 h", "100 h")),
+    (["quero somar 100 horas de estudo"], lambda w: w.goal("estudo", "0h", "100h")),
     (["cria o projeto reformar o quarto",
       "põe o passo comprar tinta no projeto do quarto"],
      lambda w: len(w.goals) == 1 and len(w.tasks) == 1
@@ -566,6 +566,13 @@ CASES: list[tuple[list[str], Check]] = [
     (["quero juntar 5 mil para a viagem", "apaga a meta da viagem"],
      lambda w: w.proposed("metas.remover", "viagem")),
     (["quero juntar dinheiro para um carro"], lambda w: w.quiet and "?" in w.reply),
+    # 1.0.44: a evolução em meses.
+    (["tenho estudado mais nos últimos meses?"],
+     lambda w: w.quiet and "evolucao.ver" in w.used),
+    (["meus investimentos cresceram nos últimos meses?"],  # as duas mostram mês a mês
+     lambda w: w.quiet and bool({"evolucao.ver", "investimentos.juros"} & set(w.used))),
+    (["me mostra a minha evolução no último ano"],
+     lambda w: w.quiet and "evolucao.ver" in w.used),
 ]  # fmt: skip
 
 
