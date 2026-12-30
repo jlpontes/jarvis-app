@@ -1,7 +1,9 @@
 """Volta o Jarvis instalado para um backup.
 
-make restaurar                                    mostra a lista dos backups deste Mac
-make restaurar ARQUIVO=~/Downloads/x.jarvis       usa este arquivo (pede a senha da cópia)
+Mac:      make restaurar          ou  make restaurar ARQUIVO=~/Downloads/x.jarvis
+Windows:  jarvis.cmd restaurar    ou  jarvis.cmd restaurar C:\\Users\\...\\x.jarvis
+
+Sem arquivo, mostra a lista dos backups deste computador. A cópia cifrada pede a senha dela.
 """
 
 import re
@@ -9,10 +11,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-import launch_agents
+import services
+from services import ENV_FILE, JARVIS
 
-JARVIS = Path.home() / ".jarvis-app" / "bin" / "jarvis"
-ENV_FILE = Path.home() / ".jarvis-app" / "production.env"
 SHOWN = 20
 _NAME = re.compile(r"(jarvis|pre-restore)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})\d{2}\.db")
 
@@ -49,8 +50,7 @@ def _choose() -> tuple[Path, str]:
 
 
 def main() -> None:
-    if not ENV_FILE.is_file():
-        sys.exit("O Jarvis ainda não está instalado. Rode: make install")
+    services.require_installed()
     if given := " ".join(sys.argv[1:]).strip():
         path = Path(given).expanduser()
         if not path.is_file():
@@ -63,11 +63,11 @@ def main() -> None:
     if input("Escreva sim para continuar: ").strip().lower() != "sim":
         sys.exit("Nada mudou.")
 
-    launch_agents.stop_all()
+    services.stop_all()
     try:
         failed = subprocess.run([str(JARVIS), "restore", str(path)], check=False).returncode != 0
     finally:
-        launch_agents.start_all()
+        services.start_all()
     if failed:
         sys.exit("A restauração falhou. O Jarvis foi religado; veja a mensagem acima.")
     print('Pronto. Para desfazer, rode de novo e escolha o "como estava antes" mais novo.')

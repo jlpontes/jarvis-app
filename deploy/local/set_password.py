@@ -1,18 +1,18 @@
-"""Troca a senha do Jarvis instalado neste Mac. Uso: make senha"""
+"""Troca a senha do Jarvis instalado. Mac: make senha. Windows: jarvis.cmd senha"""
 
 import getpass
 import re
 import secrets
 import sys
-from pathlib import Path
 
-ENV_FILE = Path.home() / ".jarvis-app" / "production.env"
+import services
+from services import ENV_FILE
+
 MIN_LENGTH = 16
 
 
 def main() -> None:
-    if not ENV_FILE.is_file():
-        sys.exit("O Jarvis ainda não está instalado. Rode: make install")
+    services.require_installed()
     print(f"Pelo menos {MIN_LENGTH} caracteres. Uma frase curta funciona bem.")
     password = getpass.getpass("Senha nova: ")
     if len(password) < MIN_LENGTH:
@@ -31,6 +31,7 @@ def main() -> None:
         line = f"{name}='{value}'"
         text = re.sub(rf"(?m)^{name}=.*$", lambda _, line=line: line, text)
     ENV_FILE.write_text(text, encoding="utf-8")
+    services.restart()
     print("Senha trocada. Entre de novo nos seus aparelhos.")
 
 
