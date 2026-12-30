@@ -166,6 +166,7 @@ def test_risky_actions_need_ok() -> None:
         "financas.listar",
         "financas.resumo",
         "mes.resumo",
+        "busca.sentido",
         "evolucao.ver",
         "metas.anotar",
         "metas.criar",

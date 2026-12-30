@@ -5,6 +5,7 @@ from pathlib import Path
 
 from pydantic import SecretStr
 
+from jarvis.core.embedder import Embedder
 from jarvis.core.registry import ModuleRegistry
 from jarvis.modules.accounts.module import AccountsModule
 from jarvis.modules.accounts.repository import AccountsRepository
@@ -42,6 +43,7 @@ def build_registry(
     notifier_app: Path | None = None,
     calendars: Mapping[str, SecretStr] | None = None,
     inbox: Path | None = None,
+    embedder: Embedder | None = None,
 ) -> ModuleRegistry:
     registry = ModuleRegistry()
     registry.add(TasksModule())
@@ -71,7 +73,7 @@ def build_registry(
     registry.add(TrainingModule())
     registry.add(DayPlanModule(registry.dispatch))
     registry.add(OutlookModule())
-    registry.add(SearchModule())
+    registry.add(SearchModule(embedder))
     entrance = InboxModule(inbox, registry.dispatch)
     registry.add(entrance)
     registry.add(MonthModule())

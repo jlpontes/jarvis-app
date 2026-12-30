@@ -158,6 +158,7 @@ SOURCES = {
     "aprendizado.buscar": "suas anotações de estudo",
     "avisos.configuracao": "a configuração dos avisos",
     "avisos.resumo": "o resumo do dia",
+    "busca.sentido": "tudo o que você escreveu",
     "evolucao.ver": "os seus últimos meses",
     "faturas.resumo": "a fatura do cartão",
     "financas.buscar": "seus lançamentos",

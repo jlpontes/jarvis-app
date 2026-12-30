@@ -11,24 +11,27 @@ import contextlib
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
 
+from jarvis.assistant.embed import OllamaEmbedder
 from jarvis.assistant.llm import OllamaModel
 from jarvis.assistant.models import ProposalStatus, Turn
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.core.command import Command
 from jarvis.core.database import Database
+from jarvis.core.embedder import Vector
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.modules import build_registry
 from jarvis.modules.investments.repository import InvestmentRepository
+from jarvis.modules.search.module import SearchModule
 
 NOW = datetime(2026, 12, 25, 22, 0, tzinfo=UTC)
 TZ = ZoneInfo("America/Sao_Paulo")
@@ -573,11 +576,35 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: w.quiet and bool({"evolucao.ver", "investimentos.juros"} & set(w.used))),
     (["me mostra a minha evolução no último ano"],
      lambda w: w.quiet and "evolucao.ver" in w.used),
+    # 1.0.45: a busca pelo sentido.
+    (["quando foi que eu dormi mal?"],
+     lambda w: w.quiet and "busca.sentido" in w.used
+     and any(day in w.reply for day in ("8 de dezembro", "08/12", "dia 8"))),
+    (["o que eu escrevi sobre momentos felizes?"],
+     lambda w: w.quiet and "busca.sentido" in w.used and "praia" in w.reply.lower()),
+    (["como eu volto atrás no versionamento sem perder o código?"],
+     lambda w: w.quiet and "reset" in w.reply),
+    (["já escrevi alguma coisa sobre futebol?"],
+     lambda w: w.quiet and "praia" not in w.reply.lower()),
 ]  # fmt: skip
 
 
+class RememberingEmbedder(OllamaEmbedder):
+    """Os textos de partida são os mesmos em todas as conversas: calcula cada um uma vez só."""
+
+    _seen: ClassVar[dict[str, Vector]] = {}
+
+    def texts(self, texts: Sequence[str]) -> list[Vector]:
+        if new := [text for text in texts if text not in self._seen]:
+            self._seen.update(zip(new, super().texts(new), strict=True))
+        self.ready = True
+        return [self._seen[text] for text in texts]
+
+
 def run_case(model: str, texts: list[str], folder: Path) -> World:
-    registry = build_registry()
+    registry = build_registry(
+        embedder=RememberingEmbedder("http://127.0.0.1:11434", "embeddinggemma")
+    )
     with Database.open(folder / f"{time.monotonic_ns()}.db") as db:
         registry.init_all(db)
         ConversationStore.init(db)
@@ -649,6 +676,12 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         InvestmentRepository(db).put_inflation(date(2026, 11, 1), 482)
         do("investimentos", "novo", name="CDB Azul", rate=110, balance=1000)
         do("investimentos", "novo", name="Previdência", kind="pension", balance=5000)
+
+        do("revisao", "anotar", date="2026-12-08", text="Virei a noite, acordei quebrado")
+        do("revisao", "anotar", date="2026-12-19", text="Tarde na praia com a Bia, dei risada")
+        search = registry.get("busca")
+        assert isinstance(search, SearchModule)
+        search.keep_up(ctx)
 
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]

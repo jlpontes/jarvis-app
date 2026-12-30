@@ -56,6 +56,7 @@ from jarvis.core.text import WEEKDAYS, plain
 from jarvis.modules.agenda.models import CreateArgs
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.finance.repository import TransactionRepository
+from jarvis.modules.learning.models import Library
 from jarvis.modules.routine.repository import RoutineRepository
 from jarvis.modules.tasks.models import TaskFilter
 from jarvis.modules.tasks.repository import TaskRepository
@@ -144,6 +145,16 @@ _PROPOSAL_NOTE = {
 }
 _MARKED_NOTE = "(A pessoa aprovou o cartão que acompanhou isto: já foi feito.)"
 _UNDONE_NOTE = "(Depois a pessoa desfez isto: não vale mais.)"
+
+
+# Procuram pelas palavras. Se não acham, o que se quer pode estar escrito de outro jeito, ou noutro
+# lugar: a IA costuma desistir aqui, então é o código que tenta pelo sentido.
+_BY_WORDS = {"aprendizado_buscar", "memoria_listar"}
+_BY_MEANING = "busca_sentido"
+
+
+def _came_empty(data: object) -> bool:
+    return not (data.notes if isinstance(data, Library) else data)
 
 
 @dataclass
@@ -555,6 +566,11 @@ class Assistant:
         work.changed = work.changed or (response.ok and not info.reads)
         text = response.message if response.ok else f"Erro: {response.message}"
         result |= {"content": text[:MAX_TOOL_TEXT], "position": position}
+        if response.ok and call.name in _BY_WORDS and _came_empty(response.data):
+            again = ToolCall(_BY_MEANING, {"text": arguments.get("text")})
+            if again.arguments["text"] and _BY_MEANING in work.tools:
+                other = self._run(ctx, store, again, work)
+                result["content"] = f"{text}\n{other['content']}"[:MAX_TOOL_TEXT]
         module = self._registry.get(module_name)
         if response.ok and module and (more := module.follow_up(ctx, info.name, response.data)):
             work.offered = True

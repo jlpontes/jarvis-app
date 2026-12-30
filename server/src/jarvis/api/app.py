@@ -20,6 +20,7 @@ from jarvis.api.errors import ApiError, install_error_handlers
 from jarvis.api.headers import SecurityHeaders
 from jarvis.api.limits import BodyLimit
 from jarvis.api.loop import Loop
+from jarvis.assistant.embed import OllamaEmbedder
 from jarvis.assistant.llm import ChatModel, OllamaModel
 from jarvis.assistant.models import (
     AskArgs,
@@ -48,6 +49,7 @@ from jarvis.modules.inbox.module import InboxModule
 from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.routine.repository import RoutineRepository
+from jarvis.modules.search.module import SearchModule
 from jarvis.voice.audio import MAX_BYTES
 from jarvis.voice.transcriber import Transcriber, WhisperTranscriber
 
@@ -176,8 +178,13 @@ def create_app(
     transcriber: Transcriber | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    meaning = settings.ai_model and settings.ai_search_model
     registry = registry or build_registry(
-        settings.mac_bin, settings.notifier_app, settings.calendar_feeds, settings.inbox_path
+        settings.mac_bin,
+        settings.notifier_app,
+        settings.calendar_feeds,
+        settings.inbox_path,
+        OllamaEmbedder(settings.ai_url, meaning) if meaning else None,
     )
     if model is None and settings.ai_model:
         model = OllamaModel(settings.ai_url, settings.ai_model)
@@ -214,6 +221,8 @@ def create_app(
             loops.append(
                 Loop("entrada", entrance.collect, settings.db_path, settings.zone, every=20)
             )
+        if meaning and isinstance(search := registry.get("busca"), SearchModule):
+            loops.append(Loop("busca", search.keep_up, settings.db_path, settings.zone, every=60))
         for loop in loops:
             loop.start()
         yield
