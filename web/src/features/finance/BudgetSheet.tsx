@@ -1,4 +1,6 @@
+import { ChevronRight } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import type { Budget } from '@/api/client'
 import { FormSheet } from '@/components/FormSheet'
 import { Button } from '@/components/ui/button'
@@ -15,7 +17,7 @@ export function BudgetSheet({ category, budget, onClose }: Props) {
       open={category !== null}
       onClose={onClose}
       title={`Limite de ${category ?? ''}`}
-      description="Quanto você quer gastar por mês nesta categoria."
+      description="Quanto você quer gastar por mês, ou o que já gastou."
     >
       {category !== null && <BudgetForm key={category} category={category} budget={budget} onClose={onClose} />}
     </FormSheet>
@@ -50,6 +52,10 @@ function BudgetForm({ category, budget, onClose }: FormProps) {
           Salvar
         </Button>
       </div>
+      <Link to={`/gastos?texto=${encodeURIComponent(category)}`} className="flex min-h-11 items-center justify-between gap-3 border-t pt-3 text-sm font-medium text-primary">
+        Ver os gastos de {category}, mês a mês
+        <ChevronRight className="size-4 shrink-0" aria-hidden />
+      </Link>
     </form>
   )
 }

@@ -1,9 +1,11 @@
-import { Check, TriangleAlert, Undo2, X } from 'lucide-react'
-import type { ActionDone, Proposal, Turn } from '@/api/client'
+import { Check, Eye, Hourglass, TriangleAlert, Undo2, X } from 'lucide-react'
+import type { ActionDone, Proposal, Turn, Working } from '@/api/client'
 import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
+import { sentences } from '@/features/voice/spoken'
+import { useSpokenSentence } from '@/features/voice/speech'
 import { cn } from '@/lib/utils'
-import { useDecide, useUndo } from './useAssistant'
+import { useDecide, useDecideAll, useStop, useUndo } from './useAssistant'
 
 export function UserBubble({ children }: { children: string }) {
   return (
@@ -13,11 +15,35 @@ export function UserBubble({ children }: { children: string }) {
   )
 }
 
-export function Thinking() {
+/** O que o Jarvis já fez nesta resposta, e o jeito de parar. Só passos que aconteceram de verdade. */
+export function Thinking({ working }: { working?: Working }) {
+  const stop = useStop()
+  const stopping = stop.isPending || working?.stopping === true
   return (
-    <output aria-label="O Jarvis está pensando" className="flex h-8 items-center">
-      <Logo className="size-7 animate-pulse motion-reduce:animate-none" />
-    </output>
+    <div className="flex max-w-[92%] flex-col gap-2">
+      {working && working.steps.length > 0 && (
+        <ul aria-label="Até agora" className="flex flex-col gap-1.5">
+          {working.steps.map((step, i) => {
+            const Icon = step.waiting ? Hourglass : step.ok ? Check : TriangleAlert
+            return (
+              <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground animate-in fade-in-0 motion-reduce:animate-none">
+                <Icon className={cn('mt-0.5 size-3.5 shrink-0', step.ok && 'text-primary')} aria-hidden />
+                <span className="min-w-0 break-words">{step.text}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div className="flex min-h-11 items-center gap-2.5">
+        <Logo className="size-7 animate-pulse motion-reduce:animate-none" />
+        <output className="text-sm text-muted-foreground">{stopping ? 'Parando…' : 'Pensando…'}</output>
+        {working && !stopping && (
+          <Button variant="ghost" className="h-11 px-3 text-sm text-primary" aria-label="Parar a resposta" onClick={() => stop.mutate(working.turn_id)}>
+            Parar
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -29,11 +55,12 @@ export function TurnView({ turn }: { turn: Turn }) {
   const visible = turn.actions
     .map((action, position) => ({ action, position }))
     .filter(({ action }) => !action.ok || !(action.reads || READ_ONLY.has(action.action)))
+  const sources = [...new Set(turn.actions.filter(({ ok, source }) => ok && source).map(({ source }) => source))]
   return (
     <li className="flex flex-col gap-3">
       <UserBubble>{turn.user_text}</UserBubble>
       <div className="flex max-w-[92%] flex-col gap-2.5">
-        <p className="text-sm break-words whitespace-pre-line">{turn.reply.replaceAll('**', '')}</p>
+        <Reply turn={turn} />
         {visible.length > 0 && (
           <ul aria-label="O que foi feito" className="flex flex-col gap-1.5">
             {visible.map(({ action, position }) => (
@@ -41,11 +68,35 @@ export function TurnView({ turn }: { turn: Turn }) {
             ))}
           </ul>
         )}
+        {sources.length > 0 && (
+          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+            <Eye className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0">Olhei {new Intl.ListFormat('pt-BR').format(sources)}</span>
+          </p>
+        )}
         {turn.proposals.map((proposal) => (
           <ProposalCard key={proposal.id} proposal={proposal} />
         ))}
+        <AnswerAll turn={turn} />
       </div>
     </li>
+  )
+}
+
+/** A resposta. Enquanto é falada, a frase atual fica em destaque: voz e texto são a mesma coisa. */
+function Reply({ turn }: { turn: Turn }) {
+  const at = useSpokenSentence(turn.id)
+  const text = turn.reply.replaceAll('**', '')
+  return (
+    <p className="text-sm break-words whitespace-pre-line">
+      {at === null
+        ? text
+        : sentences(text).map((sentence, i) => (
+            <span key={i} aria-current={i === at || undefined} className={cn('transition-colors motion-reduce:transition-none', i !== at && 'text-muted-foreground')}>
+              {sentence}
+            </span>
+          ))}
+    </p>
   )
 }
 
@@ -81,6 +132,29 @@ function Done({ action, turnId, position }: { action: ActionDone; turnId: number
   )
 }
 
+const deletes = (proposal: Proposal) => proposal.action === 'remover'
+
+/** Um toque para todos os cartões abertos. Se algum apaga, o botão diz quantos. */
+function AnswerAll({ turn }: { turn: Turn }) {
+  const decide = useDecideAll()
+  const open = turn.proposals.filter((proposal) => proposal.status === 'pending')
+  if (open.length < 2) return null
+  const gone = open.filter(deletes).length
+  const answer = (approve: boolean) => decide.mutate({ turn_id: turn.id, approve })
+  return (
+    <div className="flex gap-2">
+      <Button variant={gone > 0 ? 'destructive' : 'default'} className="h-11 flex-1 gap-1.5" disabled={decide.isPending} onClick={() => answer(true)}>
+        <Check aria-hidden />
+        {gone === open.length ? `Apagar os ${gone}` : `Aprovar os ${open.length}${gone > 0 ? ` (${gone} para apagar)` : ''}`}
+      </Button>
+      <Button variant="outline" className="h-11 gap-1.5" disabled={decide.isPending} onClick={() => answer(false)}>
+        <X aria-hidden />
+        Recusar todos
+      </Button>
+    </div>
+  )
+}
+
 const DECIDED: Record<Exclude<Proposal['status'], 'pending'>, string> = {
   done: 'Aprovado',
   rejected: 'Recusado. Nada mudou.',
@@ -93,13 +167,13 @@ const DECIDED: Record<Exclude<Proposal['status'], 'pending'>, string> = {
 function ProposalCard({ proposal }: { proposal: Proposal }) {
   const decide = useDecide()
   const pending = proposal.status === 'pending'
-  const destructive = proposal.action === 'remover'
+  const destructive = deletes(proposal)
   const answer = (approve: boolean) => decide.mutate({ proposal_id: proposal.id, approve })
 
   return (
     <section
       aria-label={`Pedido: ${proposal.title}`}
-      className={cn('flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4', !pending && 'opacity-70')}
+      className={cn('flex flex-col gap-3 panel p-4', !pending && 'opacity-70')}
     >
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-semibold">{proposal.title}</h3>
@@ -131,7 +205,8 @@ function ProposalCard({ proposal }: { proposal: Proposal }) {
       ) : (
         <p className={cn('text-xs', proposal.status === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
           {DECIDED[proposal.status]}
-          {proposal.result && `: ${proposal.result}`}
+          {/* Com `position`, o resultado já está na lista do que foi feito, com o Desfazer. */}
+          {proposal.result && proposal.position === null && `: ${proposal.result}`}
         </p>
       )}
     </section>

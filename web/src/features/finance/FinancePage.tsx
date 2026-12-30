@@ -25,7 +25,10 @@ import { TransactionSheet, type SheetTarget } from './TransactionSheet'
 import { useMonthSummary, useTransactions } from './useFinance'
 import { useOverview } from './usePlanning'
 
-const HEADING = 'text-xs font-semibold tracking-wider text-muted-foreground uppercase'
+const HEADING = 'section-title'
+
+/** Quantos lançamentos aparecem antes de “Ver os N lançamentos”. */
+const FEW = 8
 
 export function FinancePage() {
   const today = todayISO()
@@ -43,18 +46,21 @@ export function FinancePage() {
   const [bill, setBill] = useState<BillTarget>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [asked, setAsked] = useState<number | null>(null)
+  const [all, setAll] = useState(false)
   useLinkRequest((params) => {
     const link = params.get('mes') ?? ''
     if (/^\d{4}-\d{2}$/.test(link)) setMonth(link)
     if (params.has('novo')) setTarget('new')
     setAsked(askedId(params))
   })
+  // Sobrar um ou dois não vale um botão.
+  const shown = all || (items.data?.length ?? 0) <= FEW + 2 ? (items.data ?? []) : (items.data ?? []).slice(0, FEW)
   const error = summary.error ?? items.error ?? overview.error
 
   return (
     <section className="flex flex-col gap-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Finanças</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Dinheiro</h1>
         <Button className="h-11 gap-1.5 px-4" onClick={() => setTarget('new')}>
           <Plus className="size-5" aria-hidden />
           Lançar
@@ -86,64 +92,74 @@ export function FinancePage() {
       {!error && (summary.isPending || items.isPending || overview.isPending) && <LoadingRows />}
 
       {summary.data && items.data && overview.data && (
-        <>
-          <Totals summary={summary.data} overview={overview.data} current={month === today.slice(0, 7)} />
-          {month === today.slice(0, 7) && <OutlookCard />}
-          <MoreMoney month={month} />
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <h2 className={HEADING}>Contas fixas</h2>
-              <button type="button" onClick={() => setBill('new')} className="-my-2 rounded-md py-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
-                Nova conta fixa
-              </button>
-            </div>
-            {overview.data.bills.length > 0 ? (
-              <Bills bills={overview.data.bills} today={today} label="Contas do mês" onOpen={setBill} />
-            ) : (
-              !starting.length && <p className="text-sm text-muted-foreground">Cadastre o que se repete todo mês e pague com um toque.</p>
-            )}
-            {starting.length > 0 && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                A partir de {formatMonth(addMonths(month, 1))}: {listed(starting.map((b) => b.name))}.{' '}
-                <button type="button" onClick={() => setMonth(addMonths(month, 1))} className="-my-2 py-2 font-medium text-primary underline-offset-4 hover:underline">
-                  Ver
-                </button>
-              </p>
-            )}
+        // Celular: uma coluna, nesta ordem. Tela larga: o mês e os caminhos à esquerda, o detalhe à direita.
+        <div className="grid items-start gap-6 @4xl:grid-cols-2 @4xl:gap-10">
+          <div className="flex min-w-0 flex-col gap-6">
+            <Totals summary={summary.data} overview={overview.data} current={month === today.slice(0, 7)} />
+            {month === today.slice(0, 7) && <OutlookCard />}
+            <MoreMoney month={month} />
           </div>
-          {items.data.length === 0 ? (
-            <EmptyState title="Nada lançado neste mês.">
-              Toque em Lançar, ou diga ao Jarvis: “gastei 32,50 no almoço”.
-            </EmptyState>
-          ) : (
-            <>
-              {(summary.data.categories.length > 0 || overview.data.budgets.length > 0) && (
-                <div className="flex flex-col gap-3">
-                  <h2 className={HEADING}>Gastos por categoria</h2>
-                  <CategoryBars categories={summary.data.categories} budgets={overview.data.budgets} onOpen={setCategory} />
-                  <p className="text-xs text-muted-foreground">Toque numa categoria para definir um limite por mês.</p>
-                </div>
-              )}
-              <div>
-                <h2 id="tx-list" className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                  Lançamentos · {items.data.length}
-                </h2>
-                <ul aria-labelledby="tx-list" className="divide-y rounded-[var(--radius)] border bg-card">
-                  {items.data.map((item) => (
-                    <TransactionRow key={item.id} item={item} today={today} onOpen={() => setTarget(item)} />
-                  ))}
-                </ul>
-              </div>
-            </>
-          )}
-          {overview.data.months.some((m) => m.income_cents + m.expense_cents > 0) && (
+          <div className="flex min-w-0 flex-col gap-6">
             <div>
-              <h2 className={cn(HEADING, 'mb-2')}>Seis meses</h2>
-              <MonthsChart months={overview.data.months} />
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h2 className={HEADING}>Contas fixas</h2>
+                <button type="button" onClick={() => setBill('new')} className="-my-2 rounded-md py-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
+                  Nova conta fixa
+                </button>
+              </div>
+              {overview.data.bills.length > 0 ? (
+                <Bills bills={overview.data.bills} today={today} label="Contas do mês" onOpen={setBill} />
+              ) : (
+                !starting.length && <p className="text-sm text-muted-foreground">Cadastre o que se repete todo mês e pague com um toque.</p>
+              )}
+              {starting.length > 0 && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  A partir de {formatMonth(addMonths(month, 1))}: {listed(starting.map((b) => b.name))}.{' '}
+                  <button type="button" onClick={() => setMonth(addMonths(month, 1))} className="-my-2 py-2 font-medium text-primary underline-offset-4 hover:underline">
+                    Ver
+                  </button>
+                </p>
+              )}
             </div>
-          )}
-          <FreedomCard freedom={overview.data.freedom} />
-        </>
+            {items.data.length === 0 ? (
+              <EmptyState title="Nada lançado neste mês.">
+                Toque em Lançar, ou diga ao Jarvis: “gastei 32,50 no almoço”.
+              </EmptyState>
+            ) : (
+              <>
+                {(summary.data.categories.length > 0 || overview.data.budgets.length > 0) && (
+                  <div className="flex flex-col gap-3">
+                    <h2 className={HEADING}>Gastos por categoria</h2>
+                    <CategoryBars categories={summary.data.categories} budgets={overview.data.budgets} onOpen={setCategory} />
+                    <p className="text-xs text-muted-foreground">Toque numa categoria para ver os gastos ou definir um limite.</p>
+                  </div>
+                )}
+                <div>
+                  <h2 id="tx-list" className="mb-2 section-title">
+                    Lançamentos · {items.data.length}
+                  </h2>
+                  <ul aria-labelledby="tx-list" className="divide-y panel">
+                    {shown.map((item) => (
+                      <TransactionRow key={item.id} item={item} today={today} onOpen={() => setTarget(item)} />
+                    ))}
+                  </ul>
+                  {shown.length < items.data.length && (
+                    <Button variant="ghost" className="mt-1 h-11 w-full text-primary" onClick={() => setAll(true)}>
+                      Ver os {items.data.length} lançamentos
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+            {overview.data.months.some((m) => m.income_cents + m.expense_cents > 0) && (
+              <div>
+                <h2 className={cn(HEADING, 'mb-2')}>Seis meses</h2>
+                <MonthsChart key={month} months={overview.data.months} open={month} onOpen={setMonth} />
+              </div>
+            )}
+            <FreedomCard freedom={overview.data.freedom} />
+          </div>
+        </div>
       )}
 
       <BillSheet target={bill} onClose={() => setBill(null)} />
@@ -207,7 +223,7 @@ function MoreMoney({ month }: { month: string }) {
     },
   ]
   return (
-    <nav aria-label="Mais das finanças" className="divide-y rounded-[var(--radius)] border bg-card">
+    <nav aria-label="Mais das finanças" className="divide-y panel">
       {links.map(({ to, title, hint }) => (
         <Link key={to} to={to} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/50">
           <span className="min-w-0">
@@ -229,7 +245,7 @@ function Totals({ summary, overview, current }: TotalsProps) {
     { label: 'Gastos', cents: summary.expense_cents },
   ]
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-[var(--radius)] border bg-card p-4">
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 panel p-4">
       <div className="col-span-2">
         <dt className="text-xs text-muted-foreground">Saldo do mês</dt>
         <dd className="text-xl font-semibold tracking-tight tabular-nums">

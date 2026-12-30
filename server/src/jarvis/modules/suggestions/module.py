@@ -123,7 +123,7 @@ class SuggestionsModule(Module):
         text = "\n".join(f"- {s.title}. {s.detail}" for s in shown)
         if not shown:
             return Response.success("Nenhuma sugestão agora.", shown)
-        return Response.success(f"{text}\nPara aceitar, é só tocar no cartão em Hoje.", shown)
+        return Response.success(f"{text}\nPara aceitar, é só tocar no cartão em Meu dia.", shown)
 
     @action(
         "aceitar",

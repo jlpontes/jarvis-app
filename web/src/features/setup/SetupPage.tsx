@@ -15,10 +15,10 @@ type Key = SetupStep['key']
 /** Onde continuar depois de pronto. */
 const SCREENS: Record<Key, { to: string; label: string }> = {
   routine: { to: '/rotina/ajustes', label: 'Abrir os ajustes da rotina' },
-  income: { to: '/financas', label: 'Abrir Finanças' },
-  bills: { to: '/financas', label: 'Abrir Finanças' },
+  income: { to: '/financas', label: 'Abrir Dinheiro' },
+  bills: { to: '/financas', label: 'Abrir Dinheiro' },
   classes: { to: '/agenda', label: 'Abrir a Agenda' },
-  reserve: { to: '/financas', label: 'Abrir Finanças' },
+  reserve: { to: '/financas', label: 'Abrir Dinheiro' },
   statement: { to: '/faturas', label: 'Trazer uma fatura' },
   investments: { to: '/investimentos', label: 'Cadastrar um investimento' },
 }
@@ -45,7 +45,7 @@ export function SetupPage() {
       {setup.isPending && <LoadingRows />}
       {setup.isError && <ErrorState message={setup.error.message} onRetry={() => void setup.refetch()} />}
       {setup.data && (
-        <ol className="divide-y rounded-[var(--radius)] border bg-card">
+        <ol className="divide-y panel">
           {setup.data.steps.map((step) => (
             <StepRow
               key={step.key}

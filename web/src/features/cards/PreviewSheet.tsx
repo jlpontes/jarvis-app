@@ -84,12 +84,12 @@ function PreviewForm({ file, data, isCard, onSaved }: FormProps) {
           <Input id="card-due" type="date" value={due} required onChange={(e) => setDue(e.target.value)} className="h-11 tabular-nums" />
         </div>
       </div>
-      <div className="rounded-[var(--radius)] border bg-card p-4">
+      <div className="panel p-4">
         <p className="text-xs text-muted-foreground">A pagar nesta fatura</p>
         <p className="text-xl font-semibold tracking-tight tabular-nums">{formatCents(data.total_cents)}</p>
         <p className="mt-1 text-xs text-muted-foreground">
           {data.total_cents !== data.spent_cents && `${formatCents(data.spent_cents)} são gasto. `}
-          {spending.length === 1 ? '1 linha entra' : `${spending.length} linhas entram`} em Finanças. O que você já tinha lançado não se repete.
+          {spending.length === 1 ? '1 linha entra' : `${spending.length} linhas entram`} em Dinheiro. O que você já tinha lançado não se repete.
         </p>
         <Stated data={data} />
       </div>
@@ -140,7 +140,7 @@ function Stated({ data }: { data: CardPreview }) {
 function Lines({ title, items }: { title: string; items: CardItem[] }) {
   if (items.length === 0) return null
   return (
-    <details className="rounded-[var(--radius)] border bg-card">
+    <details className="panel">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">
         {title} · {items.length}
       </summary>

@@ -6,6 +6,7 @@ from jarvis.core.command import Response
 from jarvis.core.dates import MONTHS
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, action
+from jarvis.core.text import hours
 from jarvis.modules.finance.money import format_brl
 from jarvis.modules.month.models import MonthReport, ReportArgs
 from jarvis.modules.month.report import month_report
@@ -48,10 +49,6 @@ def month_closed(ctx: Context) -> Iterator[Offer]:
         link=f"/mes?mes={month}",
         again=365,
     )
-
-
-def _hours(minutes: int) -> str:
-    return f"{minutes // 60}h{minutes % 60:02}" if minutes % 60 else f"{minutes // 60}h"
 
 
 def _money_lines(data: MonthReport) -> Iterator[str]:
@@ -97,7 +94,7 @@ def _life_lines(data: MonthReport) -> Iterator[str]:
             for h in data.habits
         )
     if data.north_minutes:
-        yield f"Norte: {_hours(data.north_minutes)}."
+        yield f"Norte: {hours(data.north_minutes)}."
     counted = [
         (data.workouts, "treinos"),
         (data.tasks_done, "tarefas concluídas"),

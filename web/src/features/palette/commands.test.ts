@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Hit } from '@/api/client'
-import { ACTIONS, PAGES, hitLink, matchCommands } from './commands'
+import { ACTIONS, PAGES, hitLink, matchCommands, notAmong } from './commands'
 
 const labels = (text: string) => matchCommands([...ACTIONS, ...PAGES], text).map((c) => c.label)
 
 describe('matchCommands', () => {
   it('ignora acento e aceita só o começo das palavras', () => {
-    expect(labels('financas')).toEqual(['Finanças'])
+    expect(labels('financas')).toEqual(['Dinheiro'])
     expect(labels('rev sem')).toEqual(['Revisão da semana'])
   })
   it('põe quem casa no nome antes de quem casa num sinônimo', () => {
@@ -22,6 +22,15 @@ describe('matchCommands', () => {
   })
   it('sem texto, mostra tudo', () => {
     expect(labels(' ')).toHaveLength(ACTIONS.length + PAGES.length)
+  })
+})
+
+describe('notAmong', () => {
+  const day = { id: null, kind: 'day', title: 'Dormi mal', date: '2026-11-20' } as Hit
+  it('tira o que já apareceu pelas palavras', () => {
+    const other = { ...day, date: '2026-11-21' }
+    expect(notAmong([day, other], [{ ...day, title: '…mal' }])).toEqual([other])
+    expect(notAmong([{ ...day, kind: 'week' }], [day])).toHaveLength(1)
   })
 })
 

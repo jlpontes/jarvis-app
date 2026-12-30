@@ -17,7 +17,7 @@ function Recall({ note }: { note: Note }) {
   const send = (remembered: boolean) => answer.mutate({ id: note.id, remembered })
   return (
     <section aria-label="Relembrar" className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
-      <p className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+      <p className="flex items-center gap-2 section-title">
         <Lightbulb className="size-4 text-primary" aria-hidden />
         Você aprendeu · {formatDue(note.date, todayISO())}
       </p>

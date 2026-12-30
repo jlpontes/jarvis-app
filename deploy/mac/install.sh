@@ -84,6 +84,14 @@ if [ ! -f "$env_file" ]; then
   echo "    Criei $env_file com uma senha sorteada. Escolha a sua com: make senha"
 fi
 
+# Busca pelo sentido: um modelo pequeno do Ollama (622 MB), só para quem já usa a conversa.
+if grep -q '^JARVIS_AI_MODEL=.' "$env_file" && command -v ollama >/dev/null &&
+  models="$(ollama list 2>/dev/null)" && ! grep -q '^embeddinggemma' <<<"$models"; then
+  echo "    Baixando o modelo da busca pelo sentido (622 MB, só na primeira vez)"
+  ollama pull embeddinggemma >/dev/null 2>&1 ||
+    echo "    Aviso: ele não baixou. A busca continua por palavras; rode de novo para tentar."
+fi
+
 # O comando `jarvis` da versão instalada (backup, restore, tarefas...).
 cat >"$home/bin/jarvis" <<EOF
 #!/bin/sh

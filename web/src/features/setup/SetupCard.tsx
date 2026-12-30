@@ -12,7 +12,7 @@ export function SetupCard() {
   const ready = data.steps.length - data.left
 
   return (
-    <section aria-label="Primeiros passos" className="flex items-center rounded-[var(--radius)] border bg-card">
+    <section aria-label="Primeiros passos" className="flex items-center panel">
       <Link to="/comecar" className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-[var(--radius)] py-3 pl-4">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">Deixe o Jarvis do seu jeito</span>
@@ -26,7 +26,7 @@ export function SetupCard() {
         variant="ghost"
         size="icon"
         className="size-11 shrink-0 text-muted-foreground"
-        aria-label="Tirar os primeiros passos de Hoje"
+        aria-label="Tirar os primeiros passos de Meu dia"
         disabled={hide.isPending}
         onClick={() => hide.mutate({ hide: true })}
       >

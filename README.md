@@ -36,6 +36,7 @@ Pré-requisitos (uma vez só):
 brew install uv node ollama
 brew services start ollama
 ollama pull gemma4:26b          # cerca de 16 GB; pensado para Macs com 32 GB de memória ou mais
+ollama pull embeddinggemma      # 622 MB; a busca pelo sentido (o make install também baixa)
 ```
 
 Depois, na pasta do projeto:
@@ -51,7 +52,7 @@ ele abrir aplicativos e mudar o volume, compile o `jarvis-mac` do
 [Jarvis em C++](https://github.com/jlpontes/jarvis) numa pasta `Jarvis` ao lado desta antes do
 `make install`. Detalhes em [`docs/runbook.md`](docs/runbook.md).
 
-Comece pelo cartão **Deixe o Jarvis do seu jeito**, em Hoje: rotina, renda, contas e aulas em poucos minutos.
+Comece pelo cartão **Deixe o Jarvis do seu jeito**, em Meu dia: rotina, renda, contas e aulas em poucos minutos.
 O que dizer a ele está no **[guia](docs/guia.md)**.
 
 Na primeira vez, o macOS pergunta se o Jarvis pode enviar notificações: escolha **Permitir**.
@@ -186,6 +187,7 @@ Variáveis de ambiente (ou arquivo `.env` na raiz, que não vai para o Git):
 | `JARVIS_API_TOKEN` | — | `Authorization: Bearer ...` para outros clientes |
 | `JARVIS_SECRET_KEY` | — | assina o cookie de sessão; trocar desloga todo mundo |
 | `JARVIS_AI_MODEL` | — | modelo do Ollama; vazio desliga a conversa |
+| `JARVIS_AI_SEARCH_MODEL` | `embeddinggemma` | modelo do Ollama para a busca pelo sentido; vazio desliga só ela |
 | `JARVIS_AI_URL` | `http://127.0.0.1:11434` | endereço do Ollama |
 | `JARVIS_OWNER_NAME` | — | como o Jarvis chama você |
 | `JARVIS_MAC_BIN` | `~/.jarvis-app/bin/jarvis-mac` | programa que age no Mac |

@@ -14,6 +14,7 @@ class HitKind(StrEnum):
     note = "note"
     fact = "fact"  # algo guardado na memória
     day = "day"  # a linha do diário de um dia
+    goal = "goal"
     week = "week"  # a revisão de uma semana
 
 

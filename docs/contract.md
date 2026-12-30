@@ -21,7 +21,10 @@ servidor: `make contract URL=http://... PASSWORD=... TOKEN=...`.
 | `POST /api/copy` | sim | ✅ 1.0.33 | `{password}` (12 caracteres ou mais) → o banco inteiro cifrado, em `application/octet-stream`. É a única resposta de sucesso fora do formato `Response`, além de `health` |
 | `GET /api/assistant` | sim | ✅ 0.1.0 | `{enabled, voice, turns}`: se a IA e a voz estão ligadas e a conversa recente |
 | `POST /api/assistant` | sim | ✅ 0.1.0 | `{text, spoken? = false}` → `Turn` |
+| `GET /api/assistant/working` | sim | ✅ 1.0.39 | `Working[]`: as perguntas em andamento, com `steps` (`{text, ok, waiting}`). `turn_id` é o `id` do `Turn` quando ele ficar pronto. A tela lê a cada 0,5 s enquanto houver alguma |
+| `POST /api/assistant/stop` | sim | ✅ 1.0.39 | `{turn_id}`: para na hora se a IA está pensando; uma ação já começada termina. A resposta sai pelo `POST /api/assistant` de quem perguntou |
 | `POST /api/assistant/decide` | sim | ✅ 0.1.0 | `{proposal_id, approve}` → `Turn` atualizado |
+| `POST /api/assistant/decide_all` | sim | ✅ 1.0.40 | `{turn_id, approve}` → `Turn`; responde a todos os cartões abertos daquela resposta, na ordem. Um que falha não impede os outros |
 | `POST /api/assistant/undo` | sim | ✅ 1.0.21 | `{turn_id, position}` → `Turn` atualizado; desfaz `actions[position]`, uma vez, até 24 h depois; 400 se aquilo mudou desde então |
 | `POST /api/voice/prepare` | sim | ✅ 0.4.0 | o microfone abriu: carrega os modelos em segundo plano |
 | `POST /api/assistant/receipt` | sim | ✅ 1.0.9 | corpo com a imagem (JPEG, PNG ou WebP, até 8 MB) → `Receipt`: rascunho de lançamento; nada é gravado. `null` = não deu para ler; `sideways` = a foto está de lado, nada foi aproveitado |
@@ -208,7 +211,7 @@ Precisa do programa `jarvis-mac` (`JARVIS_MAC_BIN`). Sem ele, as ações respond
   com `status` ∈ `pending | done | rejected | failed | expired`. Vencem em 24 h.
 - Aprovar executa exatamente o que foi mostrado. Responder duas vezes é 400.
 - "Sim" ou "não" sozinho, com uma única proposta aberta na última resposta, vale como tocar no cartão.
-- Com `spoken: true`, um "sim" **não** aprova: a proposta segue pendente.
+- Com `spoken: true`, um "sim" **não** aprova: a proposta segue pendente. A resposta vem em uma ou duas frases, para ser lida em voz alta.
 - `transcribe` com `text` vazio quer dizer que não havia fala. O áudio não é guardado.
 - Sem `JARVIS_AI_MODEL`, `enabled` é `false` e perguntar é 400. IA fora do ar também é 400.
 
@@ -228,9 +231,11 @@ Semanas são identificadas pela segunda-feira. `date` aceita qualquer dia da sem
 | `anotar` | `{text, date? = hoje}` | `{date, text}`; acrescenta ao diário do dia |
 | `fechar_dia` | `{date?, text?, habits? = []}` | como `hoje`; no dia dado (vazio = hoje), registra a meta dos hábitos (ids) e a nota, tudo ou nada |
 | `salvar_dia` | `{text, date? = hoje}` | como `hoje`; troca a nota (vazio apaga) |
-| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
+| `semana` | `{date? = hoje}` | `{week, kept, kept_before, north_before, ongoing, facts, facts_before, notes, learnings, next_days, next_events, learned, focus, done_at}` |
 | `salvar_semana` | `{date?, learned?, focus?}` | como `semana` |
 | `historico` | `{}` | `{week, learned, focus, done_at}[]`, da mais nova para a mais antiga |
+
+`facts` e `facts_before` (a semana anterior): `{spent_cents, categories, tasks_done, workouts}`. `ongoing`: a semana ainda não acabou.
 
 ## Módulo `treino`
 
@@ -297,7 +302,7 @@ O extrato da conta corrente, em CSV, XLSX ou OFX. `content` como em `faturas`. N
 | `importar` | `{name, content, account, flip?, apart?}` | como `listar`; `flip` = os `index` que contam ao contrário do sugerido; `apart` = os `known` ou `guessed` que não são a mesma coisa |
 | `remover` | `{id}` | como `listar`; apaga só os lançamentos que o extrato criou |
 
-- `kind`: só `counts` entra em Finanças. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
+- `kind`: só `counts` entra em Dinheiro. `card` (pagamento de fatura), `saved` (aplicação ou resgate) e `own` (entre
   contas da pessoa) ficam fora. Uma troca feita com `flip` vale para as próximas vezes, no mesmo lugar e sentido, se a linha diz com quem foi.
 - `state`: `new`; `known` = a pessoa já tinha lançado (mesmo valor, até 3 dias de diferença, ou a conta fixa já paga), e a
   linha se liga a esse lançamento; `imported` = veio num extrato anterior dessa conta e não entra de novo, mesmo que o
@@ -367,6 +372,15 @@ mexe no prazo que a pessoa mudou depois de aceitar.
 | Ação | Corpo | `data` |
 |---|---|---|
 | `dia` | `{date? = hoje}` | `{date, slots, left}`; não grava nada |
+| `marcar` | `{date, slots: [{kind, id, title, start, end}]}` | `{marked, skipped, undo}`; tudo ou nada. A tarefa ganha a hora (e o dia, se era outro); o hábito vira compromisso. Fica de fora o que mudou desde a proposta ou já passou |
+| `desmarcar` | o `undo` de `marcar` ou de `marcar_estudos` | `null`; devolve o prazo de antes, tira os compromissos e as tarefas criadas |
+| `estudos` | `{week? = próximos 7 dias, subjects? = provas, entregas e aulas da agenda}` | `{start, end, minutes, sessions: [{title, reason, date, start}], ready, left}`; não grava nada |
+| `marcar_estudos` | `{sessions: [{title, date, start}]}` | `{marked, skipped, undo}`; uma tarefa com hora por sessão, tudo ou nada |
+
+Na conversa, `dia` e `estudos` trazem junto um cartão que marca aquela proposta (`Module.follow_up`).
+
+Estudos: prova pede três sessões, entrega duas, matéria sem data uma; no máximo uma por dia e cinco por semana, sempre antes da data. O que já
+está marcado (`ready`) conta. Uma prova até 10 dias depois da semana já entra nela.
 
 `Slot`: `{start, end, title, note, kind, id, proposed}`, com `kind` ∈ `event | routine | habit | task`.
 `proposed: true` é o que o Jarvis encaixou; `left` são os títulos que não couberam. Tarefas sem hora ocupam 30
@@ -438,6 +452,17 @@ Não é ferramenta da IA.
 `source`: `screen`, `chat`, `terminal`, `shortcut` (com o token) ou `auto` (segundo plano). Em `memoria` e `revisao`, `summary` diz só o que foi
 feito, sem o texto da pessoa.
 
+## Módulo `tela`
+
+Os blocos a mais em Meu dia. Sem escolha, a lista é vazia. Não é ferramenta da IA.
+
+| Ação | Args | Devolve |
+|---|---|---|
+| `ver` | `{}` | `{blocks}`, na ordem |
+| `guardar` | `{blocks}` (cada um uma vez; troca a lista inteira) | `{blocks}` |
+
+Blocos: `habits`, `agenda`, `north`, `recall`, `categories`, `months`, `investments`, `freedom`, `goals`.
+
 ## Módulo `entrada`
 
 Uma pasta do computador (`JARVIS_INBOX_DIR`; em produção, `~/Jarvis-entrada`). Só arquivos comuns, sem atalhos
@@ -493,6 +518,48 @@ Valores entram em reais e saem em centavos, como em `financas`.
 
 Texto que parece dado da empresa ou segredo é 400, a não ser em `salvar` com `checked: true`.
 
+## Módulo `metas`
+
+`Goal`: `{id, title, why, measure, unit, follows, investment_id, habit, habit_unit, source, due, started, done_on, current, target,
+percent, reached, estimated, current_text, target_text, left_text, needed_text, pace_days, forecast, steps, entries}`.
+
+- `measure` ∈ `steps | money | habit | number`; não muda depois de criada.
+- `current` e `target` são centavos em `money`, centésimos em `number`, e minutos, páginas ou vezes em `habit`. Os campos `*_text` já
+  trazem a unidade. `current` `null` = ainda não há o que medir.
+- `follows` ∈ `noted | reserve | invested`, só em `money`. Com `invested`, `investment_id` `null` = o total.
+- `forecast` é PROJEÇÃO, no ritmo dos últimos `pace_days` dias (de 14 a 90). `estimated` = parte do valor é rendimento estimado.
+- `steps`: `[{task_id, title, due_date, done}]`. `entries`: `[{id, date, text, added}]`, as 12 últimas.
+
+`goal` aceita o nome, um pedaço dele ou o número. `target`, `current`, `added` e `total` vêm em reais, no número, ou em horas, páginas ou
+vezes do hábito.
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `listar` | `{}` | `Goal[]`: as abertas, pelo prazo; depois as concluídas |
+| `criar` | `{title, measure, target?, unit?, current?, habit?, follows? = noted, due?, why?}` | `Goal` |
+| `salvar` | como `criar`, com `{id?, investment_id?}`; troca todos os campos | `Goal` |
+| `anotar` | `{goal, added}` ou `{goal, total}`, com `date? = hoje` | `{goal: Goal, entry_id}` |
+| `desanotar` | `{id}` de uma anotação | `Goal` |
+| `passo` | `{goal, title, due_date?}`; cria a tarefa | `{goal: Goal, task_id}` |
+| `mudar` | `{goal, title?, target?, due?, done?}` (só os enviados mudam) | `Goal` |
+| `remover` | `{goal}`; as tarefas ficam | `Goal` (como estava) |
+| `historico` | `{goal}` | `Series` (ver `evolucao`), do primeiro registro até hoje, com `target`. Fora da IA |
+
+## Módulo `evolucao`
+
+| Ação | Corpo | `data` |
+|---|---|---|
+| `ver` | `{period? = quarter}`, com `period` ∈ `quarter` (13 semanas), `half` (26 semanas), `year` (12 meses) | `{period, start, end, series: Series[]}` |
+
+`Series`: `{key, title, form, unit, points, notes, target}`. `key` ∈ `invested | reserve | habit-<id> | tasks | learnings`; uma série sem
+nenhum registro no período não vem.
+
+- `form`: `line` = quanto havia no fim do intervalo; `bars` = quanto foi feito nele.
+- `points`: `[{start, end, value, text, estimated, open}]`. `value` `null` = antes do primeiro registro, e não zero. `estimated` = parte do
+  valor é rendimento estimado. `open` = o intervalo ainda não acabou.
+- `unit` ∈ `money | minutes | amount | hundredths` só serve ao eixo; `text` já traz o valor escrito.
+- `notes`: frases com as contas prontas (médias, quanto foi posto e quanto rendeu). `target` `null` = sem alvo.
+
 ## Módulo `agenda`
 
 `Event`: `{key, id, title, date, start_time, end_time, place, weekly, yearly, until, source, skipped, missed}`, uma
@@ -543,4 +610,7 @@ semana ou um evento de calendário assinado.
 |---|---|---|
 | `tudo` | `{text}` | `Hit[]`: até 5 de cada tipo, com todas as palavras, sem diferenciar acento |
 
-A IA não usa esta ação: ela já tem a busca de cada módulo.
+| `sentido` | `{text}` | `Hit[]`: até 5, do mais parecido ao menos, entre `task`, `fact`, `note`, `day`, `week` e `goal` |
+
+A IA não usa `tudo`: ela já tem a busca de cada módulo. `sentido` ela usa, e lê na mensagem também os textos um pouco menos parecidos,
+que não vêm em `data`. Sem o modelo da busca, `sentido` responde `ok` com a lista vazia e some da IA.

@@ -103,7 +103,7 @@ def _name(text: str) -> str:
 
 
 def describe(title: str, cents: int) -> str:
-    """O nome que a pessoa reconhece em Finanças."""
+    """O nome que a pessoa reconhece em Dinheiro."""
     back = cents > 0 and _BACK.search(plain(title))
     if back:
         title = _BACK_START.sub("", title) or title

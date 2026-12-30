@@ -5,11 +5,12 @@ import { Dialog } from 'radix-ui'
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { call, type Hit } from '@/api/client'
+import { useDock } from '@/features/assistant/dock'
 import { useAsk, useAssistant } from '@/features/assistant/useAssistant'
 import { formatDue, todayISO } from '@/lib/dates'
 import { formatCents } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import { ACTIONS, HIT_KIND, PAGES, hitLink, matchCommands } from './commands'
+import { ACTIONS, HIT_KIND, PAGES, hitLink, matchCommands, notAmong } from './commands'
 
 type Item = { key: string; label: string; detail?: string; aside?: string; muted?: boolean; icon: LucideIcon; run: () => void }
 type Group = { title: string; items: Item[] }
@@ -55,14 +56,32 @@ function useSearch(text: string) {
   })
 }
 
+/** Pelo sentido, e só quando a pessoa para de digitar: cada busca destas custa um décimo de segundo de processador. */
+function useAlike(typed: string): Hit[] {
+  const [text, setText] = useState(typed)
+  useEffect(() => {
+    const timer = setTimeout(() => setText(typed), 350)
+    return () => clearTimeout(timer)
+  }, [typed])
+  const settled = text.length >= 3 && text === typed
+  const { data } = useQuery({
+    queryKey: ['busca', 'sentido', text],
+    queryFn: async () => (await call('/api/busca/sentido', { text })).data,
+    enabled: settled,
+  })
+  return (settled && data) || [] // nunca o achado de um texto que já mudou
+}
+
 function Body({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState('')
   const [chosen, setChosen] = useState(0)
   const navigate = useNavigate()
   const ask = useAsk()
+  const dock = useDock()
   const canAsk = useAssistant().data?.enabled === true
   const typed = text.trim()
   const hits = useSearch(useDeferredValue(typed)).data ?? []
+  const alike = notAmong(useAlike(typed), hits)
   const spent = hits.some((hit) => hit.kind === 'money' && (hit.amount_cents ?? 0) < 0)
   const list = useRef<HTMLDivElement>(null)
 
@@ -93,12 +112,15 @@ function Body({ onClose }: { onClose: () => void }) {
                 icon: Sparkles,
                 run: () => {
                   ask.mutate({ text: typed, spoken: false })
-                  go('/conversa')
+                  onClose()
+                  dock.show()
                 },
               },
             ]
           : [],
     },
+    // Por último: chega depois, e não pode trocar o que o Enter faz.
+    { title: 'Parecido', items: typed.length >= 3 ? alike.map((hit, i) => hitItem(hit, i, go)) : [] },
   ].filter((group) => group.items.length > 0)
   const items = groups.flatMap((group) => group.items)
   const active = Math.min(chosen, items.length - 1)

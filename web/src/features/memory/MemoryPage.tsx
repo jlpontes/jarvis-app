@@ -45,7 +45,7 @@ export function MemoryPage() {
       )}
       {facts.length > 0 && shown.length === 0 && <EmptyState title="Nada com essas palavras." />}
       {shown.length > 0 && (
-        <ul aria-label="Memória" className="divide-y rounded-[var(--radius)] border bg-card">
+        <ul aria-label="Memória" className="divide-y panel">
           {shown.map((fact) => (
             <li key={fact.id}>
               <button type="button" onClick={() => setTarget(fact)} className="min-h-12 w-full px-4 py-3 text-left text-sm break-words hover:bg-muted/50">

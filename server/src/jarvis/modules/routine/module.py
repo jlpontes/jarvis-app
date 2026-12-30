@@ -8,7 +8,7 @@ from jarvis.core.command import Arguments, Command, Response
 from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context, Module, Undo, action
-from jarvis.core.text import WEEKDAYS, plain
+from jarvis.core.text import WEEKDAYS, hours, plain
 from jarvis.modules.agenda.models import Event
 from jarvis.modules.agenda.module import event_line, events_between
 from jarvis.modules.routine import migrations
@@ -135,14 +135,10 @@ def _week_text(data: Week) -> str:
     if north.text or north.total_minutes:
         goal = f" ({north.text})" if north.text else ""
         lines.append(
-            f"Norte{goal}: {_hours(north.week_minutes)} na semana,"
-            f" {_hours(north.month_minutes)} no mês, {_hours(north.total_minutes)} no total."
+            f"Norte{goal}: {hours(north.week_minutes)} na semana,"
+            f" {hours(north.month_minutes)} no mês, {hours(north.total_minutes)} no total."
         )
     return "\n".join(lines)
-
-
-def _hours(minutes: int) -> str:
-    return f"{minutes // 60}h{minutes % 60:02}" if minutes % 60 else f"{minutes // 60}h"
 
 
 def _span_text(start: date, end: date, ctx: Context) -> str:

@@ -76,10 +76,10 @@ function Absences() {
   if (classes.length === 0) return null
   return (
     <section aria-labelledby="absences">
-      <h2 id="absences" className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+      <h2 id="absences" className="mb-2 section-title">
         Faltas no semestre
       </h2>
-      <ul className="divide-y rounded-[var(--radius)] border bg-card">
+      <ul className="divide-y panel">
         {classes.map((item) => (
           <li key={item.title} className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5 text-sm">
             <span className="min-w-0">
@@ -111,7 +111,7 @@ function Feeds({ feeds }: { feeds: Agenda['feeds'] }) {
   if (feeds.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        Dá para mostrar aqui o Google Agenda ou o iCloud, só para ler: no Mac, rode <code>make agenda</code>.
+        Dá para mostrar aqui o Google Agenda ou o iCloud, só para ler: no computador onde o Jarvis mora, rode <code>make agenda</code>.
       </p>
     )
   }

@@ -16,7 +16,7 @@ from jarvis.modules.planning.repository import BillRow, PlanningRepository
 AVERAGE_OF = 3  # meses completos na média do custo de vida
 FIRST_DAYS = 5  # quem começou a anotar até este dia tem o mês inteiro
 SHOWN_MONTHS = 6
-# Uma conta aparece em Hoje um pouco antes de vencer e não some logo depois.
+# Uma conta aparece em Meu dia um pouco antes de vencer e não some logo depois.
 SOON = timedelta(days=3)
 LATE = timedelta(days=15)
 NEAR = 0.1  # uma conta varia pouco de um mês para o outro

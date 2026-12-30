@@ -408,7 +408,7 @@ class PlanningModule(Module):
         with ctx.db.transaction():
             row = _find(ctx, args.bill)
             if repo.has_payments(row.id):
-                raise JarvisError(f"{row.name} já teve pagamento. Encerre a conta em Finanças.")
+                raise JarvisError(f"{row.name} já teve pagamento. Encerre a conta em Dinheiro.")
             repo.remove_bill(row.id)
         return self._done(ctx, f"Conta apagada: {row.name}.")
 

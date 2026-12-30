@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from jarvis.assistant.llm import Message, ModelReply, Tool, ToolCall
+from jarvis.assistant.progress import Stop
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.core.config import Settings
@@ -289,7 +290,9 @@ class _Model:
     def __init__(self, tool: str, args: dict[str, Any]) -> None:
         self._replies = [ModelReply("", [ToolCall(tool, args)]), ModelReply("Confira o cartão.")]
 
-    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
+    def chat(
+        self, messages: list[Message], tools: list[Tool], stop: Stop | None = None
+    ) -> ModelReply:
         return self._replies.pop(0)
 
     def look(

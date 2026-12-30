@@ -2,6 +2,126 @@
 
 O número segue `MAIOR.MENOR.CORREÇÃO`.
 
+## 1.0.45 (2026-12-30)
+
+Achar mesmo com outras palavras.
+
+- **Busca pelo sentido.** Procure "noite ruim" e ache "dormi mal". Vale para o diário, as anotações, a memória, as tarefas e as metas. Convites da
+  agenda e nomes de lojas ficam de fora.
+- **No `⌘K`**, o grupo **Parecido** aparece embaixo do que foi achado pelas palavras.
+- **Pela conversa:** "quando foi que eu dormi mal?", "o que eu escrevi sobre momentos felizes?". Se a busca por palavras não acha nada, o Jarvis
+  tenta pelo sentido sozinho.
+- **Tudo neste computador,** com um modelo pequeno (622 MB) que o `make install` baixa. Ele roda no processador e não disputa a placa de vídeo com a
+  conversa. Sem ele, a busca continua por palavras.
+- **Apagou, sumiu:** o rastro de um texto apagado sai da busca em até um minuto.
+
+## 1.0.44 (2026-12-30)
+
+Como você evoluiu.
+
+- **Evolução**, em Mais: investimentos, reserva, cada hábito, tarefas concluídas e anotações, em 3, 6 ou 12 meses.
+- **Só com o que foi registrado.** Antes do primeiro registro o gráfico fica vazio, em vez de mostrar zero. A semana que ainda não acabou
+  aparece mais clara e não entra na média.
+- **Estimativa à parte:** nos investimentos, a linha é pontilhada onde há rendimento estimado e cheia onde você informou o saldo.
+- **O valor fica escrito em cima do gráfico.** Arraste o dedo, passe o mouse ou use as setas para andar no tempo. **Ver os números** abre a tabela.
+- **Cada meta ganhou "No tempo"**, com o alvo tracejado.
+- **Pela conversa:** "tenho estudado mais nos últimos meses?", "me mostra a minha evolução no último ano".
+
+## 1.0.43 (2026-12-30)
+
+Aonde você quer chegar.
+
+- **Metas**, em Mais. Uma meta mede uma destas coisas: dinheiro que você junta, um número seu (peso, livros), um hábito somado em horas,
+  páginas ou vezes, ou um projeto feito de passos.
+- **O progresso sai do que já está no Jarvis:** a reserva, um investimento, os hábitos registrados e as tarefas feitas. O que não está nele,
+  você anota: "guardei 300 para a viagem", "estou com 80 kg".
+- **Passos são tarefas de verdade.** Aparecem na lista e no plano do dia. Marcar num lugar marca no outro.
+- **Quanto por mês para chegar no prazo,** e uma **estimativa** de quando você chega no ritmo dos últimos dias. Ela só aparece com 14 dias de
+  dados ou mais, e nunca se mistura com o que é real.
+- **Pela conversa:** "quero juntar 5 mil para a viagem até junho", "quais são as minhas metas?". Criar e anotar têm Desfazer. Mudar e
+  apagar pedem o seu ok.
+- Passou do prazo? A tela mostra a data e quanto falta, sem cobrança.
+- **Metas** também é um bloco opcional de Meu dia, em Personalizar, e aparece na busca (`⌘K`).
+
+## 1.0.42 (2026-12-30)
+
+Conversar falando.
+
+- **Fala por frases.** A frase que ele está dizendo fica em destaque na tela, e **Parar** corta na hora. Tocar no microfone também: ele se cala e
+  ouve você.
+- **Conversa sem tocar na tela** (opcional, em Voz do Jarvis): depois de responder, ele volta a ouvir. Encerra com "só isso", "obrigado", ou
+  depois de 8 segundos de silêncio.
+- **Respostas faladas mais curtas,** com o número que responde à pergunta. O texto digitado continua como era.
+- **Fala como gente:** "R$ 32,50" vira "32 reais e 50 centavos", "14:30" vira "14 e 30" e "07/01" vira "7 de janeiro".
+- **"Como foi minha semana?" sem cobrança:** ele conta só o que aconteceu. Antes, os zeros faziam a IA dizer que "os números estão baixos".
+- **Aprovar continua sendo com a mão.** Um "sim" falado não confirma nada.
+
+## 1.0.41 (2026-12-30)
+
+A semana inteira, e o que você estuda nela.
+
+- **"Prepara meu plano de estudos"**, para esta semana ou a próxima, com as matérias que você disser ou com as provas, entregas e aulas da
+  agenda. São sessões de 50 minutos em horas livres de verdade, uma por dia e cinco por semana no máximo, sempre antes da prova. Um ok marca
+  todas como tarefas com hora, e um Desfazer tira todas.
+- **"Como foi minha semana?"** agora conta também os gastos, as tarefas concluídas e os treinos, ao lado da semana anterior. O mesmo está na tela
+  Revisão. Se a semana ainda não acabou, ele avisa.
+- **Nada se perde calado:** se você conta que treinou, estudou ou gastou e a IA só conversa, ele tenta de novo. Se ainda assim não anotar, diz
+  que não anotou.
+- **A mesma mensagem duas vezes:** em vez de "não consegui", ele explica que já tinha anotado e como dizer que foi mais uma vez.
+- **Correção:** pedir um plano pela segunda vez podia mostrar "Não consegui fazer isso" em cima do cartão pronto.
+- **"Comprei 2 livros de 40 cada"** vai com a conta feita para a IA: um gasto de R$ 80, e não dois de R$ 40.
+- **Segurança:** o título de um convite, num calendário assinado, podia fazer a IA criar uma tarefa ou propor um gasto que você não pediu. Agora
+  convites são só leitura para ela, e uma gravação que saia de um deles é recusada.
+
+## 1.0.40 (2026-12-29)
+
+Um ok para o plano inteiro.
+
+- **Marcar este plano.** "Organiza meu dia" agora traz um cartão com o plano. Com um ok, as tarefas ganham hora, com aviso, e os hábitos vão
+  para a agenda. Ou marca tudo, ou nada. O que já mudou desde então fica de fora, e ele diz o quê.
+- **Um Desfazer para tudo:** cada tarefa volta ao prazo que tinha. O mesmo botão **Marcar o plano** está em Meu dia → Ver o dia todo.
+- **Vários cartões, um toque:** Aprovar todos ou Recusar todos. Se algum apaga, o botão diz quantos. Escrever "aprova tudo" também vale; por
+  voz, não.
+- **O que você aprova e cria algo também se desfaz,** como o que ele cria sozinho.
+- **Correção:** às vezes a IA respondia "organiza meu dia" com horários inventados, sem olhar a agenda. Agora essa resposta é recusada antes de
+  chegar a você, e ele consulta o plano de verdade.
+- **Correção:** "hoje tem aula" às vezes era entendido como falta. Agora só vira falta se você disser que faltou.
+
+## 1.0.39 (2026-12-29)
+
+O Jarvis mostra o que está fazendo.
+
+- **Passo a passo, ao vivo.** Enquanto pensa, ele lista o que já olhou, o que já anotou e o que vai pedir o seu ok. Só aparece o que
+  aconteceu de verdade.
+- **Parar.** Um toque interrompe na hora, sem esperar a IA. O que já tinha sido feito fica na conversa, com o Desfazer.
+- **Olhei a agenda e as tarefas.** Cada resposta diz de onde vieram os dados dela.
+- **Bloquear o celular não perde a resposta.** O pedido segue no computador, e a tela o encontra quando você volta. Antes, o texto voltava para
+  a caixa, e mandar de novo podia anotar em dobro.
+- **Em todos os aparelhos.** O que você pediu no celular aparece em andamento também no computador.
+
+## 1.0.38 (2026-12-29)
+
+Meu dia do seu jeito.
+
+- **Personalizar**, no fim de Meu dia: ponha hábitos, próximos dias, Norte, relembrar, onde o dinheiro foi, seis meses, investimentos ou
+  liberdade, na ordem que quiser. Nada disso vem ligado, e a escolha vale em todos os aparelhos.
+- **Dinheiro em duas colunas** na tela larga, e só os 8 lançamentos mais novos até você pedir todos.
+- **Gráfico que responde:** toque num mês para ver quanto entrou e saiu, e abra aquele mês.
+- **Da categoria para os gastos:** tocar numa categoria leva ao que foi gasto nela, mês a mês.
+
+## 1.0.37 (2026-12-29)
+
+Um assistente em volta de tudo.
+
+- **O Jarvis em qualquer tela.** No celular, o botão do meio abre a conversa por cima do que você está vendo. No computador, ela fica ao lado e
+  continua lá quando você muda de tela. `/` escreve e `⌘J` fala, de onde estiver.
+- **Meu dia, enxuto.** A saudação com o que o dia tem, o Jarvis, um recado por vez, as três próximas coisas e o dinheiro. O resto está em
+  **Ver o dia todo**.
+- **Três lugares no menu:** Meu dia, Jarvis e Dinheiro. Tarefas, Agenda, Rotina, Memória, Avisos e o resto ficam em **Mais**. Finanças agora se
+  chama Dinheiro.
+- **Previsão tem cara de previsão:** borda tracejada e número mais leve. O que é real tem borda cheia.
+- **Claro ou escuro, à sua escolha,** em Mais → Aparência. Vale para o aparelho em que você escolheu.
+
 ## 1.0.36 (2026-12-29)
 
 A fundação da 2.0.

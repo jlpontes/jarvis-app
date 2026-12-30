@@ -26,7 +26,7 @@ export function EventList({ events, holidays = [], today, onOpen }: Props) {
                 </span>
               ))}
           </h3>
-          <ul className="divide-y rounded-[var(--radius)] border bg-card empty:hidden">
+          <ul className="divide-y panel empty:hidden">
             {events
               .filter((event) => event.date === day)
               .map((event) => (

@@ -186,6 +186,11 @@ class PlanningRepository:
         row = self._db.query_one("SELECT * FROM planning_reserves ORDER BY date DESC LIMIT 1")
         return (date.fromisoformat(row["date"]), row["amount_cents"]) if row is not None else None
 
+    def reserves(self) -> list[tuple[date, int]]:
+        """Cada total informado, do mais antigo para o mais novo."""
+        rows = self._db.query("SELECT * FROM planning_reserves ORDER BY date")
+        return [(date.fromisoformat(r["date"]), r["amount_cents"]) for r in rows]
+
     def set_reserve(self, day: date, amount_cents: int) -> None:
         self._db.execute(
             "INSERT INTO planning_reserves (date, amount_cents) VALUES (?, ?)"

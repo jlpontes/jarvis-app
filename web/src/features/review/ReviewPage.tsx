@@ -11,6 +11,7 @@ import { eventHours } from '@/features/agenda/EventList'
 import { formatMinutes } from '@/features/routine/day'
 import { useChooseMode, useRoutineConfig } from '@/features/routine/useRoutine'
 import { WeekHabits } from '@/features/routine/WeekView'
+import { formatCents } from '@/lib/money'
 import { addDays, formatDue, formatWeek, mondayOf, todayISO } from '@/lib/dates'
 import { useReview, useReviewHistory, useSaveReview } from './useReview'
 
@@ -109,7 +110,32 @@ function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
             value={formatMinutes(review.week.north.week_minutes)}
             before={formatMinutes(review.north_before)}
           />
+          <Total
+            label="Gastos registrados"
+            value={formatCents(review.facts.spent_cents)}
+            before={formatCents(review.facts_before.spent_cents)}
+          />
+          <Total
+            label="Tarefas concluídas"
+            value={String(review.facts.tasks_done)}
+            before={String(review.facts_before.tasks_done)}
+          />
+          {review.facts.workouts + review.facts_before.workouts > 0 && (
+            <Total label="Treinos" value={String(review.facts.workouts)} before={String(review.facts_before.workouts)} />
+          )}
         </dl>
+        {review.facts.categories.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Onde mais gastei:{' '}
+            {review.facts.categories
+              .slice(0, 3)
+              .map((item) => `${item.category} ${formatCents(item.total_cents)}`)
+              .join(', ')}
+          </p>
+        )}
+        {review.ongoing && (
+          <p className="text-xs text-muted-foreground">Esta semana ainda não acabou. A anterior conta os sete dias.</p>
+        )}
         {review.week.habits.length > 0 && <WeekHabits week={review.week} />}
       </Step>
 
@@ -148,7 +174,7 @@ function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
       </Step>
 
       <Step number={3} title="Como será a próxima semana">
-        <ul className="divide-y rounded-[var(--radius)] border bg-card">
+        <ul className="divide-y panel">
           {review.next_days.map((day) => (
             <NextDay
               key={day.date}
@@ -175,7 +201,7 @@ function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
             Manter “{review.current_focus}”
           </Button>
         )}
-        <p className="text-xs text-muted-foreground">Fica à vista em Hoje, a semana inteira.</p>
+        <p className="text-xs text-muted-foreground">Fica à vista em Meu dia, a semana inteira.</p>
       </Step>
 
       <Button type="submit" size="lg" className="h-12 gap-2" disabled={save.isPending}>
@@ -188,9 +214,9 @@ function Steps({ monday, review, today, draft, onDraft }: StepsProps) {
 
 function Total({ label, value, before }: { label: string; value: string; before: string }) {
   return (
-    <div className="rounded-[var(--radius)] border bg-card p-4">
+    <div className="panel p-4">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+      <dd className="text-xl font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl">{value}</dd>
       <dd className="text-xs text-muted-foreground tabular-nums">semana anterior: {before}</dd>
     </div>
   )
@@ -236,8 +262,8 @@ function History({ current }: { current: string }) {
   if (others.length === 0) return null
   return (
     <section aria-label="Semanas revistas">
-      <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Semanas revistas</h2>
-      <ul className="divide-y rounded-[var(--radius)] border bg-card">
+      <h2 className="mb-2 section-title">Semanas revistas</h2>
+      <ul className="divide-y panel">
         {others.map((review) => (
           <PastWeek key={review.week} review={review} />
         ))}

@@ -11,7 +11,7 @@ from jarvis.modules.finance.models import DEFAULT_CATEGORY, Kind
 
 _NOT_CARD = re.compile(r"\b(pix|dinheiro|debito|boleto|transferencia)\b")
 
-# A categoria corrigida em Finanças vale mais que a da importação.
+# A categoria corrigida em Dinheiro vale mais que a da importação.
 _ITEMS = (
     "SELECT i.*, COALESCE(t.category, i.category) AS shown_category"
     " FROM card_items i LEFT JOIN transactions t ON t.id = i.transaction_id"

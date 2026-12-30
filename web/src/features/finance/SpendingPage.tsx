@@ -13,7 +13,7 @@ import { TransactionRow } from './TransactionRow'
 import { TransactionSheet } from './TransactionSheet'
 import { useSpending } from './useFinance'
 
-const HEADING = 'mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
+const HEADING = 'mb-3 section-title'
 const PERIODS = [
   { value: '3', label: '3 meses' },
   { value: '12', label: '12 meses' },
@@ -46,7 +46,7 @@ export function SpendingPage() {
     <section className="flex flex-col gap-6">
       <header className="flex items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-3 size-11">
-          <Link to="/financas" aria-label="Voltar para Finanças">
+          <Link to="/financas" aria-label="Voltar para Dinheiro">
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         </Button>
@@ -85,7 +85,7 @@ export function SpendingPage() {
       {found.isError && <ErrorState message={found.error.message} onRetry={() => void found.refetch()} />}
       {data && data.count === 0 && (
         <EmptyState title={data.text ? `Nenhum gasto com “${data.text}” neste período.` : 'Nenhum gasto neste período.'}>
-          Procure pelo nome que aparece em Finanças, ou por uma categoria.
+          Procure pelo nome que aparece em Dinheiro, ou por uma categoria.
         </EmptyState>
       )}
       {data && data.count > 0 && (
@@ -96,7 +96,7 @@ export function SpendingPage() {
             <h2 id="found-list" className={HEADING}>
               Lançamentos · {data.count}
             </h2>
-            <ul aria-labelledby="found-list" className="divide-y rounded-[var(--radius)] border bg-card">
+            <ul aria-labelledby="found-list" className="divide-y panel">
               {data.items.map((item) => (
                 <TransactionRow key={item.id} item={item} today={today} onOpen={() => setEditing(item)} />
               ))}
@@ -153,7 +153,7 @@ function Places({ data, onPick }: { data: Spending; onPick: (name: string) => vo
   return (
     <section aria-label="Onde mais">
       <h2 className={HEADING}>Onde mais</h2>
-      <ol className="divide-y rounded-[var(--radius)] border bg-card">
+      <ol className="divide-y panel">
         {data.places.map((place) => (
           <li key={place.name}>
             <button

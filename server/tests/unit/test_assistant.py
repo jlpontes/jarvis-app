@@ -25,6 +25,7 @@ from jarvis.assistant.guards import (
 )
 from jarvis.assistant.llm import Message, ModelReply, OllamaModel, Tool, ToolCall
 from jarvis.assistant.models import ProposalStatus
+from jarvis.assistant.progress import Stop
 from jarvis.assistant.prompt import system_prompt
 from jarvis.assistant.service import NOTHING_DONE, WAITING, WAITING_REST, Assistant
 from jarvis.assistant.store import ConversationStore
@@ -35,6 +36,7 @@ from jarvis.core.dates import date_notes
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.core.registry import ModuleRegistry
+from jarvis.modules.agenda.models import AbsenceArgs
 from jarvis.modules.investments.models import CdiArgs, EditInvestmentArgs
 from jarvis.modules.planning.models import PayBillArgs
 from jarvis.modules.routine.models import CheckinArgs
@@ -50,7 +52,9 @@ class FakeModel:
         self.requests: list[list[Message]] = []
         self.tools: list[Tool] = []
 
-    def chat(self, messages: list[Message], tools: list[Tool]) -> ModelReply:
+    def chat(
+        self, messages: list[Message], tools: list[Tool], stop: Stop | None = None
+    ) -> ModelReply:
         self.requests.append(messages)
         self.tools = tools
         reply = self.replies.pop(0)
@@ -705,7 +709,7 @@ def test_reminder_in_the_past_goes_back_to_the_model(
 def test_dates_go_to_the_model_but_not_to_the_history(
     ctx: Context, registry: ModuleRegistry
 ) -> None:
-    model = FakeModel(say("ok"))
+    model = FakeModel(say("O que devo lembrar?"))
     turn = Assistant(registry, model).ask(ctx, "me lembra amanhã")
     assert "amanhã = 2026-11-18" in model.requests[0][-1]["content"]
     assert turn.user_text == "me lembra amanhã"
@@ -926,3 +930,27 @@ def test_an_edit_without_changes_never_becomes_a_card(
     )
     turn = jarvis.ask(ctx, "o cinema foi 90, não 80")
     assert [p.changes for p in turn.proposals] == [["Valor: R$ 90,00"]]
+
+
+@pytest.mark.parametrize(
+    ("said", "wrong"),
+    [
+        ("hoje tem aula", True),
+        ("faltei no inglês hoje", False),
+        ("não consegui ir na aula hoje", False),
+        ("perdi a aula de hoje", False),
+    ],
+)
+def test_having_class_is_not_missing_it(said: str, wrong: bool) -> None:
+    args = AbsenceArgs(title="inglês", date=date(2026, 11, 17))
+    assert ("rotina_modo" in (mistake_in(args, FIXED_NOW, said) or "")) is wrong
+
+
+def test_a_spoken_question_asks_for_a_short_answer(ctx: Context, registry: ModuleRegistry) -> None:
+    model = FakeModel(say("Oi."), say("Oi."))
+    jarvis = Assistant(registry, model)
+    jarvis.ask(ctx, "oi", spoken=True)
+    jarvis.ask(ctx, "oi de novo")
+    first, second = ([str(m["content"]) for m in request] for request in model.requests)
+    assert "lida em voz alta" in first[-1]
+    assert not any("lida em voz alta" in text for text in second)  # nem na conversa que ela relê

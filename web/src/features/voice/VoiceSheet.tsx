@@ -21,7 +21,7 @@ export function VoiceSheet() {
 
   return (
     <>
-      <Button variant="ghost" size="icon" className="size-10 text-muted-foreground" aria-label="Voz do Jarvis" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label="Voz do Jarvis" onClick={() => setOpen(true)}>
         <Volume2 className="size-[18px]" aria-hidden />
       </Button>
       <FormSheet
@@ -34,6 +34,18 @@ export function VoiceSheet() {
           <Label className="flex min-h-11 items-center gap-3 font-normal">
             <Checkbox checked={settings.speak} onCheckedChange={(value) => change({ speak: value === true })} className="size-5" />
             Responder em voz alta
+          </Label>
+          <Label className="-mt-3 flex min-h-11 items-start gap-3 leading-snug font-normal">
+            <Checkbox
+              checked={settings.speak && settings.keepListening}
+              disabled={!settings.speak}
+              onCheckedChange={(value) => change({ keepListening: value === true })}
+              className="size-5"
+            />
+            <span>
+              Continuar ouvindo depois de responder
+              <span className="mt-1 block text-xs text-muted-foreground">Para conversar sem tocar na tela. Ele para se você ficar 8 segundos sem falar, ou com “só isso”.</span>
+            </span>
           </Label>
           {voices.length > 0 ? (
             <div className="grid grid-cols-2 gap-3">

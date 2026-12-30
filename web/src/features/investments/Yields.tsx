@@ -10,8 +10,8 @@ export function Yields() {
   if (!data || (data.items.every((item) => item.yearly === null) && data.months.every((m) => m.earned_cents === 0))) return null
   return (
     <section aria-label="Juros">
-      <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Juros</h2>
-      <div className="flex flex-col gap-4 rounded-[var(--radius)] border bg-card p-4">
+      <h2 className="mb-2 section-title">Juros</h2>
+      <div className="flex flex-col gap-4 panel p-4">
         {data.month_cents > 0 && (
           <div>
             <p className="text-xs text-muted-foreground">Rendendo por mês, na taxa de hoje</p>

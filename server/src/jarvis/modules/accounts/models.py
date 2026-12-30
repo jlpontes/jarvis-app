@@ -27,7 +27,7 @@ class AccountLine(BaseModel):
     index: int  # a posição no arquivo
     date: Date
     title: str  # como veio no arquivo
-    description: str  # como fica em Finanças
+    description: str  # como fica em Dinheiro
     amount_cents: int  # positivo entrou, negativo saiu
     kind: LineKind
     category: str

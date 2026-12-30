@@ -11,7 +11,7 @@ import { useRoutineConfig } from '@/features/routine/useRoutine'
 import { formatDue, formatMoment, todayISO, shortMonth } from '@/lib/dates'
 import { useImportTraining, useLinkHabit, useTraining } from './useTraining'
 
-const HEADING = 'mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase'
+const HEADING = 'mb-2 section-title'
 
 /** Os treinos do GymApp, só para ler. Quem manda no treino continua sendo o GymApp. */
 export function TrainingPage() {
@@ -52,7 +52,7 @@ function Workouts({ data }: { data: Training }) {
     <>
       <div>
         <h2 className={HEADING}>Treinos por semana</h2>
-        <ol className="grid grid-cols-8 items-end gap-2 rounded-[var(--radius)] border bg-card p-4">
+        <ol className="grid grid-cols-8 items-end gap-2 panel p-4">
           {data.weeks.map((week, i) => (
             <li key={week.start} className="flex flex-col items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
               <span className="font-medium text-foreground">{week.sessions}</span>
@@ -75,7 +75,7 @@ function Workouts({ data }: { data: Training }) {
             Pelo seu ciclo, a próxima é <span className="font-medium text-foreground">{data.next_name}</span>.
           </p>
         )}
-        <ul aria-label="Últimos treinos" className="divide-y rounded-[var(--radius)] border bg-card">
+        <ul aria-label="Últimos treinos" className="divide-y panel">
           {data.recent.map((session) => (
             <li key={session.id} className="flex items-baseline justify-between gap-3 px-4 py-3">
               <span className="min-w-0">
@@ -90,7 +90,7 @@ function Workouts({ data }: { data: Training }) {
         </ul>
       </div>
       {data.weight_g !== null && data.weight_date !== null && (
-        <p className="flex items-baseline justify-between gap-3 rounded-[var(--radius)] border bg-card p-4">
+        <p className="flex items-baseline justify-between gap-3 panel p-4">
           <span className="text-sm text-muted-foreground">Peso, {formatDue(data.weight_date, today)}</span>
           <span className="text-right">
             <span className="block text-lg font-semibold tabular-nums">{formatKg(data.weight_g)}</span>

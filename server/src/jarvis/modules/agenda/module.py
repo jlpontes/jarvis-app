@@ -14,7 +14,7 @@ from jarvis.core.database import Database
 from jarvis.core.errors import JarvisError
 from jarvis.core.holidays import holiday
 from jarvis.core.module import Context, Module, Undo, action
-from jarvis.core.text import WEEKDAYS, plain
+from jarvis.core.text import WEEKDAYS, from_outside, plain
 from jarvis.modules.agenda import feeds, migrations
 from jarvis.modules.agenda.models import (
     AbsenceArgs,
@@ -200,10 +200,13 @@ def search_events(ctx: Context, words: Sequence[str], limit: int) -> list[Event]
     return found[:limit]
 
 
-def event_line(event: Event) -> str:
-    """ "14:00 a 15:00 Dentista (Centro)"."""
+def event_line(event: Event, raw: bool = False) -> str:
+    """ "14:00 a 15:00 Dentista (Centro)". `raw`: para a pessoa, e não para a IA ler."""
     hours = f"{event.start_time} a {event.end_time}" if event.end_time else event.start_time
-    return f"{hours or 'dia todo'} {event.title}" + (f" ({event.place})" if event.place else "")
+    title, place = event.title, event.place
+    if event.source and not raw:  # quem escreveu foi outra pessoa, e a IA lê esta linha
+        title, place = from_outside(title), from_outside(place) if place else None
+    return f"{hours or 'dia todo'} {title}" + (f" ({place})" if place else "")
 
 
 def _dated_line(event: Event, year: bool = False) -> str:
@@ -243,6 +246,11 @@ class AgendaModule(Module):
             for h in holidays_between(ctx.today, end)
         ]
         return "Agenda dos próximos 7 dias: " + "; ".join(lines) if lines else None
+
+    def outside_texts(self, ctx: Context) -> list[str]:
+        start, end = ctx.today - timedelta(days=60), ctx.today + AHEAD
+        events = AgendaRepository(ctx.db).external(start, end)
+        return [f"{e.title} {e.place or ''}" for e in events]
 
     def undo_for(self, ctx: Context, action: str, args: Any) -> Undo | None:
         if action == "criar":

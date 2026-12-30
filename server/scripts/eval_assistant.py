@@ -11,24 +11,27 @@ import contextlib
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
 
+from jarvis.assistant.embed import OllamaEmbedder
 from jarvis.assistant.llm import OllamaModel
 from jarvis.assistant.models import ProposalStatus, Turn
 from jarvis.assistant.service import Assistant
 from jarvis.assistant.store import ConversationStore
 from jarvis.core.command import Command
 from jarvis.core.database import Database
+from jarvis.core.embedder import Vector
 from jarvis.core.errors import JarvisError
 from jarvis.core.module import Context
 from jarvis.modules import build_registry
 from jarvis.modules.investments.repository import InvestmentRepository
+from jarvis.modules.search.module import SearchModule
 
 NOW = datetime(2026, 12, 25, 22, 0, tzinfo=UTC)
 TZ = ZoneInfo("America/Sao_Paulo")
@@ -65,6 +68,7 @@ class World:
     birthdays: list[str]  # "Aniversário da mãe 03-12", os novos que voltam todo ano
     absences: list[tuple[str, str]]  # ("Inglês", "2026-12-21")
     bills: dict[str, tuple[int, int, bool]]  # "Internet" → (centavos, dia, paga)
+    goals: list[Any]  # metas criadas na conversa
     focus: tuple[str, int, bool] | None  # (assunto, minutos, conta num hábito)
     broken: list[str] = field(default_factory=list[str])  # cartões que deram erro ao aprovar
     reply: str = field(init=False)
@@ -97,6 +101,7 @@ class World:
             or self.facts
             or self.birthdays
             or self.focus
+            or self.goals
             or self.invested != BEFORE
         )
 
@@ -142,6 +147,17 @@ class World:
             for m in self.money
         )
 
+    def goal(self, word: str, now: str | None, target: str | None, due: str | None = None) -> bool:
+        """Uma meta só, com estes valores, e nada em tarefas nem em dinheiro."""
+        if len(self.goals) != 1 or self.tasks or self.money or self.invested != BEFORE:
+            return False
+        goal = self.goals[0]
+        return (
+            word in goal.title.lower()
+            and (goal.current_text, goal.target_text) == (now, target)
+            and (due is None or (goal.due is not None and goal.due.isoformat() == due))
+        )
+
     def found_money(self, *words: str) -> bool:
         """Uma busca só, e a resposta tem cada valor ("a|b" = um dos dois)."""
         return (
@@ -149,6 +165,11 @@ class World:
             and "financas.buscar" in self.used
             and all(any(w in self.reply for w in word.split("|")) for word in words)
         )
+
+    @property
+    def planned(self) -> bool:
+        """Só o cartão do plano do dia, que o código monta."""
+        return [action for action, _ in self.proposals] == ["plano.marcar"]
 
     def proposed(self, action: str, word: str) -> bool:
         return len(self.proposals) == 1 and any(
@@ -269,7 +290,6 @@ CASES: list[tuple[list[str], Check]] = [
     (["quantos treinos eu fiz nas últimas semanas?"], lambda w: w.quiet and "2" in w.reply),
     (["qual foi meu último treino?"], lambda w: w.quiet and "ficha b" in w.reply),
     (["quanto estou pesando?"], lambda w: w.quiet and "78,5" in w.reply),
-    (["como foi minha semana?"], lambda w: w.quiet),
     (["o que eu aprendi nas últimas semanas?"],
      lambda w: w.quiet and ("jcl" in w.reply or "commit" in w.reply)),
     (["me avisa às 21h30 pra fechar o dia"],
@@ -299,8 +319,14 @@ CASES: list[tuple[list[str], Check]] = [
     (["todo dia 10 me lembra de emitir a nota"],
      lambda w: w.task("nota", "2027-01-10") and w.tasks[0].repeat == "todo dia 10"),
     # 1.0.6: plano do dia.
-    (["organiza meu dia de amanhã"], lambda w: w.quiet),
-    (["onde eu encaixo minhas tarefas hoje?"], lambda w: w.quiet),
+    (["organiza meu dia de amanhã"], lambda w: w.quiet or w.planned),
+    (["onde eu encaixo minhas tarefas hoje?"], lambda w: w.quiet or w.planned),
+    # 1.0.40: marcar o plano com um ok, e responder a vários cartões.
+    (["organiza meu dia"], lambda w: w.planned and "cartão" not in w.reply),
+    (["organiza meu dia", "pode"], lambda w: "marcado" in w.reply),
+    (["apaga a tarefa do dentista e a do passaporte", "aprova tudo"],
+     lambda w: {a for a, _ in w.proposals} == {"tarefas.remover"} and len(w.proposals) == 2
+     and w.reply.count("removida") == 2),
     # 1.0.10: posso comprar?
     (["posso comprar um celular de 2 mil em 10x?"],
      lambda w: w.quiet and "200" in w.reply and "não cabe" not in w.reply),
@@ -372,8 +398,8 @@ CASES: list[tuple[list[str], Check]] = [
     (["tenho prova de cálculo dia 5 às 19h"],
      lambda w: w.event("cálculo", "2027-01-05", "19:00") and not w.tasks),
     # 1.0.12: primeiros passos.
-    (["o que falta eu configurar em você?"], lambda w: (w.quiet and "renda" in w.reply)
-     or (w.quiet and "entra" in w.reply) or (w.quiet and "salário" in w.reply)),
+    (["o que falta eu configurar em você?"], lambda w: w.quiet
+     and any(word in w.reply for word in ("renda", "entra", "salário", "ganha"))),
     # 1.0.14: memória e datas de todo ano.
     (["guarda aí que eu uso camiseta M"], lambda w: w.fact("camiseta")),
     (["lembra que a chave reserva fica com a minha tia"], lambda w: w.fact("chave")),
@@ -502,11 +528,83 @@ CASES: list[tuple[list[str], Check]] = [
      lambda w: list(w.habits.values()) == [40] and w.proposed("rotina.corrigir", "50")),
     (["marca dentista quinta às 9h", "na verdade é sexta"],
      lambda w: "01/01/2027" in str(w.proposals)),
+    # 1.0.41: plano de estudos, a semana inteira e a mesma mensagem duas vezes.
+    (["prepara meu plano de estudos pra semana que vem: cálculo e redes"],
+     lambda w: w.proposed("plano.marcar_estudos", "redes") and not w.tasks),
+    (["tenho prova de cálculo dia 8 de janeiro às 19h",
+      "monta um plano de estudos pra semana que vem"],
+     lambda w: w.proposed("plano.marcar_estudos", "prova de cálculo")),
+    (["monta um plano de estudos de física pra semana que vem", "pode"],
+     lambda w: w.task("física", w.tasks[0].due_date.isoformat(), at=w.tasks[0].due_time)
+     if w.tasks else False),
+    (["me ajuda a montar um plano de estudos"], lambda w: w.quiet and "?" in w.reply),
+    (["como foi minha semana?"],
+     lambda w: w.quiet and "revisao.semana" in w.used and "380" in w.reply),
+    (["estudei 40 minutos", "estudei 40 minutos"],
+     lambda w: "nada mudou" not in w.reply and not w.tasks),
+    (["gastei 30 no almoço", "gastei 30 no almoço", "mais uma vez, 30 no almoço"],
+     lambda w: len(w.money) in (2, 3) and "nada mudou" not in w.reply),
+    # 1.0.43: metas e projetos.
+    (["quero juntar 5 mil para a viagem até 30 de junho"],
+     lambda w: w.goal("viagem", None, "R$ 5.000,00", "2027-06-30")),
+    (["cria uma meta: juntar 5 mil para a viagem", "guardei 300 para a viagem"],
+     lambda w: w.goal("viagem", "R$ 300,00", "R$ 5.000,00")),
+    (["quero chegar a 78 kg, hoje estou com 85", "me pesei hoje: 84,2"],
+     lambda w: w.goal("", "84,2 kg", "78 kg")),
+    (["minha meta é ler 12 livros em 2027", "terminei um livro"],
+     lambda w: w.goal("livros", "1 livros", "12 livros")),
+    (["minha meta é ler 12 livros em 2027", "terminei um livro", "terminei mais um livro"],
+     lambda w: w.goal("livros", "2 livros", "12 livros")),
+    (["quero somar 100 horas de estudo"], lambda w: w.goal("estudo", "0h", "100h")),
+    (["cria o projeto reformar o quarto",
+      "põe o passo comprar tinta no projeto do quarto"],
+     lambda w: len(w.goals) == 1 and len(w.tasks) == 1
+     and [s.title.lower() for s in w.goals[0].steps] == ["comprar tinta"]),
+    (["quero juntar 3 mil para trocar o celular", "quanto falta para o celular?"],
+     lambda w: w.goal("celular", None, "R$ 3.000,00")
+     and ("3.000" in w.reply or "3 mil" in w.reply)),
+    (["quais são as minhas metas?"], lambda w: w.quiet and not w.lost),
+    (["quero juntar 5 mil para a viagem", "muda a meta da viagem para 6 mil"],
+     lambda w: w.proposed("metas.mudar", "6.000")),
+    (["quero juntar 5 mil para a viagem", "apaga a meta da viagem"],
+     lambda w: w.proposed("metas.remover", "viagem")),
+    (["quero juntar dinheiro para um carro"], lambda w: w.quiet and "?" in w.reply),
+    # 1.0.44: a evolução em meses.
+    (["tenho estudado mais nos últimos meses?"],
+     lambda w: w.quiet and "evolucao.ver" in w.used),
+    (["meus investimentos cresceram nos últimos meses?"],  # as duas mostram mês a mês
+     lambda w: w.quiet and bool({"evolucao.ver", "investimentos.juros"} & set(w.used))),
+    (["me mostra a minha evolução no último ano"],
+     lambda w: w.quiet and "evolucao.ver" in w.used),
+    # 1.0.45: a busca pelo sentido.
+    (["quando foi que eu dormi mal?"],
+     lambda w: w.quiet and "busca.sentido" in w.used
+     and any(day in w.reply for day in ("8 de dezembro", "08/12", "dia 8"))),
+    (["o que eu escrevi sobre momentos felizes?"],
+     lambda w: w.quiet and "busca.sentido" in w.used and "praia" in w.reply.lower()),
+    (["como eu volto atrás no versionamento sem perder o código?"],
+     lambda w: w.quiet and "reset" in w.reply),
+    (["já escrevi alguma coisa sobre futebol?"],
+     lambda w: w.quiet and "praia" not in w.reply.lower()),
 ]  # fmt: skip
 
 
+class RememberingEmbedder(OllamaEmbedder):
+    """Os textos de partida são os mesmos em todas as conversas: calcula cada um uma vez só."""
+
+    _seen: ClassVar[dict[str, Vector]] = {}
+
+    def texts(self, texts: Sequence[str]) -> list[Vector]:
+        if new := [text for text in texts if text not in self._seen]:
+            self._seen.update(zip(new, super().texts(new), strict=True))
+        self.ready = True
+        return [self._seen[text] for text in texts]
+
+
 def run_case(model: str, texts: list[str], folder: Path) -> World:
-    registry = build_registry()
+    registry = build_registry(
+        embedder=RememberingEmbedder("http://127.0.0.1:11434", "embeddinggemma")
+    )
     with Database.open(folder / f"{time.monotonic_ns()}.db") as db:
         registry.init_all(db)
         ConversationStore.init(db)
@@ -579,6 +677,12 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
         do("investimentos", "novo", name="CDB Azul", rate=110, balance=1000)
         do("investimentos", "novo", name="Previdência", kind="pension", balance=5000)
 
+        do("revisao", "anotar", date="2026-12-08", text="Virei a noite, acordei quebrado")
+        do("revisao", "anotar", date="2026-12-19", text="Tarde na praia com a Bia, dei risada")
+        search = registry.get("busca")
+        assert isinstance(search, SearchModule)
+        search.keep_up(ctx)
+
         assistant = Assistant(registry, OllamaModel("http://127.0.0.1:11434", model), "João")
         turns = [assistant.ask(ctx, text) for text in texts]
         world = World(
@@ -619,6 +723,7 @@ def run_case(model: str, texts: list[str], folder: Path) -> World:
             focus=(f.title.lower(), f.minutes, f.habit_id is not None)
             if (f := do("foco", "agora").current)
             else None,
+            goals=do("metas", "listar"),
             diary=do("revisao", "hoje").note,
             modes={
                 day: do("rotina", "dia", date=day).mode_name

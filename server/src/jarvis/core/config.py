@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # IA local (Ollama). Sem modelo definido, a conversa fica desligada e o resto funciona igual.
     ai_model: str = ""
     ai_url: str = "http://127.0.0.1:11434"
+    # Busca pelo sentido: outro modelo do Ollama, pequeno (622 MB). Sem ele, a busca é por palavras.
+    ai_search_model: str = "embeddinggemma"
     # Como o Jarvis chama a pessoa. Fica no .env, não no código.
     owner_name: str = ""
 

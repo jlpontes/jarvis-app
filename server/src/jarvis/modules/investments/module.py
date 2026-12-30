@@ -4,7 +4,8 @@ A estimativa anda sozinha pelo CDI; o saldo que a pessoa informa sempre vale mai
 """
 
 import logging
-from dataclasses import asdict
+from collections.abc import Iterator, Sequence
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -100,7 +101,7 @@ def _line(item: Investment) -> str:
 
 def portfolio_text(data: Portfolio) -> str:
     if not data.investments:
-        return "Nenhum investimento cadastrado. Cadastre em Finanças → Investimentos."
+        return "Nenhum investimento cadastrado. Cadastre em Dinheiro → Investimentos."
     lines = [
         f"Total investido hoje: {format_brl(data.total_cents)}"
         f" ({format_brl(data.pension_cents)} em previdência)."
@@ -142,7 +143,7 @@ def _yield_line(item: YieldItem) -> str:
 
 def yield_text(data: YieldReport) -> str:
     if not data.items:
-        return "Nenhum investimento cadastrado. Cadastre em Finanças → Investimentos."
+        return "Nenhum investimento cadastrado. Cadastre em Dinheiro → Investimentos."
     lines = [f"Juros, ESTIMATIVA na taxa de hoje: {format_brl(data.month_cents)} por mês."]
     lines += [f"- {_yield_line(item)}" for item in data.items]
     past = [f"{m.month[5:]}/{m.month[:4]} {format_brl(m.earned_cents)}" for m in data.months]
@@ -164,11 +165,20 @@ def _result(ctx: Context, row: InvestmentRow, until: date) -> tuple[Result, list
     return simulate(row.kind, row.rate, moves, Cdi(repo.rates()), until), moves
 
 
-def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]:
-    """(do bolso, da empresa, rendeu) no período. Um investimento cadastrado dentro dele conta
-    a partir do dia do cadastro: o saldo que ele já tinha não foi posto agora."""
-    own = company = earned = 0
+@dataclass(frozen=True)
+class Total:
+    cents: int | None
+    estimated: bool
+
+
+def _spans(
+    ctx: Context, first: date, last: date, investment_id: int | None = None
+) -> Iterator[tuple[Result, Result]]:
+    """(antes, depois) de cada investimento no período. O que foi cadastrado dentro dele conta a
+    partir do dia do cadastro: o saldo que ele já tinha não foi posto agora."""
     for row in InvestmentRepository(ctx.db).all():
+        if investment_id is not None and row.id != investment_id:
+            continue
         moves = _result(ctx, row, last)[1]
         if not moves:
             continue
@@ -178,11 +188,55 @@ def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]
         if opened > last:
             continue
         before = _result(ctx, row, max(opened, first - timedelta(days=1)))[0]
-        after = _result(ctx, row, last)[0]
+        yield before, _result(ctx, row, last)[0]
+
+
+def moved_between(ctx: Context, first: date, last: date) -> tuple[int, int, int]:
+    """(do bolso, da empresa, rendeu) no período."""
+    own = company = earned = 0
+    for before, after in _spans(ctx, first, last):
         own += after.own - before.own
         company += after.company - before.company
         earned += after.earned - before.earned
     return own, company, earned
+
+
+def grown_between(ctx: Context, first: date, last: date, investment_id: int | None) -> int:
+    """Quanto o valor mudou no período, com aportes, rendimento e retiradas. None = todos."""
+    spans = _spans(ctx, first, last, investment_id)
+    return sum(round(after.value) - round(before.value) for before, after in spans)
+
+
+def values_on(ctx: Context, days: Sequence[date], investment_id: int | None = None) -> list[Total]:
+    """Quanto havia em cada dia. Antes do primeiro movimento, não há valor."""
+    repo = InvestmentRepository(ctx.db)
+    known, plans, cdi_rates = repo.moves(), repo.plans(), Cdi(repo.rates())
+    rows = [row for row in repo.all() if investment_id in (None, row.id)]
+    found: list[Total] = []
+    for day in days:
+        cents, started, estimated = 0, False, False
+        for row in rows:
+            moves = [*known.get(row.id, []), *automatic(plans.get(row.id, []), day)]
+            if not any(move.date <= day for move in moves):
+                continue
+            result = simulate(row.kind, row.rate, moves, cdi_rates, day)
+            started = True
+            cents += round(result.value)
+            estimated |= round(result.value) != round(result.flat)
+        found.append(Total(cents if started else None, estimated))
+    return found
+
+
+def first_day(ctx: Context, investment_id: int | None) -> date | None:
+    """O dia do movimento mais antigo."""
+    moves = InvestmentRepository(ctx.db).moves()
+    days = [
+        move.date
+        for owner, found in moves.items()
+        if investment_id in (None, owner)
+        for move in found
+    ]
+    return min(days, default=None)
 
 
 _MOVE_NAMES = {

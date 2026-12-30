@@ -303,7 +303,7 @@ def outlook_text(data: Outlook) -> str:
     if not data.income_known:
         return (
             "Não dá para prever: falta saber quanto entra por mês. Cadastre o salário como receita"
-            " fixa em Finanças (nome, valor e dia)."
+            " fixa em Dinheiro (nome, valor e dia)."
         )
     lines = [_answer(data)] if data.verdict else []
     lines.append("PREVISÃO por mês:")

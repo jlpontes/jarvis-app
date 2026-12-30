@@ -33,7 +33,7 @@ export function MonthPage() {
     <section className="flex flex-col gap-8">
       <header className="flex items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-3 size-11">
-          <Link to="/financas" aria-label="Voltar para Finanças">
+          <Link to="/financas" aria-label="Voltar para Dinheiro">
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         </Button>
@@ -74,7 +74,7 @@ export function MonthPage() {
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</h2>
+      <h2 className="mb-3 section-title">{title}</h2>
       {children}
     </section>
   )
@@ -166,7 +166,7 @@ function Places({ data }: { data: MonthReport }) {
   if (data.places.length === 0) return null
   return (
     <Block title="Onde mais foi, fora as contas fixas">
-      <ol className="divide-y rounded-[var(--radius)] border bg-card">
+      <ol className="divide-y panel">
         {data.places.map((place) => (
           <li key={place.name} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-sm">
             <span className="min-w-0">

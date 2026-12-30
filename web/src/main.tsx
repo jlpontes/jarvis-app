@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { startTheme } from './lib/theme'
+
+startTheme()
 
 // Saiu uma versão nova e a tela pedida não existe mais no servidor: recarrega, uma vez só.
 window.addEventListener('vite:preloadError', () => {

@@ -54,7 +54,10 @@ CREATE TABLE assistant_undos (
 );
 """
 
-ALL = [V1, V2]
+# O que a pessoa aprovou e se desfaz entra em `actions`, na posição guardada aqui.
+V3 = "ALTER TABLE assistant_proposals ADD COLUMN position INTEGER CHECK (position >= 0);"
+
+ALL = [V1, V2, V3]
 PROPOSAL_LIFETIME = timedelta(hours=24)
 INTERRUPTED = "Parei no meio desta resposta. O que já tinha feito está abaixo."
 UNSURE = "O Jarvis parou no meio desta ação. Confira se ela aconteceu antes de pedir de novo."
@@ -74,6 +77,7 @@ def _proposal(row: sqlite3.Row) -> Proposal:
         changes=json.loads(row["changes"]),
         status=ProposalStatus(row["status"]),
         result=row["result"],
+        position=row["position"],
     )
 
 
@@ -113,6 +117,22 @@ class ConversationStore:
                     turn_id,
                 ),
             )
+
+    def add_action(self, turn_id: int, proposal_id: int, action: ActionDone) -> int:
+        """O que veio de um cartão aprovado, no fim da lista. Devolve a posição."""
+        with self._db.transaction():
+            row = self._db.query_one("SELECT actions FROM assistant_turns WHERE id = ?", (turn_id,))
+            actions: list[Any] = json.loads(row["actions"]) if row is not None else []
+            position = len(actions)
+            actions.append(action.model_dump())
+            self._db.execute(
+                "UPDATE assistant_turns SET actions = ? WHERE id = ?",
+                (json.dumps(actions, ensure_ascii=False), turn_id),
+            )
+            self._db.execute(
+                "UPDATE assistant_proposals SET position = ? WHERE id = ?", (position, proposal_id)
+            )
+        return position
 
     def recover(self) -> None:
         """Na subida: o que ficou pela metade porque o Jarvis parou no meio de uma resposta."""
@@ -259,8 +279,8 @@ class ConversationStore:
     def _replace_same(self, turn_id: int, cmd: Command, target: str | None) -> None:
         """Dois cartões para a mesma coisa, aprovados os dois, fariam tudo em dobro. É a mesma se
         os dados são iguais, ou se muda os mesmos campos do mesmo item. Um hábito novo só nasce uma
-        vez, até na mesma resposta."""
-        birth = cmd.action == "novo_habito"
+        vez, até na mesma resposta. De um plano do dia, vale o mais novo."""
+        birth = cmd.action in ("novo_habito", "marcar")
         for row in self._db.query(
             "SELECT id, args, target FROM assistant_proposals"
             " WHERE status = 'pending' AND turn_id <= ? AND module = ? AND action = ?",

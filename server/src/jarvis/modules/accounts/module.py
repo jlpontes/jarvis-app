@@ -270,7 +270,7 @@ class AccountsModule(Module):
 
     @action(
         "importar",
-        "Lança em Finanças o que o extrato traz de novo",
+        "Lança em Dinheiro o que o extrato traz de novo",
         args=ImportAccountArgs,
         result=list[AccountImport],
         for_ai=False,

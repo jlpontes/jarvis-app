@@ -22,7 +22,7 @@ export function AccountsPage() {
     <section className="flex flex-col gap-6">
       <header className="flex items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-3 size-11">
-          <Link to="/financas" aria-label="Voltar para Finanças">
+          <Link to="/financas" aria-label="Voltar para Dinheiro">
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
         </Button>
@@ -48,19 +48,19 @@ export function AccountsPage() {
       {accounts.isError && <ErrorState message={accounts.error.message} onRetry={() => void accounts.refetch()} />}
       {accounts.data?.length === 0 && (
         <EmptyState title="Nenhum extrato por aqui ainda.">
-          No app do banco, exporte o extrato da conta em CSV, OFX ou Excel (.xlsx) e traga o arquivo. Salário, Pix e boletos entram em Finanças, sem
+          No app do banco, exporte o extrato da conta em CSV, OFX ou Excel (.xlsx) e traga o arquivo. Salário, Pix e boletos entram em Dinheiro, sem
           repetir o que você já lançou. Ele fica só neste computador.
         </EmptyState>
       )}
       {accounts.data && accounts.data.length > 0 && (
         <>
-          <ul aria-label="Extratos" className="divide-y rounded-[var(--radius)] border bg-card">
+          <ul aria-label="Extratos" className="divide-y panel">
             {accounts.data.map((item) => (
               <Row key={item.id} item={item} />
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">
-            Pode trazer períodos que se cruzam: o que já veio não entra de novo. Os lançamentos estão em Finanças.
+            Pode trazer períodos que se cruzam: o que já veio não entra de novo. Os lançamentos estão em Dinheiro.
           </p>
         </>
       )}
@@ -92,7 +92,7 @@ function Row({ item }: { item: AccountImport }) {
         </p>
       </div>
       <ConfirmButton label="Apagar" title={`Apagar o extrato ${item.account} de ${period}?`} onConfirm={() => remove.mutate(item.id)}>
-        Os lançamentos que ele criou em Finanças também somem. O que você lançou à mão fica.
+        Os lançamentos que ele criou em Dinheiro também somem. O que você lançou à mão fica.
       </ConfirmButton>
     </li>
   )

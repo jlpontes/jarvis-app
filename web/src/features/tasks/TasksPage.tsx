@@ -62,13 +62,13 @@ export function TasksPage() {
                 aria-expanded={showDone}
                 aria-controls="done-list"
                 onClick={() => setShowDone((v) => !v)}
-                className="flex h-11 items-center gap-1 rounded-md text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:text-foreground"
+                className="flex h-11 items-center gap-1 rounded-md section-title hover:text-foreground"
               >
                 <ChevronRight className={cn('size-4 transition-transform', showDone && 'rotate-90')} aria-hidden />
                 Concluídas · {groups.done.length}
               </button>
               {showDone && (
-                <ul id="done-list" className="divide-y rounded-[var(--radius)] border bg-card">
+                <ul id="done-list" className="divide-y panel">
                   {groups.done.map((task) => (
                     <TaskRow key={task.id} task={task} {...rowProps} />
                   ))}
@@ -97,10 +97,10 @@ function Group({ title, tasks, ...rowProps }: GroupProps) {
   const id = `group-${title}`
   return (
     <div>
-      <h2 id={id} className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+      <h2 id={id} className="mb-2 section-title">
         {title} · {tasks.length}
       </h2>
-      <ul aria-labelledby={id} className="divide-y rounded-[var(--radius)] border bg-card">
+      <ul aria-labelledby={id} className="divide-y panel">
         {tasks.map((task) => (
           <TaskRow key={task.id} task={task} {...rowProps} />
         ))}

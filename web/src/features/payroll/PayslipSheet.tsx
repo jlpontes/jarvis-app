@@ -110,7 +110,7 @@ function PayslipForm({ file, slip, terms, onSaved }: FormProps) {
 /** Linha por linha, como está no papel, com a prova de que as somas fecham. */
 function Read({ slip }: { slip: Payslip }) {
   return (
-    <div className="rounded-[var(--radius)] border bg-card">
+    <div className="panel">
       <p className="px-4 pt-3 text-sm font-medium">{slip.checked ? 'As linhas somam o líquido do holerite.' : 'As somas não fecharam: alguma linha pode ter sido mal lida. Compare com o papel.'}</p>
       <ul aria-label="Linhas do holerite" className="divide-y px-4 py-1 text-sm">
         {slip.lines.map((line, i) => (

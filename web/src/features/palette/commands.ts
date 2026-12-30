@@ -4,6 +4,8 @@ import {
   Brain,
   CalendarDays,
   CalendarPlus,
+  CalendarRange,
+  ChartLine,
   ChartNoAxesColumn,
   CheckSquare,
   CirclePlus,
@@ -21,6 +23,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
+  Target,
   Timer,
   TrendingUp,
   Wallet,
@@ -35,17 +38,21 @@ export type Command = { label: string; to: string; icon: LucideIcon; words: stri
 export const ACTIONS: Command[] = [
   { label: 'Nova tarefa', to: '/tarefas?novo=1', icon: CirclePlus, words: 'criar adicionar lembrete' },
   { label: 'Lançar gasto ou receita', to: '/financas?novo=1', icon: Receipt, words: 'novo dinheiro despesa paguei recebi' },
+  { label: 'Nova meta', to: '/metas?novo=1', icon: Target, words: 'criar projeto objetivo juntar' },
   { label: 'Marcar compromisso', to: '/agenda?novo=1', icon: CalendarPlus, words: 'novo evento agenda aula' },
-  { label: 'Começar um foco', to: '/hoje?foco=1', icon: Timer, words: 'estudar cronometro pomodoro concentrar tempo' },
+  { label: 'Começar um foco', to: '/dia?foco=1', icon: Timer, words: 'estudar cronometro pomodoro concentrar tempo' },
   { label: 'Anotar aprendizado', to: '/aprendizado?novo=1', icon: Lightbulb, words: 'nova nota aprendi diario' },
 ]
 
 export const PAGES: Command[] = [
-  { label: 'Hoje', to: '/hoje', icon: Sun, words: 'inicio dia' },
+  { label: 'Meu dia', to: '/hoje', icon: Sun, words: 'inicio hoje' },
+  { label: 'O dia todo', to: '/dia', icon: CalendarRange, words: 'hoje habitos plano completo' },
   { label: 'Conversa', to: '/conversa', icon: MessageCircle, words: 'chat jarvis perguntar' },
   { label: 'Rotina', to: '/rotina', icon: Repeat, words: 'habitos semana norte' },
+  { label: 'Metas', to: '/metas', icon: Target, words: 'objetivos projetos passos juntar viagem peso' },
+  { label: 'Evolução', to: '/evolucao', icon: ChartLine, words: 'graficos historico tempo progresso patrimonio meses' },
   { label: 'Tarefas', to: '/tarefas', icon: CheckSquare, words: 'pendentes lista' },
-  { label: 'Finanças', to: '/financas', icon: Wallet, words: 'dinheiro gastos contas orcamento liberdade' },
+  { label: 'Dinheiro', to: '/financas', icon: Wallet, words: 'financas gastos contas orcamento liberdade' },
   { label: 'Procurar gastos', to: '/gastos', icon: SearchCheck, words: 'quanto total somar lugar categoria' },
   { label: 'Faturas', to: '/faturas', icon: CreditCard, words: 'cartao parcelas importar csv excel nubank' },
   { label: 'Extratos', to: '/extrato', icon: Landmark, words: 'conta corrente banco pix ofx csv importar' },
@@ -82,13 +89,19 @@ export function matchCommands(commands: Command[], text: string): Command[] {
 
 export const HIT_KIND: Record<HitKind, { label: string; icon: LucideIcon }> = {
   task: { label: 'Tarefa', icon: CheckSquare },
+  goal: { label: 'Meta', icon: Target },
   event: { label: 'Agenda', icon: CalendarDays },
-  money: { label: 'Finanças', icon: Wallet },
+  money: { label: 'Dinheiro', icon: Wallet },
   note: { label: 'Aprendizado', icon: BookOpen },
   fact: { label: 'Memória', icon: Brain },
   day: { label: 'Diário', icon: NotebookPen },
   week: { label: 'Revisão da semana', icon: ListChecks },
 }
+
+const same = (a: Hit, b: Hit) => a.kind === b.kind && a.id === b.id && a.date === b.date
+
+/** O que já apareceu pelas palavras não se repete embaixo. */
+export const notAmong = (found: Hit[], shown: Hit[]): Hit[] => found.filter((hit) => !shown.some((other) => same(hit, other)))
 
 function query(values: Record<string, string | number | null | undefined>): string {
   const params = new URLSearchParams()
@@ -101,6 +114,8 @@ export function hitLink(hit: Hit): string {
   switch (hit.kind) {
     case 'task':
       return `/tarefas?${query({ abrir: hit.id })}`
+    case 'goal':
+      return `/metas?${query({ abrir: hit.id })}`
     case 'event':
       return `/agenda?${query({ dia: hit.date, abrir: hit.id })}`
     case 'money':

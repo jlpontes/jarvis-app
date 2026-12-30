@@ -268,19 +268,21 @@ def test_typing_after_saying_it(ctx: Context, registry: ModuleRegistry, ok: Any)
     assert ok("tarefas", "listar") == []
 
 
+@pytest.mark.parametrize("stops", [True, False])
 def test_clearing_the_conversation_meanwhile(
-    ctx: Context, registry: ModuleRegistry, ok: Any
+    ctx: Context, registry: ModuleRegistry, ok: Any, stops: bool
 ) -> None:
+    """Apagar pela tela também para a resposta. Sem o pedido de parar, o que foi feito fica."""
     calls = [("tarefas_add", {"title": title}) for title in ("Comprar pão", "Comprar leite")]
     jarvis = assistant(registry, use(*calls), say("Pronto."))
     model: Any = jarvis._model  # pyright: ignore[reportPrivateUsage]
     chat = model.chat
 
-    def cleared(messages: Any, tools: Any) -> Any:
-        jarvis.clear(ctx)
+    def cleared(messages: Any, tools: Any, stop: Any) -> Any:
+        jarvis.clear(ctx) if stops else ConversationStore(ctx.db).clear()
         return chat(messages, tools)
 
     model.chat = cleared
     with pytest.raises(JarvisError, match="apagada"):
         jarvis.ask(ctx, "comprar pão e comprar leite")
-    assert len(ok("tarefas", "listar")) == 2
+    assert len(ok("tarefas", "listar")) == (0 if stops else 2)

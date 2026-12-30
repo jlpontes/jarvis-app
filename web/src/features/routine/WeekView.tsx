@@ -53,7 +53,7 @@ const LEVEL_LABEL: Record<Level, string> = {
 /** Um ponto por dia: cheio = meta, claro = mínimo. Dia sem registro é só um dia sem registro. */
 export function WeekHabits({ week }: { week: Week }) {
   return (
-    <ul className="flex flex-col gap-3 rounded-[var(--radius)] border bg-card p-4">
+    <ul className="flex flex-col gap-3 panel p-4">
       {week.habits.map((habit) => (
         <li key={habit.habit_id} className="flex items-center justify-between gap-3">
           <span className="min-w-0 flex-1 truncate text-sm">{habit.name}</span>

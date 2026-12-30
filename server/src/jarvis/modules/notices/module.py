@@ -118,7 +118,7 @@ class NoticesModule(Module):
             at = _moment(event.date, event.start_time, ctx)
             if at - EVENT_LEAD <= now < at:
                 key = f"event:{event.key}T{event.start_time}"
-                yield key, f"Às {event.start_time}", event_line(event)[:300]
+                yield key, f"Às {event.start_time}", event_line(event, raw=True)[:300]
 
     def _rituals(self, ctx: Context) -> Iterator[Due]:
         settings = NoticeRepository(ctx.db).settings()

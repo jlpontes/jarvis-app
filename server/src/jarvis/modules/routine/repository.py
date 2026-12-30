@@ -84,6 +84,20 @@ class RoutineRepository:
         )
         return next((row["id"] for row in rows if plain(row["name"]) == plain(name)), None)
 
+    def any_habit(self, habit_id: int) -> Habit | None:
+        """Também um arquivado: o que já foi feito continua valendo."""
+        row = self._db.query_one("SELECT * FROM routine_habits WHERE id = ?", (habit_id,))
+        return _habit(row) if row is not None else None
+
+    def total_between(self, habit_id: int, start: date, end: date) -> tuple[int, int]:
+        """(quantos dias, quanto ao todo)."""
+        row = self._db.query_one(
+            "SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM routine_checkins"
+            " WHERE habit_id = ? AND date BETWEEN ? AND ?",
+            (habit_id, start.isoformat(), end.isoformat()),
+        )
+        return (int(row[0]), int(row[1])) if row is not None else (0, 0)
+
     def has_checkins(self, habit_id: int) -> bool:
         sql = "SELECT 1 FROM routine_checkins WHERE habit_id = ? LIMIT 1"
         return self._db.query_one(sql, (habit_id,)) is not None
@@ -281,6 +295,13 @@ class RoutineRepository:
             )
             for row in rows
         ]
+
+    def first_checkins(self) -> dict[int, date]:
+        """O dia do primeiro registro de cada hábito."""
+        rows = self._db.query(
+            "SELECT habit_id, MIN(date) AS first FROM routine_checkins GROUP BY habit_id"
+        )
+        return {row["habit_id"]: date.fromisoformat(row["first"]) for row in rows}
 
     def put_checkin(self, checkin: Checkin, now: datetime) -> None:
         """Quantidade 0 apaga o registro."""

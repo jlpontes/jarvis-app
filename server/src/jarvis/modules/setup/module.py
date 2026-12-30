@@ -158,7 +158,7 @@ class SetupModule(Module):
     )
     def esconder(self, ctx: Context, args: HideArgs) -> Response[Setup]:
         self._answer(ctx, _HIDDEN, args.hide)
-        text = "Fora de Hoje. Continua em Rotina → Primeiros passos." if args.hide else "Voltou."
+        text = "Fora de Meu dia. Continua em Mais → Primeiros passos." if args.hide else "Voltou."
         return Response.success(text, setup(ctx))
 
     @action(

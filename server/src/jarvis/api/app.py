@@ -20,8 +20,18 @@ from jarvis.api.errors import ApiError, install_error_handlers
 from jarvis.api.headers import SecurityHeaders
 from jarvis.api.limits import BodyLimit
 from jarvis.api.loop import Loop
+from jarvis.assistant.embed import OllamaEmbedder
 from jarvis.assistant.llm import ChatModel, OllamaModel
-from jarvis.assistant.models import AskArgs, AssistantState, DecideArgs, Turn, UndoArgs
+from jarvis.assistant.models import (
+    AskArgs,
+    AssistantState,
+    DecideAllArgs,
+    DecideArgs,
+    StopArgs,
+    Turn,
+    UndoArgs,
+    Working,
+)
 from jarvis.assistant.payslip import Payslip, read_payslip
 from jarvis.assistant.receipt import MAX_IMAGE, Receipt, read_receipt
 from jarvis.assistant.service import Assistant
@@ -39,6 +49,7 @@ from jarvis.modules.inbox.module import InboxModule
 from jarvis.modules.investments.module import InvestmentsModule
 from jarvis.modules.notices.module import NoticesModule
 from jarvis.modules.routine.repository import RoutineRepository
+from jarvis.modules.search.module import SearchModule
 from jarvis.voice.audio import MAX_BYTES
 from jarvis.voice.transcriber import Transcriber, WhisperTranscriber
 
@@ -167,8 +178,13 @@ def create_app(
     transcriber: Transcriber | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    meaning = settings.ai_model and settings.ai_search_model
     registry = registry or build_registry(
-        settings.mac_bin, settings.notifier_app, settings.calendar_feeds, settings.inbox_path
+        settings.mac_bin,
+        settings.notifier_app,
+        settings.calendar_feeds,
+        settings.inbox_path,
+        OllamaEmbedder(settings.ai_url, meaning) if meaning else None,
     )
     if model is None and settings.ai_model:
         model = OllamaModel(settings.ai_url, settings.ai_model)
@@ -205,6 +221,8 @@ def create_app(
             loops.append(
                 Loop("entrada", entrance.collect, settings.db_path, settings.zone, every=20)
             )
+        if meaning and isinstance(search := registry.get("busca"), SearchModule):
+            loops.append(Loop("busca", search.keep_up, settings.db_path, settings.zone, every=60))
         for loop in loops:
             loop.start()
         yield
@@ -342,6 +360,31 @@ def create_app(
         turn = assistant.ask(ctx, args.text, spoken=args.spoken)
         return Response.success(turn.reply, turn)
 
+    @app.get(
+        "/api/assistant/working",
+        operation_id="assistant_working",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_working(
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[list[Working]]:
+        """O que o Jarvis está respondendo agora. A tela lê isto enquanto espera."""
+        return Response.success("Em andamento.", assistant.working())
+
+    @app.post(
+        "/api/assistant/stop",
+        operation_id="assistant_stop",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_stop(
+        args: StopArgs, _: Annotated[AuthMethod, Depends(authenticate)]
+    ) -> Response[None]:
+        """Para no próximo ponto seguro: a ação que já começou termina, e nada mais é feito."""
+        found = assistant.stop(args.turn_id)
+        return Response.success("Parando." if found else "Já tinha terminado.", None)
+
     @app.post(
         "/api/assistant/decide",
         operation_id="assistant_decide",
@@ -355,6 +398,20 @@ def create_app(
     ) -> Response[Turn]:
         turn = assistant.decide(ctx, args.proposal_id, args.approve)
         return Response.success("Aprovado." if args.approve else "Recusado.", turn)
+
+    @app.post(
+        "/api/assistant/decide_all",
+        operation_id="assistant_decide_all",
+        tags=["assistente"],
+        responses=_ERRORS,
+    )
+    def assistant_decide_all(
+        args: DecideAllArgs,
+        ctx: Annotated[Context, Depends(get_context)],
+        _: Annotated[AuthMethod, Depends(authenticate)],
+    ) -> Response[Turn]:
+        turn = assistant.decide_all(ctx, args.turn_id, args.approve)
+        return Response.success("Respondido.", turn)
 
     @app.post(
         "/api/assistant/undo",
@@ -478,6 +535,8 @@ def create_app(
         "/api/copy": CopyArgs,
         "/api/assistant": AskArgs,
         "/api/assistant/decide": DecideArgs,
+        "/api/assistant/decide_all": DecideAllArgs,
+        "/api/assistant/stop": StopArgs,
         "/api/assistant/undo": UndoArgs,
     }
     for module in registry.list():

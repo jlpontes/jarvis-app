@@ -54,7 +54,7 @@ function Form({ file, data, onSaved }: Props & { data: AccountPreview }) {
         <Label htmlFor="account-name">Conta</Label>
         <Input id="account-name" value={account} maxLength={40} required onChange={(e) => setAccount(e.target.value)} className="h-11" />
       </div>
-      <div className="rounded-[var(--radius)] border bg-card p-4">
+      <div className="panel p-4">
         <dl className="grid grid-cols-2 gap-3">
           <div>
             <dt className="text-xs text-muted-foreground">Entrou</dt>
@@ -82,7 +82,7 @@ function Form({ file, data, onSaved }: Props & { data: AccountPreview }) {
       <Button type="submit" className="h-11" disabled={save.isPending || !account.trim() || (before === data.lines.length && apart.size === 0)}>
         {save.isPending ? 'Gravando…' : 'Gravar o extrato'}
       </Button>
-      <Choices {...lists} title="Entra em Finanças" counts />
+      <Choices {...lists} title="Entra em Dinheiro" counts />
       <Choices {...lists} title="Fica de fora" counts={false}>
         Pagamento de fatura e aplicação não são gasto novo. Se você não traz a fatura desse cartão, marque o pagamento.
       </Choices>
@@ -125,7 +125,7 @@ function Choices({ title, fresh, counts, enters, onToggle, children }: ChoicesPr
   const lines = fresh.filter((line) => (line.kind === 'counts') === counts)
   if (lines.length === 0) return null
   return (
-    <details open={lines.length <= 12} className="rounded-[var(--radius)] border bg-card">
+    <details open={lines.length <= 12} className="panel">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">
         {title} · {lines.length}
       </summary>
@@ -162,7 +162,7 @@ type SameProps = {
 function Same({ title, lines, apart, onToggle, children }: SameProps) {
   if (lines.length === 0) return null
   return (
-    <details className="rounded-[var(--radius)] border bg-card">
+    <details className="panel">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">
         {title} · {lines.length}
       </summary>

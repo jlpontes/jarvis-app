@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EndOfSpeech, encodeWav } from './audio'
-import { localVoices, spokenText } from './speech'
+import { localVoices } from './speech'
+import { isGoodbye, sentences, spokenText } from './spoken'
 
 const run = (levels: [level: number, ms: number][]) => {
   const speech = new EndOfSpeech()
@@ -23,7 +24,10 @@ describe('encodeWav', () => {
 })
 
 describe('EndOfSpeech', () => {
-  it('não para antes de a pessoa falar', () => expect(run([[0.002, 20_000]])).toBeNull())
+  it('espera a pessoa começar, mas não para sempre', () => {
+    expect(run([[0.002, 7000]])).toBeNull()
+    expect(run([[0.002, 20_000]])).toBe(8000)
+  })
   it('para depois de um silêncio', () => expect(run([[0.002, 500], [0.2, 1000], [0.002, 5000]])).toBe(3100))
   it('uma pausa curta não corta a frase', () =>
     expect(run([[0.2, 1000], [0.002, 1000], [0.2, 1000], [0.002, 1000]])).toBeNull())
@@ -44,6 +48,35 @@ describe('localVoices', () => {
 
 describe('spokenText', () => {
   it('vira frase corrida', () => {
-    expect(spokenText('**Para hoje:**\n- 14:00 Dentista\n- Luz.\nFim')).toBe('Para hoje: 14:00 Dentista. Luz. Fim')
+    expect(spokenText('**Para hoje:**\n- 14:00 Dentista\n- Luz.\nFim')).toBe('Para hoje: 14 horas Dentista. Luz. Fim')
   })
+  it.each([
+    ['R$ 32,50', '32 reais e 50 centavos'],
+    ['R$ 1.234,00', '1234 reais'],
+    ['R$ 1,01', '1 real e 1 centavo'],
+    ['R$ 0,50', '50 centavos'],
+    ['Saldo: -R$ 10,00', 'Saldo: menos 10 reais'],
+    ['14:30 às 16:00', '14 e 30 às 16 horas'],
+    ['às 19h e 3h55 no total', 'às 19 horas e 3 horas e 55 no total'],
+    ['até 07/01', 'até 7 de janeiro'],
+    ['01/12/2027', 'primeiro de dezembro de 2027'],
+    ['Loja, parcela 01/12', 'Loja, parcela 01/12'],
+    ['40 min, 110% do CDI', '40 minutos, 110 por cento do CDI'],
+    ['6.000 reais, ou 1.754,80', '6000 reais, ou 1754,80'],
+    ['Tarefa #12', 'Tarefa número 12'],
+  ])('%s', (written, said) => expect(spokenText(written)).toBe(said))
+})
+
+describe('sentences', () => {
+  const text = 'Você gastou R$ 1.234,56. Quer ver?\n\n- 14:00 Dentista\n- Luz...\n'
+  it('corta em frases sem perder nada', () => {
+    expect(sentences(text)).toEqual(['Você gastou R$ 1.234,56. ', 'Quer ver?\n\n', '- 14:00 Dentista\n', '- Luz...\n'])
+    expect(sentences(text).join('')).toBe(text)
+  })
+  it('texto vazio não tem o que falar', () => expect(sentences('')).toEqual([]))
+})
+
+describe('isGoodbye', () => {
+  it.each(['Só isso, obrigado.', 'Tchau!', 'Não, valeu', 'pode parar'])('%s encerra', (said) => expect(isGoodbye(said)).toBe(true))
+  it.each(['Obrigado, e quanto gastei hoje?', 'Para amanhã', 'Não', 'para de me lembrar da água'])('%s não', (said) => expect(isGoodbye(said)).toBe(false))
 })

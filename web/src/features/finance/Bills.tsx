@@ -15,7 +15,7 @@ export function Bills({ bills, today, label, onOpen }: Props) {
   const link = usePlanning('/api/planejamento/ligar_pagamento')
   const [asking, setAsking] = useState<number | null>(null) // "não é este que você já lançou?"
   return (
-    <ul aria-label={label} className="divide-y rounded-[var(--radius)] border bg-card">
+    <ul aria-label={label} className="divide-y panel">
       {bills.map((bill) => {
         const paid = bill.paid_cents !== null
         const verb = bill.kind === 'income' ? 'Recebi' : 'Paguei'
